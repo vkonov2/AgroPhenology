@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 200" role="img">
+  <title>Пероноспороз огурца · верхняя и нижняя стороны листа</title>
+  <rect width="360" height="200" rx="18" fill="#f4f4e8"/>
+  <path d="M35 97C41 43 103 12 166 34S309 12 327 98 252 176 186 169 23 193 35 97" fill="#e5ead4"/>
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <defs>
+      <g id="leaf">
+        <path d="M77 136L45 151 36 144 18 142 21 126 8 115 21 103 6 74 26 72 27 58 46 62 53 38 64 40 77 15 91 39 98 37 110 62 126 58 132 73 151 71 135 104 146 114 135 123 139 142 116 140 109 152Z" stroke="#547646" stroke-width="2"/>
+        <path d="M77 170V31M17 80L77 136 138 79M28 129L77 136 126 129M77 75L55 50M77 83L106 58M77 108L41 77M77 108L111 80M51 112L42 89M99 116L114 90" fill="none" stroke="#d4df96" stroke-width="3"/>
+      </g>
+      <pattern id="patch" width="7" height="6" patternUnits="userSpaceOnUse">
+        <rect width="7" height="6" fill="#797185"/>
+        <path d="M3 2L2 4M6 4L5 6" stroke="#b9b5bb" stroke-width="2"/>
+      </pattern>
+    </defs>
+    <use href="#leaf" x="18" y="7" fill="#6b9747"/>
+    <g transform="translate(18 7)" fill="#e5cd44">
+      <path d="M74 79L56 58 49 76 73 99ZM81 84L104 65 106 82 80 102ZM83 112L104 93 99 111 82 129ZM47 112L29 94 22 102 28 119Z"/>
+      <path d="M60 74L68 79 69 91 56 79Z" fill="#ae783b"/>
+    </g>
+    <use href="#leaf" x="184" y="7" fill="#8fa965"/>
+    <path d="M258 86L241 67 234 83 257 106ZM265 91L287 73 291 89 265 109ZM267 119L288 100 283 118 266 136ZM231 119L213 101 206 109 212 126Z" fill="url(#patch)" stroke="#90918b" stroke-width="3"/>
+  </g>
+</svg>

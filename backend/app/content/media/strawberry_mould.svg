@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 200" role="img">
+  <title>Серая гниль земляники · цветок и ягода</title>
+  <rect width="360" height="200" rx="18" fill="#f4f4e8"/>
+  <path d="M35 97C41 43 103 12 166 34S309 12 327 98 252 176 186 169 23 193 35 97" fill="#e5ead4"/>
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <defs>
+      <path id="petal" d="M0 0Q-27-9-22-35L-14-43-11-52-3-46 5-48 9-44 17-47Q31-22 0 0" stroke="#ad7046" stroke-width="2"/>
+      <path id="seed" d="M0 0L-1 4" stroke="#ffd68b" stroke-width="4"/>
+    </defs>
+    <path d="M37 173Q79 93 102 108M266 28L248 64" stroke="#52783f" stroke-width="6" fill="none"/>
+    <g transform="translate(102 96)" fill="#ca9665">
+      <use href="#petal"/><use href="#petal" transform="rotate(72)" fill="#e2b783"/><use href="#petal" transform="rotate(144)"/><use href="#petal" transform="rotate(216)" fill="#dfb68d"/><use href="#petal" transform="rotate(288)"/>
+      <path d="M0 0L-8-34M0 0L32-13M0 0L17 23M0 0L-20 25M0 0L-29-8" stroke="#ac7347" stroke-width="3"/>
+      <circle r="19" fill="#865234"/><circle r="12" fill="#ac6330"/>
+      <path d="M-3 4h1M3-6h1M-7-5h1M6 3h1" stroke="#603920" stroke-width="5"/>
+    </g>
+    <path d="M242 60C174 46 181 94 208 129S248 190 278 144 324 47 242 60" fill="#c94732" stroke="#af3c27" stroke-width="2"/>
+    <path d="M227 134Q160 41 247 71Q278 107 248 162Z" fill="#ef6b4a"/>
+    <path d="M244 60L214 35 228 59 192 55 225 70 206 87 245 75 271 85 265 66 295 55 257 56 261 36Z" fill="#648c45" stroke="#476537" stroke-width="2"/>
+    <use href="#seed" x="201" y="91"/><use href="#seed" x="220" y="94"/><use href="#seed" x="239" y="87"/><use href="#seed" x="236" y="111"/><use href="#seed" x="218" y="114"/><use href="#seed" x="235" y="136"/><use href="#seed" x="253" y="151"/>
+    <path d="M245 107Q242 72 282 72Q322 81 277 144Q245 147 245 107" fill="#bc825f"/>
+    <g fill="#95958c">
+      <circle cx="264" cy="101" r="16"/><circle cx="280" cy="91" r="17"/><circle cx="287" cy="110" r="17"/><circle cx="266" cy="119" r="14"/>
+    </g>
+    <path d="M259 111L257 98M264 97L265 81M270 99L279 84M280 100L294 90M284 107L303 100M284 114L297 115M277 123L283 132M269 121L265 109M269 107L275 97M291 91L301 84" stroke="#d8d9ce" stroke-width="4"/>
+  </g>
+</svg>

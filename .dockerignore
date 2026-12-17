@@ -1,0 +1,17 @@
+**
+!Dockerfile
+!frontend/package.json
+!frontend/package-lock.json
+!frontend/src/**
+!frontend/public/**
+!frontend/tsconfig.json
+!frontend/vite.config.ts
+!frontend/index.html
+!backend/requirements.txt
+!backend/alembic.ini
+!backend/alembic/**
+!backend/app/**
+backend/**/__pycache__/
+backend/**/*.pyc
+!docs/dacha-mvp/fixtures/*.json
+!docs/dacha-mvp/openapi.json

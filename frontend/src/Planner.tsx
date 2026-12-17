@@ -1,0 +1,602 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import {
+  ArrowRight,
+  ChevronRight,
+  MapPin,
+  Pencil,
+  RefreshCw,
+  ShoppingBasket,
+  Sprout,
+  List,
+  CalendarDays,
+} from 'lucide-react'
+import {
+  api,
+  activateCalendar,
+  matchesForecast,
+  ApiError,
+  newRequestId,
+  reason,
+  track,
+  visitEnded,
+  noteInteraction,
+  type Pair,
+  type Calendar,
+  type Forecast,
+} from './api'
+import {
+  covers,
+  firstSignal,
+  monthOf,
+  pretty,
+  range,
+  riskAction,
+  signal,
+  seasonCount,
+  levelText,
+} from './dates'
+import { persist, type Catalog, type Saved, type View } from './session'
+import {
+  Dialog,
+  DemoBadge,
+  ArchiveBadge,
+  PairForm,
+  Failure,
+  Busy,
+  LiveMessage,
+  canAnimate,
+  openDialogFrom,
+} from './shared'
+import { Details, Interest, ArchiveSource, type VisitInterest } from './Details'
+import { Grid, focusDay, SeasonOverview } from './Grid'
+import { SeasonArt } from './SeasonArt'
+import { Botanical } from './Botanical'
+import { siteTitle } from './geo'
+import { archives } from './archives'
+
+type Props = {
+  view: View
+  catalog: Catalog
+  interest: VisitInterest
+  noteCalendar: (pair?: Pair) => void
+  change: (pair: Pair, calendar: Calendar, prev: Saved, renewed?: boolean) => void
+}
+const media = window.matchMedia('(max-width:959px)')
+const seasonWithoutSignals = (f: Forecast) =>
+  f.weeks.every((w) => w.level === 'insufficient')
+    ? 'Для сводки не хватает наблюдений'
+    : 'В доступные недели сигналов не было'
+function useSmallScreen() {
+  const [small, set] = useState(media.matches)
+  useEffect(() => {
+    const changed = () => set(media.matches)
+    media.addEventListener('change', changed)
+    return () => media.removeEventListener('change', changed)
+  }, [])
+  return small
+}
+export function Planner({ view, catalog, interest, change, noteCalendar }: Props) {
+  const { pair, calendar } = view
+  const historical = calendar.mode === 'historical'
+  const crop = catalog.crops.find((c) => c.crop_id === pair.crop_id)!
+  const rule = historical ? archives.get(pair.crop_id)?.rule : undefined
+  const place = siteTitle(pair) || catalog.places.find((p) => p.cell_id === pair.cell_id)?.title
+  const small = useSmallScreen()
+  const [s, set] = useState(view.saved)
+  const [forecast, result] = useState(view.forecast)
+  useLayoutEffect(() => {
+    activateCalendar(forecast?.forecast_id)
+  }, [forecast?.forecast_id])
+  const [advice, records] = useState(view.advice)
+  const [busy, wait] = useState(false)
+  const [savedLocally, markSaved] = useState(true)
+  const [pending, setPending] = useState(new Set<string>())
+  const [failures, setFailures] = useState<Record<string, string>>(
+    Object.fromEntries((view.missing ?? []).map((w) => [w, 'Не удалось восстановить осмотр.'])),
+  )
+  const [edit, editing] = useState(false)
+  const [error, fail] = useState('')
+  const [expired, expire] = useState(!!view.expired)
+  const [renewal, setRenewal] = useState<'ready' | 'waiting' | 'failed'>('ready')
+  const resuming = useRef(false)
+  const [sheet, open] = useState(false)
+  const returnToDate = useRef('')
+  useEffect(() => {
+    // The native modal owns focus until React has removed it, including on animated close.
+    if (!sheet && returnToDate.current) {
+      focusDay(returnToDate.current)
+      returnToDate.current = ''
+    }
+  }, [sheet])
+  const [notice, say] = useState('')
+  const requestKey = useRef('')
+  const current = useRef<AbortController | null>(null)
+  const activeId = useRef(forecast?.forecast_id)
+  const inFlight = useRef(new Set<string>())
+  const wrap = useRef<HTMLDivElement>(null)
+  const context = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const bar = context.current
+    const header = document.querySelector('header')
+    if (!bar || !header) return
+    const target = small ? (bar.querySelector('.badge') ?? bar) : header
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        bar.classList.toggle('pinned', small ? entry.boundingClientRect.top < 0 : !entry.isIntersecting)
+      },
+      { threshold: small ? [0, 0.99, 1] : 0 },
+    )
+    observer.observe(target)
+    return () => observer.disconnect()
+  }, [small])
+  const justOpened = useRef('')
+  const justCalculated = useRef('')
+  useLayoutEffect(() => {
+    if (!error || !historical || document.querySelector('dialog[open]')) return
+    const notice = wrap.current?.querySelector<HTMLElement>('.jump-list .failure, .get-risk .failure')
+    if (document.activeElement === document.body)
+      notice?.querySelector('button')?.focus({ preventScroll: true })
+    notice?.scrollIntoView({ block: 'center', behavior: 'instant' })
+  }, [error, historical])
+  const week = forecast?.weeks.find((w) => covers(w, s.date))
+  const top = forecast && firstSignal(forecast.weeks)
+  const events = historical ? [] : [...calendar.events, ...Object.values(advice).flatMap((a) => a.events)]
+  useLayoutEffect(() => {
+    markSaved(persist({ ...s, choice: interest.choice }))
+  }, [s, interest.choice])
+  // A request may finish between frames. Only act on the newly rendered
+  // result, never on the previous calendar or on a restored snapshot.
+  useLayoutEffect(() => {
+    if (!forecast || forecast.forecast_id !== justCalculated.current) return
+    justCalculated.current = ''
+    track('forecast_view', crop.crop_id, forecast.forecast_id)
+    if (document.querySelector('dialog[open]')) return
+    if (!top) {
+      const message = wrap.current?.querySelector<HTMLElement>('.empty-season')
+      message?.focus({ preventScroll: true })
+      message?.scrollIntoView({ block: 'center', behavior: 'instant' })
+      return
+    }
+    if (small) return
+    if (historical && document.activeElement === document.body) {
+      focusDay(s.date)
+      return
+    }
+    const card = wrap.current?.querySelector('.details')?.getBoundingClientRect()
+    if (card && (card.top < 90 || card.bottom > innerHeight - 8)) {
+      wrap.current?.scrollIntoView({
+        block: 'start',
+        behavior: canAnimate() ? 'smooth' : 'instant',
+      })
+    }
+  }, [crop.crop_id, forecast, small, top, historical, s.date])
+  useLayoutEffect(() => {
+    const opened = justOpened.current
+    justOpened.current = ''
+    if (opened) {
+      const content = document.querySelector<HTMLElement>('[data-observation="' + opened + '"]')
+      content?.focus({ preventScroll: true })
+      content?.scrollIntoView({
+        block: 'nearest',
+        behavior: canAnimate() ? 'smooth' : 'instant',
+      })
+    }
+  }, [advice])
+  async function renewVisit() {
+    if (resuming.current) return
+    resuming.current = true
+    setRenewal('waiting')
+    try {
+      await api.boot()
+      setRenewal('ready')
+    } catch {
+      setRenewal('failed')
+    } finally {
+      resuming.current = false
+    }
+  }
+  useEffect(() => {
+    document.title = crop.title + ' · Календарь 2027 — Цифровая дача'
+    function onExpired(e: Event) {
+      current.current?.abort()
+      noteCalendar()
+      interest.reset()
+      reset()
+      expire(true)
+      open(false)
+      fail('')
+      say('')
+      if (!(e as CustomEvent).detail.renew) void renewVisit()
+    }
+    window.addEventListener(visitEnded, onExpired)
+    return () => {
+      window.removeEventListener(visitEnded, onExpired)
+      current.current?.abort()
+      activeId.current = undefined
+    }
+  }, [crop])
+  function select(date: string, details: boolean) {
+    say('')
+    set((prev) => ({ ...prev, month: monthOf(date), date }))
+    if (!details || (historical && !forecast)) return
+    if (forecast?.weeks.some((w) => covers(w, date))) track('week_open', crop.crop_id, forecast.forecast_id)
+    if (small) open(true)
+  }
+  function jump(date: string, details: boolean) {
+    select(date, details)
+    requestAnimationFrame(() => {
+      if (!small || !details) {
+        const rect = wrap.current?.getBoundingClientRect()
+        if (rect && (rect.top < 0 || rect.top > innerHeight * 0.35))
+          wrap.current?.scrollIntoView({ block: 'start' })
+        focusDay(date)
+      }
+    })
+  }
+  function reset(f?: Forecast) {
+    activeId.current = f?.forecast_id
+    result(f)
+    records({})
+    setFailures({})
+    inFlight.current.clear()
+    setPending(new Set())
+    set((prev) => ({
+      ...prev,
+      forecast_id: f?.forecast_id,
+      opened: [],
+      layers: { ...prev.layers, risk: true, prevention: true },
+    }))
+  }
+  async function calculate(retry = false) {
+    if (current.current || renewal !== 'ready') return
+    const ctrl = (current.current = new AbortController())
+    if (!retry) {
+      if (expired) noteCalendar(pair)
+      requestKey.current = newRequestId()
+      track('forecast_click', crop.crop_id)
+    }
+    wait(true)
+    fail('')
+    say('')
+    try {
+      const f = await api.calculate(pair, requestKey.current, ctrl.signal, interest.onRecalculation())
+      if (ctrl.signal.aborted) return
+      if (!matchesForecast(f, pair, calendar, crop)) throw new ApiError(503, 'SOURCE_UNAVAILABLE')
+      justCalculated.current = f.forecast_id
+      reset(f)
+      expire(false)
+      const first = firstSignal(f.weeks)
+      const keep = view.compare && (!historical || f.weeks.some((w) => covers(w, s.date)))
+      const selected = first && !keep ? first.start : s.date
+      if (first && !keep) select(selected, false)
+      const shown = f.weeks.find((w) => covers(w, selected))
+      const summary = shown
+        ? range(shown.start, shown.end) + '. ' + (signal(shown) ? seasonCount(shown) : levelText[shown.level])
+        : 'Для этого периода риск не рассчитывался'
+      say('Расчёт готов. ' + (first ? summary : seasonWithoutSignals(f)))
+      // A slow response must never cover an editor or a help dialog the visitor just opened.
+      if (media.matches && first && !document.querySelector('dialog[open]')) open(true)
+    } catch (e) {
+      if (ctrl.signal.aborted) return
+      if (!(e instanceof ApiError && e.code === 'VISIT_EXPIRED')) {
+        fail(reason(e))
+        track('error_view', crop.crop_id)
+      }
+    } finally {
+      current.current = null
+      wait(false)
+    }
+  }
+  async function ask(f: Forecast, start: string) {
+    const id = f.forecast_id
+    if (inFlight.current.has(start) || advice[start]) return
+    inFlight.current.add(start)
+    setPending(new Set(inFlight.current))
+    setFailures((p) => ({ ...p, [start]: '' }))
+    try {
+      const item = await api.advice(id, start)
+      if (activeId.current !== id) return
+      justOpened.current = start
+      records((p) => ({ ...p, [start]: item }))
+      set((prev) => ({
+        ...prev,
+        opened: Array.from(new Set([...prev.opened, start])),
+        layers: { ...prev.layers, prevention: true },
+      }))
+      if (!s.opened.includes(start)) track('advice_open', crop.crop_id, id)
+      say('Профилактика открыта на неделю с ' + pretty(start))
+    } catch (e) {
+      if (activeId.current !== id) return
+      setFailures((p) => ({ ...p, [start]: reason(e) }))
+      track('error_view', crop.crop_id, id)
+    } finally {
+      if (activeId.current === id) {
+        inFlight.current.delete(start)
+        setPending(new Set(inFlight.current))
+      }
+    }
+  }
+  const offer = !forecast && (
+    <section className="card get-risk">
+      <div className="garden-strip" aria-hidden />
+      <div className="cta">
+        <span className="eyebrow">{historical ? 'План осмотров на 2027 год' : 'Риск заболевания'}</span>
+        <h2>{crop.disease_title}</h2>
+        <p role="status">
+          {historical
+            ? busy
+              ? 'Проверяем погоду за пять сезонов. Первый расчёт может занять до минуты.'
+              : rule
+                ? rule.summary + ' Проверим погоду за 2022–2026 годы.'
+                : 'Узнайте, в какие недели модель давала бы сигнал по погоде вашего района в 2022–2026 годах.'
+            : 'Посмотрим, в какие недели условия повторялись в прошлые годы'}
+        </p>
+        <button className="primary" disabled={busy || renewal !== 'ready'} onClick={() => calculate()}>
+          {busy ? (
+            <>
+              <Busy />
+              Считаем…
+            </>
+          ) : (
+            <>
+              {riskAction(crop.crop_id)}
+              <ArrowRight size={19} />
+            </>
+          )}
+        </button>
+        {error && <Failure message={error} retry={() => calculate(true)} />}
+      </div>
+    </section>
+  )
+  const details = (
+    <>
+      {(!historical || forecast) && (
+        <Details
+          key={forecast?.forecast_id}
+          date={s.date}
+          crop={crop}
+          activities={events}
+          layers={s.layers}
+          forecast={forecast}
+          week={week}
+          advice={week && advice[week.start]}
+          error={week && failures[week.start]}
+          loading={!!week && pending.has(week.start)}
+          ask={() => {
+            if (forecast && week) void ask(forecast, week.start)
+          }}
+        />
+      )}
+      {forecast && <Interest f={forecast} state={interest} />}
+    </>
+  )
+  return (
+    <main
+      className="wrap planner"
+      onClickCapture={noteInteraction}
+      onChangeCapture={noteInteraction}
+      onTouchEndCapture={noteInteraction}
+      onKeyDownCapture={(event) => {
+        if (event.key.startsWith('Arrow')) noteInteraction()
+      }}
+    >
+      <div ref={context} className="context">
+        <div className="pair">
+          <Botanical cropId={pair.crop_id} />
+          <h1
+            tabIndex={-1}
+            aria-describedby="current-place"
+            data-long={crop.title.length > 11 ? 'yes' : undefined}
+          >
+            {crop.title}
+          </h1>
+          <span id="current-place" className="ym-hide-content">
+            <MapPin size={19} />
+            {place}
+          </span>
+          <button
+            className="flat"
+            disabled={renewal === 'waiting'}
+            aria-haspopup="dialog"
+            onClick={openDialogFrom(editing)}
+          >
+            <Pencil size={16} />
+            Изменить
+          </button>
+        </div>
+        {historical ? <ArchiveBadge /> : <DemoBadge />}
+      </div>
+      {calendar.mode === 'demo' && pair.cell_id.startsWith('ru_') && (
+        <p className="regional-demo">
+          Показан пример для Подмосковья. Сроки и риски для выбранного участка пока не рассчитаны.
+        </p>
+      )}
+      {edit && (
+        <Dialog title="Культура и место" onClose={() => editing(false)}>
+          <PairForm
+            {...catalog}
+            initial={pair}
+            onReady={(next, cal, renewed) => change(next, cal, s, renewed)}
+            cancel={() => editing(false)}
+          />
+        </Dialog>
+      )}
+      {!historical && (
+        <div className="season-summary">
+          {calendar.events.map((e) => (
+            <button key={e.kind} className={e.kind} onClick={() => jump(e.start, false)}>
+              <span className="symbol">{e.kind === 'planting' ? <Sprout /> : <ShoppingBasket />}</span>
+              <span>
+                {e.title}
+                <strong>{range(e.start, e.end)}</strong>
+              </span>
+              <SeasonArt planting={e.kind === 'planting'} crop={crop.crop_id} />
+              <ChevronRight />
+            </button>
+          ))}
+        </div>
+      )}
+      <LiveMessage message={small && sheet ? '' : notice} />
+      {!savedLocally && (
+        <div className="expiry" role="status">
+          Браузер не сохраняет выбор. При обновлении страницы его придётся сделать заново.
+        </div>
+      )}
+      {expired && (
+        <div className="expiry" role="status">
+          {renewal === 'waiting' ? (
+            'Время визита истекло. Восстанавливаем доступ к календарю…'
+          ) : renewal === 'failed' ? (
+            <Failure message="Не удалось восстановить доступ к календарю." retry={renewVisit} />
+          ) : (
+            'Время визита истекло. Культура и место сохранены. Рассчитайте риск ещё раз.'
+          )}
+        </div>
+      )}
+      <div className="columns" ref={wrap}>
+        {small && offer}
+        <div className="calendar-column">
+          <Grid
+            historical={historical}
+            markDemo={small && calendar.mode === 'demo'}
+            weeks={forecast?.weeks}
+            date={s.date}
+            layers={s.layers}
+            events={events}
+            select={select}
+            setLayer={(k) => set((p) => ({ ...p, layers: { ...p.layers, [k]: !p.layers[k] } }))}
+          />
+          {forecast && (
+            <section
+              className="jump-list card"
+              onFocusCapture={(event) => {
+                const control = event.target
+                const section = event.currentTarget
+                if (!small || !control.matches(':focus-visible') || control.closest('.section-heading'))
+                  return
+                // Firefox may consider a partly clipped control visible. Allow
+                // for a wrapping heading before scrolling on keyboard focus.
+                const header = section.querySelector<HTMLElement>('.section-heading')
+                if (header) section.style.setProperty('--summary-clearance', header.offsetHeight + 6 + 'px')
+                requestAnimationFrame(() => {
+                  if (document.activeElement === control)
+                    control.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+                })
+              }}
+            >
+              <div className="section-heading">
+                <div>
+                  <h3>
+                    <List size={19} />
+                    Недели сезона
+                  </h3>
+                  {small && forecast.mode === 'demo' && <DemoBadge />}
+                </div>
+                <button disabled={busy} className="flat" onClick={() => calculate()}>
+                  {busy ? <Busy /> : <RefreshCw size={16} />}Пересчитать
+                </button>
+              </div>
+              {error && (
+                <Failure
+                  message={historical ? error + ' На экране остался предыдущий расчёт.' : error}
+                  retry={() => calculate(true)}
+                />
+              )}
+              {s.layers.risk && (
+                <SeasonOverview weeks={forecast.weeks} date={s.date} jump={(date) => jump(date, false)} />
+              )}
+              {historical && small && !sheet && (
+                <>
+                  {rule && <p className="archive-note">{rule.summary}</p>}
+                  <ArchiveSource f={forecast} />
+                </>
+              )}
+              {top ? (
+                <>
+                  {view.compare && (
+                    <button className="next" onClick={() => jump(top.start, true)}>
+                      {top.level === 'frequent' ? 'Первая частая неделя' : 'Первая неделя с сигналом'} ·{' '}
+                      {pretty(top.start)} <ArrowRight size={16} />
+                    </button>
+                  )}
+                  <div className="links">
+                    {forecast.weeks
+                      .filter((w) => signal(w) || w.level === 'insufficient')
+                      .map((w) => (
+                        <button
+                          key={w.start}
+                          data-level={w.level}
+                          aria-pressed={week === w}
+                          onClick={() => jump(w.start, true)}
+                        >
+                          {range(w.start, w.end)}
+                          <b>{w.level === 'insufficient' ? 'Без оценки' : w.hits + ' из ' + w.valid}</b>
+                        </button>
+                      ))}
+                  </div>
+                </>
+              ) : (
+                <p className="empty-season" tabIndex={-1}>
+                  {seasonWithoutSignals(forecast)}
+                </p>
+              )}
+              {s.layers.risk && forecast.weeks.length > 0 && (
+                <small className="season-note">
+                  Недели сгруппированы по понедельникам. Чем выше столбик, тем чаще встречался сигнал.{' '}
+                  {forecast.weeks.some((w) => w.level === 'insufficient') &&
+                    'Штриховка означает, что данных не хватает.'}
+                </small>
+              )}
+              {Object.keys(failures)
+                .filter((k) => k !== week?.start && failures[k])
+                .map((start) => (
+                  <Failure
+                    key={start}
+                    message={pretty(start) + '. ' + failures[start]}
+                    retry={() => ask(forecast, start)}
+                  />
+                ))}
+            </section>
+          )}
+        </div>
+        <aside>
+          {!small && offer}
+          {!small ? (
+            details
+          ) : sheet ? (
+            <Dialog
+              title={
+                forecast && week
+                  ? range(week.start, week.end)
+                  : historical
+                    ? pretty(s.date)
+                    : 'Работы на день'
+              }
+              sheet
+              announcement={notice}
+              markDemo={calendar.mode === 'demo'}
+              onClose={() => {
+                returnToDate.current = s.date
+                say('')
+                open(false)
+              }}
+            >
+              {details}
+            </Dialog>
+          ) : (
+            forecast && (
+              <>
+                <button className="open-week secondary" onClick={() => select(s.date, true)}>
+                  <CalendarDays />
+                  {week ? range(week.start, week.end) : pretty(s.date)} · {crop.disease_title}
+                  <ChevronRight size={18} />
+                </button>
+                <Interest f={forecast} state={interest} />
+              </>
+            )
+          )}
+        </aside>
+      </div>
+    </main>
+  )
+}

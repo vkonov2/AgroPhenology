@@ -1,0 +1,243 @@
+.picker:has(.open-map) {
+  container-type: inline-size;
+}
+.picker .open-map {
+  position: absolute;
+  top: -9px;
+  right: 0;
+  font-size: 14px;
+  font-weight: 680;
+  min-height: 36px;
+  border-radius: 10px;
+  padding: 0 6px;
+  color: var(--green);
+  gap: 5px;
+  background: var(--tile);
+}
+.picker .open-map:hover,
+.geo-locate:hover,
+.geo-tabs button:not([aria-pressed='true']):hover {
+  background: color-mix(in srgb, var(--green) 13%, var(--tile));
+}
+.picker:has(.open-map) label {
+  padding-right: 88px;
+}
+.picker .picker-popup small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 480;
+}
+@container (max-width:270px) {
+  .long-label {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+}
+@media (max-width: 959px), (max-height: 605px) {
+  .picker .open-map {
+    font-size: 13px;
+    min-height: 32px;
+    top: -8px;
+  }
+}
+.regional-demo {
+  font-size: 14px;
+  color: var(--muted);
+  margin: 0 0 16px;
+  line-height: 1.5;
+}
+dialog:has(.geo) {
+  width: min(676px, calc(100% - 26px));
+  max-height: 94dvh;
+}
+dialog:has(.geo) .modal-head {
+  padding: 20px 0 14px;
+}
+.geo {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  font-size: 14px;
+  text-align: left;
+}
+.geo-nav,
+.geo-summary,
+.geo-summary strong,
+.geo-tabs,
+.geo-external {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.geo-nav,
+.geo-summary {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.geo-nav button,
+.geo-entry {
+  font-weight: 650;
+  font-size: 14px;
+}
+.geo-tabs {
+  background: var(--tile);
+  padding: 4px;
+  border-radius: 14px;
+  gap: 3px;
+}
+.geo-tabs button {
+  color: var(--muted);
+  min-height: 37px;
+  border-radius: 11px;
+  padding: 6px 13px;
+}
+.geo-tabs [aria-pressed='true'] {
+  background: var(--surface);
+  color: var(--green);
+  box-shadow: 0 1px 5px #172f2926;
+}
+.geo-locate {
+  min-height: 42px;
+  padding: 6px 12px;
+  border-radius: 12px;
+  color: var(--green);
+  border: 1px solid var(--line);
+}
+.geo-guide {
+  color: var(--muted);
+  line-height: 1.43;
+}
+.geo .geo-window {
+  position: relative;
+  display: block;
+  isolation: isolate;
+  width: 100%;
+  height: clamp(220px, 34dvh, 340px);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--tile);
+}
+.geo .geo-window.leaflet-container {
+  cursor: crosshair;
+}
+.geo .geo-window:focus-visible {
+  outline: 3px solid #20769a;
+  outline-offset: 2px;
+}
+.geo .leaflet-container .leaflet-control-attribution {
+  font-size: 12px;
+  color: #274638;
+  background: #fffc;
+}
+.geo .leaflet-control-attribution a {
+  color: #125440;
+}
+.geo .leaflet-control-zoom a {
+  display: block;
+  font-size: 21px;
+  color: #183e33;
+}
+.geo-external {
+  justify-self: end;
+  font-size: 13px;
+}
+.geo-entry {
+  display: grid;
+  gap: 6px;
+}
+.geo-entry input {
+  background: var(--tile);
+  border: 1px solid var(--line);
+  padding: 0 12px;
+  border-radius: 12px;
+  font-weight: 500;
+  height: 44px;
+  font-size: 16px;
+  width: 100%;
+  min-width: 0;
+}
+.geo-summary [role='status'] {
+  flex: 1 1 200px;
+  min-width: 0;
+  color: var(--muted);
+}
+.geo-summary strong {
+  font-size: 16px;
+  color: var(--forest);
+  font-weight: 680;
+  gap: 5px;
+}
+.geo-summary .primary {
+  min-height: 46px;
+}
+.geo-summary .primary:disabled {
+  background: var(--tile);
+  color: var(--muted);
+  box-shadow: none;
+}
+.geo-error {
+  color: #953928;
+}
+.evening .geo-error {
+  color: #ffcd98;
+}
+.geo-foot {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+@media (max-width: 560px) {
+  dialog:has(.geo) .modal-inner {
+    padding: 0 14px 14px;
+  }
+  dialog:has(.geo) .modal-head {
+    padding: 11px 0 9px;
+  }
+  dialog:has(.geo) .modal-head h2 {
+    font-size: 22px;
+  }
+  .geo {
+    gap: 9px;
+    font-size: 13px;
+  }
+  .geo-tabs,
+  .geo-locate,
+  .geo-summary .primary {
+    width: 100%;
+  }
+  .geo-tabs button {
+    flex: 1;
+    padding: 5px;
+    min-height: 40px;
+    font-size: 13px;
+  }
+  .geo-summary [role='status'] {
+    flex-basis: 100%;
+  }
+  .geo-summary .primary {
+    min-height: 44px;
+    padding: 10px;
+  }
+  .geo .geo-window {
+    height: clamp(208px, 32dvh, 300px);
+  }
+  .geo-entry {
+    font-size: 13px;
+  }
+  .geo-foot {
+    font-size: 11px;
+  }
+}
+@media (max-width: 560px) and (max-height: 690px) {
+  .geo {
+    gap: 7px;
+  }
+  .geo .geo-window {
+    height: clamp(162px, 26dvh, 190px);
+  }
+}

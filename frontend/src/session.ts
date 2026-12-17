@@ -1,0 +1,137 @@
+import {
+  api,
+  ApiError,
+  matchesForecast,
+  configureMetrics,
+  type Advice,
+  type Pair,
+  type Calendar,
+  type Choice,
+  type Forecast,
+} from './api'
+import { monthOf, stamp, dayOf, signal } from './dates'
+import { center, siteOf, siteKey } from './geo'
+
+export const defaultLayers = { planting: true, harvest: true, risk: true, prevention: true }
+export type Layers = typeof defaultLayers
+export type Saved = Pair & {
+  month: number
+  date: string
+  layers: Layers
+  forecast_id?: string
+  opened: string[]
+  choice?: Choice
+}
+export type View = {
+  pair: Pair
+  calendar: Calendar
+  saved: Saved
+  compare: boolean
+  forecast?: Forecast
+  advice: Record<string, Advice>
+  expired?: boolean
+  missing?: string[]
+}
+export type Catalog = Awaited<ReturnType<typeof api.boot>>
+export function persist(state: Saved) {
+  try {
+    sessionStorage.setItem('dacha', JSON.stringify(state))
+    return true
+  } catch {
+    // A stale snapshot must not resurrect another crop or old advice on F5.
+    try {
+      sessionStorage.removeItem('dacha')
+    } catch {
+      /* storage disabled */
+    }
+    return false
+  }
+}
+function read(): Saved | undefined {
+  try {
+    return JSON.parse(sessionStorage.getItem('dacha') || 'null') ?? undefined
+  } catch {
+    return
+  }
+}
+export function fresh(pair: Pair, calendar: Calendar, last?: Saved): View {
+  const compare = last?.crop_id === pair.crop_id && last.cell_id !== pair.cell_id
+  const first =
+    calendar.mode === 'historical'
+      ? stamp(4, 5)
+      : (calendar.events.find((e) => e.kind === 'planting')?.start ?? stamp(1))
+  const date = compare ? last.date : first
+  const saved = {
+    ...pair,
+    month: monthOf(date),
+    date,
+    layers: { ...defaultLayers },
+    opened: [],
+  }
+  return { pair, calendar, saved, compare, advice: {} }
+}
+
+export async function bootstrap(): Promise<{ catalog: Catalog; view?: View }> {
+  const catalog = await api.boot()
+  configureMetrics(catalog.config)
+  const prev = read()
+  if (location.pathname !== '/calendar') return { catalog }
+  const crop = catalog.crops.find((c) => c.crop_id === prev?.crop_id)
+  if (!prev || !crop || (!catalog.places.some((p) => p.cell_id === prev.cell_id) && !center(prev.cell_id))) {
+    history.replaceState(null, '', '/')
+    return { catalog }
+  }
+  const pair = { crop_id: prev.crop_id, ...siteOf(siteKey(prev)) }
+  const cal = await api.calendar(pair, catalog.config.mode)
+  const view = fresh(pair, cal)
+  const expired = () => ({ catalog, view: { ...view, expired: true } })
+  if (catalog.renewed) return expired()
+  if (
+    typeof prev.date !== 'string' ||
+    !/^2027-\d\d-\d\d$/.test(prev.date) ||
+    monthOf(prev.date) !== prev.month ||
+    prev.month < 1 ||
+    prev.month > 12 ||
+    dayOf(prev.date) < 1 ||
+    dayOf(prev.date) > new Date(2027, prev.month, 0).getDate()
+  )
+    return { catalog, view }
+  const saved = view.saved
+  // Compare is navigation context. It is not part of the stored calculation.
+  view.compare = history.state?.compare === true
+  saved.date = prev.date
+  saved.month = prev.month
+  for (const layer of Object.keys(defaultLayers) as (keyof Layers)[]) {
+    if (typeof prev.layers?.[layer] === 'boolean') saved.layers[layer] = prev.layers[layer]
+  }
+  if (
+    typeof prev.forecast_id !== 'string' ||
+    !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(prev.forecast_id)
+  )
+    return { catalog, view }
+  let f: Forecast
+  try {
+    f = await api.restore(prev.forecast_id)
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404)
+      return { catalog, view: { ...fresh(pair, cal), expired: true } }
+    throw e
+  }
+  if (!matchesForecast(f, pair, cal, crop)) return { catalog, view: { ...fresh(pair, cal), expired: true } }
+  view.forecast = f
+  saved.forecast_id = f.forecast_id
+  if (f.mode === 'historical') return { catalog, view }
+  const opened = new Set(Array.isArray(prev.opened) ? prev.opened : [])
+  saved.opened = f.weeks.filter((w) => signal(w) && opened.has(w.start)).map((w) => w.start)
+  view.missing = []
+  await Promise.all(
+    saved.opened.map(async (start) => {
+      try {
+        view.advice[start] = await api.advice(f.forecast_id, start)
+      } catch {
+        view.missing!.push(start)
+      }
+    }),
+  )
+  return { catalog, view }
+}

@@ -18,3 +18,15 @@ phenology_results.zip
 late_blight_pilot_results.zip
 !results/.gitkeep
 !tests/fixtures/*.json
+.env
+frontend/node_modules/
+frontend/dist/
+frontend/test-results/
+frontend/playwright-report/
+*.tsbuildinfo
+!/backend/app/content/
+!/backend/app/content/media/*.svg
+!/frontend/*.json
+!/frontend/index.html
+!/docs/dacha-mvp/**/*.json
+!/backend/app/providers/weights.json

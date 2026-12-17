@@ -1,0 +1,306 @@
+{
+  "crop_id": "potato",
+  "cell_id": "mo_01",
+  "year": 2027,
+  "forecast_id": "ae6e77b8-8ee8-4396-b97a-e88149f22bc0",
+  "disease_id": "potato_blight",
+  "mode": "demo",
+  "model_version": "fixture-v1",
+  "data_version": "demo-v1",
+  "adjustment": "none",
+  "weeks": [
+    {
+      "start": "2027-04-05",
+      "end": "2027-04-11",
+      "hits": 0,
+      "valid": 5,
+      "level": "none",
+      "hit_years": [],
+      "missing_years": []
+    },
+    {
+      "start": "2027-04-12",
+      "end": "2027-04-18",
+      "hits": 0,
+      "valid": 5,
+      "level": "none",
+      "hit_years": [],
+      "missing_years": []
+    },
+    {
+      "start": "2027-04-19",
+      "end": "2027-04-25",
+      "hits": 0,
+      "valid": 5,
+      "level": "none",
+      "hit_years": [],
+      "missing_years": []
+    },
+    {
+      "start": "2027-04-26",
+      "end": "2027-05-02",
+      "hits": 0,
+      "valid": 5,
+      "level": "none",
+      "hit_years": [],
+      "missing_years": []
+    },
+    {
+      "start": "2027-05-03",
+      "end": "2027-05-09",
+      "hits": 0,
+      "valid": 5,
+      "level": "none",
+      "hit_years": [],
+      "missing_years": []
+    },
+    {
+      "start": "2027-05-10",
+      "end": "2027-05-16",
+      "hits": 0,
+      "valid": 5,
+      "level": "none",
+      "hit_years": [],
+      "missing_years": []
+    },
+    {
+      "start": "2027-05-17",
+      "end": "2027-05-23",
+      "hits": 0,
+      "valid": 5,
+      "level": "none",
+      "hit_years": [],
+      "missing_years": []
+    },
+    {
+      "start": "2027-05-24",
+      "end": "2027-05-30",
+      "hits": 0,
+      "valid": 5,
+      "level": "none",
+      "hit_years": [],
+      "missing_years": []
+    },
+    {
+      "start": "2027-05-31",
+      "end": "2027-06-06",
+      "hits": 0,
+      "valid": 5,
+      "level": "none",
+      "hit_years": [],
+      "missing_years": []
+    },
+    {
+      "start": "2027-06-07",
+      "end": "2027-06-13",
+      "hits": 0,
+      "valid": 5,
+      "level": "none",
+      "hit_years": [],
+      "missing_years": []
+    },
+    {
+      "start": "2027-06-14",
+      "end": "2027-06-20",
+      "hits": 0,
+      "valid": 5,
+      "level": "none",
+      "hit_years": [],
+      "missing_years": []
+    },
+    {
+      "start": "2027-06-21",
+      "end": "2027-06-27",
+      "hits": 0,
+      "valid": 5,
+      "level": "none",
+      "hit_years": [],
+      "missing_years": []
+    },
+    {
+      "start": "2027-06-28",
+      "end": "2027-07-04",
+      "hits": 0,
+      "valid": 5,
+      "level": "none",
+      "hit_years": [],
+      "missing_years": []
+    },
+    {
+      "start": "2027-07-05",
+      "end": "2027-07-11",
+      "hits": 2,
+      "valid": 5,
+      "level": "recurring",
+      "hit_years": [
+        2022,
+        2023
+      ],
+      "missing_years": []
+    },
+    {
+      "start": "2027-07-12",
+      "end": "2027-07-18",
+      "hits": 4,
+      "valid": 5,
+      "level": "frequent",
+      "hit_years": [
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "missing_years": []
+    },
+    {
+      "start": "2027-07-19",
+      "end": "2027-07-25",
+      "hits": 3,
+      "valid": 3,
+      "level": "frequent",
+      "hit_years": [
+        2022,
+        2023,
+        2025
+      ],
+      "missing_years": [
+        2024,
+        2026
+      ]
+    },
+    {
+      "start": "2027-07-26",
+      "end": "2027-08-01",
+      "hits": 1,
+      "valid": 2,
+      "level": "insufficient",
+      "hit_years": [
+        2022
+      ],
+      "missing_years": [
+        2023,
+        2024,
+        2026
+      ]
+    },
+    {
+      "start": "2027-08-02",
+      "end": "2027-08-08",
+      "hits": 1,
+      "valid": 5,
+      "level": "rare",
+      "hit_years": [
+        2022
+      ],
+      "missing_years": []
+    },
+    {
+      "start": "2027-08-09",
+      "end": "2027-08-15",
+      "hits": 0,
+      "valid": 5,
+      "level": "none",
+      "hit_years": [],
+      "missing_years": []
+    },
+    {
+      "start": "2027-08-16",
+      "end": "2027-08-22",
+      "hits": 0,
+      "valid": 5,
+      "level": "none",
+      "hit_years": [],
+      "missing_years": []
+    },
+    {
+      "start": "2027-08-23",
+      "end": "2027-08-29",
+      "hits": 0,
+      "valid": 5,
+      "level": "none",
+      "hit_years": [],
+      "missing_years": []
+    },
+    {
+      "start": "2027-08-30",
+      "end": "2027-09-05",
+      "hits": 0,
+      "valid": 5,
+      "level": "none",
+      "hit_years": [],
+      "missing_years": []
+    },
+    {
+      "start": "2027-09-06",
+      "end": "2027-09-12",
+      "hits": 0,
+      "valid": 5,
+      "level": "none",
+      "hit_years": [],
+      "missing_years": []
+    },
+    {
+      "start": "2027-09-13",
+      "end": "2027-09-19",
+      "hits": 0,
+      "valid": 5,
+      "level": "none",
+      "hit_years": [],
+      "missing_years": []
+    },
+    {
+      "start": "2027-09-20",
+      "end": "2027-09-26",
+      "hits": 0,
+      "valid": 5,
+      "level": "none",
+      "hit_years": [],
+      "missing_years": []
+    },
+    {
+      "start": "2027-09-27",
+      "end": "2027-10-03",
+      "hits": 0,
+      "valid": 5,
+      "level": "none",
+      "hit_years": [],
+      "missing_years": []
+    },
+    {
+      "start": "2027-10-04",
+      "end": "2027-10-10",
+      "hits": 0,
+      "valid": 5,
+      "level": "none",
+      "hit_years": [],
+      "missing_years": []
+    },
+    {
+      "start": "2027-10-11",
+      "end": "2027-10-17",
+      "hits": 0,
+      "valid": 5,
+      "level": "none",
+      "hit_years": [],
+      "missing_years": []
+    },
+    {
+      "start": "2027-10-18",
+      "end": "2027-10-24",
+      "hits": 0,
+      "valid": 5,
+      "level": "none",
+      "hit_years": [],
+      "missing_years": []
+    },
+    {
+      "start": "2027-10-25",
+      "end": "2027-10-31",
+      "hits": 0,
+      "valid": 5,
+      "level": "none",
+      "hit_years": [],
+      "missing_years": []
+    }
+  ]
+}

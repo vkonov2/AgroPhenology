@@ -1,0 +1,38 @@
+[
+  {
+    "crop_id": "potato",
+    "title": "Картофель",
+    "disease_id": "potato_blight",
+    "disease_title": "Фитофтороз картофеля"
+  },
+  {
+    "crop_id": "apple",
+    "title": "Яблоня",
+    "disease_id": "apple_scab",
+    "disease_title": "Парша яблони"
+  },
+  {
+    "crop_id": "cucumber",
+    "title": "Огурец",
+    "disease_id": "cucumber_downy",
+    "disease_title": "Пероноспороз огурца"
+  },
+  {
+    "crop_id": "onion",
+    "title": "Лук",
+    "disease_id": "onion_downy",
+    "disease_title": "Пероноспороз лука"
+  },
+  {
+    "crop_id": "strawberry",
+    "title": "Земляника садовая",
+    "disease_id": "strawberry_mould",
+    "disease_title": "Серая гниль земляники"
+  },
+  {
+    "crop_id": "tomato",
+    "title": "Томат",
+    "disease_id": "tomato_blight",
+    "disease_title": "Фитофтороз томата"
+  }
+]

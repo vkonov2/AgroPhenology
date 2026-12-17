@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 200" role="img">
+  <title>Парша яблони · лист и плод</title>
+  <rect width="360" height="200" rx="18" fill="#f4f4e8"/>
+  <path d="M35 97C41 43 103 12 166 34S309 12 327 98 252 176 186 169 23 193 35 97" fill="#e5ead4"/>
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <path d="M60 153Q47 109 74 72L85 67 84 62 98 56 99 52 113 49 116 43Q139 35 167 33L162 52 164 55 158 68 160 71 152 83 154 87Q134 143 60 153" fill="#7da353" stroke="#456f41" stroke-width="2"/>
+    <path d="M60 153Q121 66 164 37Q143 140 60 153" fill="#5f914e"/>
+    <path d="M47 172Q93 94 157 43" fill="none" stroke="#426f40" stroke-width="4"/>
+    <path d="M65 146L148 53M79 126L76 97M83 121L114 119M103 99L102 69M107 93L136 89M125 75L126 57" stroke="#cdd98c" fill="none" stroke-width="2"/>
+    <g fill="#505b25" stroke="#aab34b" stroke-width="3">
+      <circle cx="89" cy="87" r="12"/><circle cx="139" cy="69" r="9"/><circle cx="111" cy="112" r="14"/><circle cx="123" cy="104" r="8"/>
+    </g>
+    <path d="M252 68C196 42 167 96 192 142S232 167 252 167 294 188 312 134 296 45 252 68" fill="#c9452e" stroke="#9d432d" stroke-width="2"/>
+    <path d="M249 76C206 57 175 104 205 141Q241 180 276 138C302 108 291 66 249 76" fill="#e96940"/>
+    <path d="M250 76Q248 45 269 27" stroke="#75432a" stroke-width="6" fill="none"/>
+    <path d="M251 56Q240 20 203 30Q212 57 251 56" fill="#558042"/>
+    <path d="M219 37L251 55" stroke="#97b657" stroke-width="2"/>
+    <path d="M202 104Q204 91 217 83" stroke="#ffb378" stroke-width="8" fill="none"/>
+    <path d="M281 93L301 98 304 113 291 125 276 121 268 105ZM232 126L246 130 249 142 234 148 223 139ZM259 89L263 99 252 104 246 96Z" fill="#75442c" stroke="#bb884b" stroke-width="2"/>
+    <path d="M287 119L290 111 282 103M290 111L299 108M230 133L236 138 242 135" stroke="#b28a53" stroke-width="2" fill="none"/>
+  </g>
+</svg>

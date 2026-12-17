@@ -1,0 +1,122 @@
+[
+  {
+    "crop_id": "potato",
+    "year": 2027,
+    "region": "mo",
+    "mode": "demo",
+    "events": [
+      {
+        "kind": "planting",
+        "title": "Посадка",
+        "start": "2027-05-10",
+        "end": "2027-05-23"
+      },
+      {
+        "kind": "harvest",
+        "title": "Сбор урожая",
+        "start": "2027-08-16",
+        "end": "2027-09-12"
+      }
+    ]
+  },
+  {
+    "crop_id": "apple",
+    "year": 2027,
+    "region": "mo",
+    "mode": "demo",
+    "events": [
+      {
+        "kind": "planting",
+        "title": "Посадка саженцев",
+        "start": "2027-04-19",
+        "end": "2027-05-09"
+      },
+      {
+        "kind": "harvest",
+        "title": "Сбор урожая",
+        "start": "2027-08-23",
+        "end": "2027-09-26"
+      }
+    ]
+  },
+  {
+    "crop_id": "cucumber",
+    "year": 2027,
+    "region": "mo",
+    "mode": "demo",
+    "events": [
+      {
+        "kind": "planting",
+        "title": "Посадка",
+        "start": "2027-05-24",
+        "end": "2027-06-06"
+      },
+      {
+        "kind": "harvest",
+        "title": "Сбор урожая",
+        "start": "2027-07-12",
+        "end": "2027-08-29"
+      }
+    ]
+  },
+  {
+    "crop_id": "onion",
+    "year": 2027,
+    "region": "mo",
+    "mode": "demo",
+    "events": [
+      {
+        "kind": "planting",
+        "title": "Посадка",
+        "start": "2027-05-03",
+        "end": "2027-05-16"
+      },
+      {
+        "kind": "harvest",
+        "title": "Сбор урожая",
+        "start": "2027-08-02",
+        "end": "2027-08-22"
+      }
+    ]
+  },
+  {
+    "crop_id": "strawberry",
+    "year": 2027,
+    "region": "mo",
+    "mode": "demo",
+    "events": [
+      {
+        "kind": "planting",
+        "title": "Посадка",
+        "start": "2027-05-03",
+        "end": "2027-05-23"
+      },
+      {
+        "kind": "harvest",
+        "title": "Сбор урожая",
+        "start": "2027-06-21",
+        "end": "2027-07-18"
+      }
+    ]
+  },
+  {
+    "crop_id": "tomato",
+    "year": 2027,
+    "region": "mo",
+    "mode": "demo",
+    "events": [
+      {
+        "kind": "planting",
+        "title": "Посадка",
+        "start": "2027-05-24",
+        "end": "2027-06-13"
+      },
+      {
+        "kind": "harvest",
+        "title": "Сбор урожая",
+        "start": "2027-08-02",
+        "end": "2027-09-12"
+      }
+    ]
+  }
+]

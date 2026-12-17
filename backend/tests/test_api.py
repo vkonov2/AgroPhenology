@@ -1,0 +1,443 @@
+"""Интеграционные тесты в изолированной временной схеме PostgreSQL."""
+
+import os
+from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from uuid import UUID, uuid4
+
+import pytest
+import sqlalchemy as sa
+from alembic.config import Config
+from fastapi.testclient import TestClient
+from jsonschema import Draft202012Validator
+
+from alembic import command
+
+if not os.getenv("TEST_DATABASE_URL"):
+    pytest.skip("Задайте отдельный TEST_DATABASE_URL с именем базы *_test", allow_module_level=True)
+
+url = sa.make_url(os.environ["TEST_DATABASE_URL"])
+if url.get_backend_name() != "postgresql" or not (url.database or "").endswith("_test"):
+    raise ValueError("Для тестов требуется отдельная база PostgreSQL с суффиксом _test")
+
+schema = "dacha_test_" + uuid4().hex
+target = url.update_query_dict({"options": f"-csearch_path={schema}"})
+os.environ["DATABASE_URL"] = target.render_as_string(hide_password=False)
+os.environ["RISK_MODE"] = "demo"
+
+from app import db, report, seed, service, settings
+from app.main import SPEC, app
+
+
+@pytest.fixture(autouse=True)
+def database():
+    assert db.engine.url == target
+    with db.engine.begin() as conn:
+        conn.execute(sa.schema.CreateSchema(schema))
+    try:
+        command.upgrade(Config(str(Path(__file__).resolve().parents[1] / "alembic.ini")), "head")
+        with db.engine.begin() as conn:
+            seed.seed(conn)
+        yield
+    finally:
+        with db.engine.begin() as conn:
+            conn.execute(sa.schema.DropSchema(schema, cascade=True))
+        db.engine.dispose()
+
+
+@pytest.fixture
+def client():
+    with TestClient(app, base_url="https://testserver/api/v1/") as c:
+        yield c
+
+
+def check(response, schema_name, status=200):
+    assert response.status_code == status, response.text
+    value = response.json()
+    Draft202012Validator(
+        {"components": SPEC["components"], "$ref": "#/components/schemas/" + schema_name}
+    ).validate(value)
+    return value
+
+
+def error(response, code):
+    problem = check(response, "Error", code)["error"]
+    UUID(problem["request_id"])
+    return problem["code"]
+
+
+def request(**kwargs):
+    return dict(
+        {"year": 2027, "request_id": str(uuid4()), "crop_id": "potato", "cell_id": "mo_01"}, **kwargs
+    )
+
+
+def calculate(client, **kwargs):
+    return check(client.post("forecast", json=request(**kwargs)), "Forecast")
+
+
+def test_startup_and_catalogue(client):
+    check(client.get("health"), "Health")
+    crops = client.get("crops")
+    assert "httponly" in crops.headers["set-cookie"].lower()
+    assert "secure" in crops.headers["set-cookie"].lower()
+    assert "samesite=lax" in crops.headers["set-cookie"].lower()
+    assert crops.headers["x-visit-renewed"] == "1"
+    assert "no-store" in crops.headers["cache-control"]
+    with db.engine.begin() as conn:
+        seed.seed(conn)
+        assert seed.ready(conn)
+        assert conn.scalar(sa.select(sa.func.count()).select_from(db.calendar_events)) == 12
+        token = conn.scalar(sa.select(db.visits.c.token_hash))
+        assert token != client.cookies["visit"]
+        assert token == service.token_hash(client.cookies["visit"])
+    assert "set-cookie" not in client.get("crops").headers
+    assert len(crops.json()) == 6
+    for crop in crops.json():
+        card = check(client.get(f"diseases/{crop['disease_id']}"), "Disease")
+        assert card["title"] == crop["disease_title"]
+        media = client.get("https://testserver" + card["media"][0]["src"])
+        assert media.status_code == 200
+        assert media.headers["content-type"].startswith("image/svg+xml")
+    assert client.get("locations", params={"q": "иСТ"}).json()[0]["title"] == "Истра"
+    assert not client.get("locations", params={"q": "%"}).json()
+    assert len(client.get("locations").json()) == 3
+    check(client.get("calendar?crop_id=potato&cell_id=mo_01&year=2027"), "Calendar")
+
+
+def test_grid_forecast_retains_selected_cell_and_demo_source(client, monkeypatch):
+    locations = client.get("locations")
+    assert locations.headers["permissions-policy"] == "geolocation=(self), camera=(), microphone=()"
+    assert locations.headers["referrer-policy"] == "no-referrer"
+    cell_id = "ru_28_127"  # Казань
+    template = "calendar?crop_id=potato&year=2027&cell_id="
+    cal = check(client.get(template + cell_id), "Calendar")
+    assert cal == check(client.get(template + "mo_01"), "Calendar")
+    assert cal["mode"] == "demo" and cal["region"] == "mo"
+    with db.engine.connect() as conn:
+        assert not conn.scalar(sa.select(db.cells.c.region).where(db.cells.c.cell_id == cell_id))
+
+    body = request(cell_id=cell_id)
+    forecast = check(client.post("forecast", json=body), "Forecast")
+    assert forecast["cell_id"] == cell_id
+    assert forecast["mode"] == "demo" and forecast["model_version"] == "fixture-v1:mo_01"
+    assert forecast["weeks"] == calculate(client)["weeks"]
+    assert check(client.post("forecast", json=body), "Forecast") == forecast
+    assert error(client.post("forecast", json={**body, "cell_id": "mo_01"}), 409) == "REQUEST_CONFLICT"
+    fid = forecast["forecast_id"]
+    assert check(client.get("forecast/" + fid), "Forecast") == forecast
+    check(client.get(f"recommendations?forecast_id={fid}&week_start=2027-07-12"), "Advice")
+    assert calculate(client, cell_id=cell_id)["cell_id"] == cell_id
+    assert client.get("locations").json() == locations.json()
+    with db.engine.connect() as conn:
+        assert conn.scalar(sa.select(db.cells.c.region).where(db.cells.c.cell_id == cell_id)) == "central_ru"
+        assert conn.scalar(sa.select(sa.func.count()).select_from(db.cells)) == 4
+
+    monkeypatch.setattr(settings, "MODE", "historical")
+    client.get("crops")
+    assert check(client.get(template + cell_id), "Calendar") == dict(
+        crop_id="potato", year=2027, region="central_ru", mode="historical", events=[])
+    assert error(client.post("forecast", json=request(cell_id=cell_id)), 503) == "SOURCE_UNAVAILABLE"
+    error(client.get("forecast/" + fid), 404)
+
+
+def test_grid_rejects_bad_cells_and_precise_locations(client):
+    client.get("crops")
+    template = "calendar?crop_id=potato&year=2027&cell_id="
+    for cell in ("ru_0_0", "ru_41_60", "ru_3_201", "ru_02_31", "ru_21_58", "ru_unknown"):
+        error(client.get(template + cell), 404)
+        error(client.post("forecast", json=request(cell_id=cell)), 404)
+    error(client.post("forecast", json=request(cell_id="ru_28_127", crop_id="unknown")), 404)
+    for result in (
+        client.get(template + "ru_28_127&lat=55.79435&lng=49.11149"),
+        client.post("forecast", json=request(cell_id="ru_28_127", lat=55.79435, lng=49.11149)),
+        client.post("events", json={"event_id": str(uuid4()), "name": "location_change", "lat": 55.79435}),
+    ):
+        error(result, 422)
+        assert "55.79435" not in result.text and "49.11149" not in result.text
+    with db.engine.connect() as conn:
+        assert conn.scalar(sa.select(sa.func.count()).select_from(db.cells)) == 3
+        assert not conn.scalar(sa.select(sa.func.count()).select_from(db.forecasts))
+
+
+def test_visit_receipt_reflects_other_tab_without_leaking_to_new_visit(client):
+    assert client.get("crops").headers["X-Visit-Choice"] == "none"
+    fid = calculate(client)["forecast_id"]
+    for value in ("later", "interested"):
+        other_tab = client.post("interest", json={"forecast_id": fid, "choice": value})
+        assert other_tab.status_code == 200
+        catalogue = client.get("crops")
+        assert catalogue.headers["X-Visit-Choice"] == value
+        assert "no-store" in catalogue.headers["Cache-Control"]
+        recalculated = client.post("forecast", json=request())
+        assert recalculated.headers["X-Visit-Choice"] == value
+        assert "no-store" in recalculated.headers["Cache-Control"]
+    client.cookies.clear()
+    renewed = client.get("crops")
+    assert renewed.headers["X-Visit-Renewed"] == "1"
+    assert renewed.headers["X-Visit-Choice"] == "none"
+    assert client.post("forecast", json=request()).headers["X-Visit-Choice"] == "none"
+
+
+def test_validation_and_origin(client):
+    client.get("crops")
+    for wrong in (
+        {"year": "2027"},
+        {"year": 2027.0},
+        {"year": 2028},
+        {"mode": "demo"},
+        {"crop_id": "X"},
+        {"request_id": "wrong"},
+        {"request_id": uuid4().hex},
+    ):
+        error(client.post("forecast", json=request(**wrong)), 422)
+    error(client.get("locations?q=" + "x" * 65), 422)
+    error(client.get("locations?q=x&q=y"), 422)
+    error(client.get("crops?injected=1"), 422)
+    error(client.get("forecast/invalid"), 422)
+    error(client.get("unknown"), 404)
+    for origin in ("https://evil.example", "null", "http://testserver"):
+        error(client.post("forecast", json=request(), headers={"origin": origin}), 403)
+    check(client.post("forecast", json=request(), headers={"origin": "https://testserver"}), "Forecast")
+    event = {"name": "week_open", "event_id": str(uuid4())}
+    for wrong in ({"name": "unknown"}, {"crop_id": None}, {"note": "секрет"}):
+        error(client.post("events", json={**event, **wrong}), 422)
+
+
+def test_concurrency_snapshot_and_restart(client):
+    client.get("crops")
+    body = request()
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        results = list(pool.map(lambda _: client.post("forecast", json=body), range(12)))
+    first = check(results[0], "Forecast")
+    assert all(check(r, "Forecast") == first for r in results)
+    error(client.post("forecast", json={**body, "cell_id": "mo_02"}), 409)
+    with db.engine.begin() as conn:
+        assert conn.scalar(sa.select(sa.func.count()).select_from(db.forecasts)) == 1
+        seed.seed(conn)
+    with pytest.raises(sa.exc.DatabaseError), db.engine.begin() as conn:
+        conn.execute(db.forecasts.update().values(result={}))
+    db.engine.dispose()
+    assert client.get("forecast/" + first["forecast_id"]).json() == first
+    assert calculate(client)["forecast_id"] != first["forecast_id"]
+
+
+def test_ownership_and_inactivity(client):
+    client.get("crops")
+    fid = calculate(client)["forecast_id"]
+    advice = f"recommendations?forecast_id={fid}&week_start="
+    body = {"forecast_id": fid, "choice": "interested"}
+    check(client.get(advice + "2027-07-12"), "Advice")
+    for day in ("2027-07-26", "2027-07-13", "2027-04-05"):
+        error(client.get(advice + day), 422)
+    with TestClient(app, base_url="https://testserver/api/v1/") as other:
+        other.get("crops")
+        error(other.get("forecast/" + fid), 404)
+        error(other.get(advice + "invalid"), 404)
+        error(other.post("interest", json=body), 404)
+        error(
+            other.post(
+                "events", json={"event_id": str(uuid4()), "name": "week_open", "forecast_id": fid}
+            ),
+            404,
+        )
+    with db.engine.begin() as conn:
+        conn.execute(db.visits.update().values(expires_at=datetime.now(UTC) - timedelta(seconds=1)))
+    assert error(client.get("forecast/" + fid), 404) == "VISIT_EXPIRED"
+    assert client.get("crops").headers["x-visit-renewed"] == "1"
+    error(client.post("interest", json=body), 404)
+    error(client.get("forecast/" + fid), 404)
+
+
+def test_report_and_interest(client):
+    with db.engine.begin() as conn:
+        assert "нет данных" in report.render(report.summary(conn, "demo"))
+    client.get("crops")
+
+    def track(name, **fields):
+        args = dict(name=name, event_id=str(uuid4()), **fields)
+        for _ in range(2):
+            assert client.post("events", json=args).status_code == 204
+
+    track("calendar_view")
+    for params in ({}, {"cell_id": "mo_02"}, {"crop_id": "apple", "cell_id": "mo_02"}):
+        track("forecast_click")
+        fid = calculate(client, **params)["forecast_id"]
+        for _ in range(2):
+            track("forecast_view", forecast_id=fid)
+    track("advice_open", forecast_id=fid)
+    for answer in ("interested", "later", "interested"):
+        choice = {"forecast_id": fid, "choice": answer}
+        assert check(client.post("interest", json=choice), "Receipt") == {
+            "saved": True,
+            "choice": answer,
+        }
+    with db.engine.connect() as conn:
+        assert conn.scalar(sa.select(sa.func.count()).select_from(db.events)) == 8
+        result = report.summary(conn, "demo")
+        assert result["visits"] == result["multi_crop_visits"] == 1
+        assert result["interests"] == result["positive_interests"] == 1
+        assert result["distinct_crops"] == 2 and result["forecasts"] == 3
+        assert all(r["share"] == 1 for r in result["ratios"].values())
+        assert report.summary(conn, "historical")["visits"] == 0
+    client.cookies.clear()
+    client.get("crops")
+    track("calendar_view")
+    with db.engine.connect() as conn:
+        ratios = report.summary(conn, "demo")["ratios"]
+        assert ratios["results_per_calendar"] == {"count": 1, "base": 2, "share": 0.5}
+        assert ratios["positive_per_result"]["share"] == 1
+
+
+def test_report_identifies_incomplete_event_sequences_without_rebuilding_funnel(client):
+    client.get("crops")
+    fid = calculate(client)["forecast_id"]
+    assert client.post("events", json={
+        "name":"forecast_view", "event_id":str(uuid4()), "forecast_id":fid,
+    }).status_code == 204
+    client.cookies.clear()
+    client.get("crops")
+    second = calculate(client)["forecast_id"]
+    assert client.post("interest", json={"choice":"interested","forecast_id":second}).status_code == 200
+    with db.engine.connect() as conn:
+        totals = report.summary(conn, "demo")
+    assert totals["diagnostics"] == {"result_without_calendar": 1, "answer_without_result": 1}
+    assert totals["positive_interests"] == 1
+    assert totals["ratios"]["results_per_calendar"]["base"] == 0
+    assert totals["ratios"]["positive_per_result"] == {"count": 0, "base": 1, "share": 0.0}
+
+
+def test_no_working_source_or_drafts(client, monkeypatch):
+    client.get("crops")
+    fid = calculate(client)["forecast_id"]
+    with db.engine.begin() as conn:
+        conn.execute(db.diseases.update().values(status="pending", summary="Черновик"))
+        conn.execute(db.advice.update().values(status="pending", actions=["Черновик"]))
+    for path in ("diseases/potato_blight", f"recommendations?forecast_id={fid}&week_start=2027-07-12"):
+        reply = client.get(path)
+        assert error(reply, 503) == "SOURCE_UNAVAILABLE"
+        assert "Черновик" not in reply.text
+    monkeypatch.setattr(settings, "MODE", "historical")
+    client.get("crops")
+    assert error(client.post("forecast", json=request()), 503) == "SOURCE_UNAVAILABLE"
+    error(client.get("forecast/" + fid), 404)
+    with db.engine.connect() as conn:
+        assert report.summary(conn, "historical")["forecasts"] == 0
+
+
+def test_database_failure_is_json(client, monkeypatch):
+    def fail():
+        raise sa.exc.TimeoutError("закрытые сведения")
+
+    monkeypatch.setattr(db.engine, "begin", fail)
+    reply = client.get("health")
+    assert error(reply, 503) == "DATABASE_UNAVAILABLE"
+    assert "закрытые сведения" not in reply.text
+
+
+def test_partial_series_do_not_invent_signals_or_advice(client, monkeypatch):
+    from app.providers import MONDAYS, SEASONS, WeeklySignals
+
+    class Provider:
+        def weekly_signals(self, crop_id, cell_id, year):
+            return WeeklySignals(weeks, "test", "test")
+
+    client.get("crops")
+    monkeypatch.setattr(service, "get_provider", lambda mode: Provider())
+    negative = {y: False for y in SEASONS}
+    for weeks, levels in [
+        ({}, {"insufficient"}),
+        ({day: negative for day in MONDAYS}, {"none"}),
+        ({MONDAYS[0]: negative}, {"none", "insufficient"}),
+    ]:
+        result = calculate(client)
+        assert len(result["weeks"]) == 30
+        assert {w["level"] for w in result["weeks"]} == levels
+        assert not any(w["hits"] for w in result["weeks"])
+        error(
+            client.get(
+                "recommendations",
+                params={
+                    "forecast_id": result["forecast_id"],
+                    "week_start": MONDAYS[0].isoformat(),
+                },
+            ),
+            422,
+        )
+
+
+def test_failed_transaction_can_be_retried(client, monkeypatch):
+    client.get("crops")
+    body = request()
+    with monkeypatch.context() as patch:
+        original = service.calculate
+
+        def after_insert(*args):
+            original(*args)
+            raise sa.exc.TimeoutError()
+
+        patch.setattr(service, "calculate", after_insert)
+        assert error(client.post("forecast", json=body), 503) == "DATABASE_UNAVAILABLE"
+    with db.engine.connect() as conn:
+        assert not conn.scalar(sa.select(sa.func.count()).select_from(db.forecasts))
+    first = check(client.post("forecast", json=body), "Forecast")
+    assert check(client.post("forecast", json=body), "Forecast") == first
+
+
+@pytest.mark.parametrize(("crop", "code", "node", "start", "end"), [
+    ("potato", "C5-P", (55.75, 49), "2027-05-25", "2027-09-19"),
+    ("apple", "O4", (56, 48.75), "2027-04-05", "2027-09-18"),
+    ("onion", "DOWNCAST", (55.75, 49), "2027-04-05", "2027-10-31"),
+    ("tomato", "Hutton", (55.75, 49), "2027-04-05", "2027-10-31"),
+    ("cucumber", "Neufeld", (55.75, 49), "2027-04-05", "2027-10-31"),
+    ("strawberry", "Bulger", (55.75, 49), "2027-04-05", "2027-10-31"),
+])
+def test_historical_forecasts_keep_selected_location_and_version(client, monkeypatch, tmp_path,
+                                                                crop, code, node, start, end):
+    from datetime import date
+
+    from app.providers import HistoricalProvider, archive, weather
+    monkeypatch.setattr(settings, "MODE", "historical")
+    adapter = archive.WeatherAdapter(crop, tmp_path, True)
+    provider = HistoricalProvider({crop: adapter})
+    monkeypatch.setattr(service, "get_provider", lambda mode: provider)
+    # Only input rows are synthetic. Exercise both kinds of models and the real database.
+    def rows(kind, pt, raw):
+        assert pt == node and kind == crop
+        day = (dict(T2M=19, T2M_MIN=14, T2M_MAX=22, RH2M=80, PRECTOTCORR=2)
+               if kind == "apple" else dict(temperature_mean_c=19, minimum_temperature_c=14,
+               relative_humidity_mean_pct=80, precipitation_sum_mm=2, high_humidity_hours=9))
+        if kind not in ("apple", "potato"):
+            day = ((20, 98, 0),) * 16 + ((20, 60, 0),) * 8
+        return {date(y, 1, 1) + timedelta(days=i): day for y in (2022, 2023, 2025, 2026) for i in range(303)}
+
+    monkeypatch.setattr(weather, "download", lambda url: b"test-only")
+    monkeypatch.setattr(weather, "parse", rows)
+    assert [c["crop_id"] for c in client.get("crops").json()] == [
+        "potato", "apple", "cucumber", "onion", "strawberry", "tomato"
+    ]
+    for cell in ("mo_01", "ru_28_127"):
+        cal = check(client.get(f"calendar?crop_id={crop}&year=2027&cell_id={cell}"), "Calendar")
+        assert cal["events"] == [] and cal["mode"] == "historical"
+    body = request(cell_id="ru_28_127", crop_id=crop)
+    f = check(client.post("forecast", json=body), "Forecast")
+    assert f["mode"] == "historical" and f["model_version"].startswith(code + ":")
+    assert f["weather_cell"] == dict(lat=node[0], lng=node[1])
+    assert f["cell_id"] == body["cell_id"]
+    assert f["coverage"] == dict(start=start, end=end)
+    assert len(f["weeks"]) == 30
+    assert f["weeks"][15]["valid"] == 4 and f["weeks"][15]["missing_years"] == [2024]
+    assert all(w["valid"] == 0 for w in f["weeks"] if w["start"] > end or w["end"] < start)
+    if crop not in ("potato", "apple"):
+        assert all(w["hits"] == w["valid"] == 4 for w in f["weeks"])
+    unconfigured = "potato" if crop == "tomato" else "tomato"
+    assert error(client.post("forecast", json=request(crop_id=unconfigured)), 503) == "SOURCE_UNAVAILABLE"
+    assert error(client.post("forecast", json=request(cell_id="ru_29_46")), 404) == "NOT_FOUND"
+    assert error(client.get("diseases/" + f["disease_id"]), 503) == "SOURCE_UNAVAILABLE"
+    monkeypatch.setattr(service, "get_provider", lambda mode: pytest.fail("Snapshot must be immutable"))
+    assert check(client.post("forecast", json=body), "Forecast") == f
+    assert check(client.get("forecast/" + f["forecast_id"]), "Forecast") == f
+    with db.engine.connect() as conn:
+        assert report.summary(conn, "historical")["forecasts"] == 1
+        assert report.summary(conn, "demo")["forecasts"] == 0

@@ -1,0 +1,201 @@
+import { expect, test, type Page } from '@playwright/test'
+import { button, calculate, choose, submit } from './garden'
+
+// An optional comparison, not a machine-dependent threshold in the acceptance tests.
+type Sample = { ready: number; lcp: number; cls: number; bytes: number }
+declare global {
+  interface Window {
+    dachaMeasure: Omit<Sample, 'bytes'>
+  }
+}
+async function settled(page: Page): Promise<Sample> {
+  await page.waitForLoadState('networkidle')
+  await page.evaluate(() => document.fonts.ready)
+  // Let the last paint and web-font metric updates arrive before reading them.
+  await page.waitForTimeout(630)
+  return page.evaluate(() => ({
+    ...window.dachaMeasure,
+    bytes: (performance.getEntriesByType('resource') as PerformanceResourceTiming[]).reduce(
+      (total, r) => total + r.transferSize,
+      0,
+    ),
+  }))
+}
+function median(samples: Sample[]) {
+  const field = (key: keyof Sample) =>
+    samples.map((x) => x[key]).sort((a, b) => a - b)[Math.floor(samples.length / 2)]
+  return { ready: field('ready'), lcp: field('lcp'), cls: field('cls'), bytes: field('bytes') }
+}
+
+function target(label: string, address?: string) {
+  const url = address && new URL(address)
+  if (!url || !['127.0.0.1', 'localhost'].includes(url.hostname) || !url.port || url.port === '8080')
+    throw new Error('Для замера нужен локальный тестовый адрес')
+  return { label, origin: url.origin, home: [] as Sample[], restored: [] as Sample[] }
+}
+
+if (process.env.DACHA_PERF === '1')
+  test('Замер главной и восстановления на ограниченном соединении', async ({
+    browser,
+    browserName,
+    baseURL,
+  }) => {
+    test.setTimeout(300_000)
+    expect(browserName).toBe('chromium')
+    const targets = [target('Текущая', baseURL)]
+    if (process.env.DACHA_COMPARE_URL) targets.unshift(target('Исходная', process.env.DACHA_COMPARE_URL))
+    for (let index = 0; index < 5; index++) {
+      // Alternate the order to reduce bias from changes in the host load.
+      for (const { label, origin, home, restored } of index % 2 ? [...targets].reverse() : targets) {
+        const page = await browser.newPage({
+          baseURL: origin,
+          isMobile: true,
+          hasTouch: true,
+          viewport: { width: 390, height: 844 },
+          reducedMotion: 'no-preference',
+        })
+        try {
+          const session = await page.context().newCDPSession(page)
+          await session.send('Network.enable')
+          await session.send('Network.setCacheDisabled', { cacheDisabled: true })
+          await session.send('Network.emulateNetworkConditions', {
+            offline: false,
+            latency: 120,
+            downloadThroughput: 200000,
+            uploadThroughput: 100000,
+            connectionType: 'cellular4g',
+          })
+          await session.send('Emulation.setCPUThrottlingRate', { rate: 2 })
+          await page.addInitScript(() => {
+            const measure = (window.dachaMeasure = { cls: 0, lcp: 0, ready: 0 })
+            let windowStart = 0,
+              lastShift = 0,
+              score = 0
+            new PerformanceObserver((list) => {
+              for (const entry of list.getEntries()) {
+                const shift = entry as PerformanceEntry & { hadRecentInput: boolean; value: number }
+                if (shift.hadRecentInput) continue
+                if (!score || shift.startTime - lastShift >= 1000 || shift.startTime - windowStart >= 5000) {
+                  windowStart = shift.startTime
+                  score = 0
+                }
+                lastShift = shift.startTime
+                score += shift.value
+                measure.cls = Math.max(measure.cls, score)
+              }
+            }).observe({ type: 'layout-shift', buffered: true })
+            new PerformanceObserver((list) => {
+              for (const entry of list.getEntries()) measure.lcp = Math.round(entry.startTime)
+            }).observe({ type: 'largest-contentful-paint', buffered: true })
+            new MutationObserver((_, observer) => {
+              if (document.querySelector('.choice,.open-week')) {
+                measure.ready = Math.round(performance.now())
+                observer.disconnect()
+              }
+            }).observe(document, { childList: true, subtree: true })
+          })
+          await page.goto('/')
+          await expect(page.locator('.choice')).toBeVisible({ timeout: 20000 })
+          home.push(await settled(page))
+          await choose(page, 'crop', 'Картофель')
+          await choose(page, 'place', 'Истра')
+          await submit(page).click()
+          await calculate(page).click()
+          await expect(page.locator('.count')).toContainText('4 из 5')
+          await page.waitForTimeout(470)
+          await page.reload()
+          await expect(page.locator('.open-week')).toBeVisible({ timeout: 20000 })
+          restored.push(await settled(page))
+          console.log(label, index + 1, home[index], restored[index])
+        } finally {
+          await page.close()
+        }
+      }
+    }
+    for (const { label, home, restored } of targets) {
+      console.log(label, 'медиана, главная', median(home))
+      console.log(label, 'медиана, восстановление', median(restored))
+    }
+  })
+
+// Observe rendering opportunities for a foreground page. This is not a
+// measurement of the display panel or a pass/fail limit on a developer's CPU.
+if (process.env.DACHA_MOTION === '1')
+  test('Фоновое движение • день, вечер, пауза и уменьшение движения', async ({
+    page,
+    browserName,
+    baseURL,
+  }) => {
+    target('Текущая', baseURL)
+    expect(browserName).toBe('chromium')
+    test.setTimeout(360_000)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await page.goto('/')
+    await expect(page.locator('.choice')).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send('Performance.enable')
+    async function metrics() {
+      const { metrics } = await cdp.send('Performance.getMetrics')
+      return Object.fromEntries(metrics.map(({ name, value }) => [name, value]))
+    }
+    for (const mode of ['day', 'evening', 'paused', 'reduce']) {
+      if (mode === 'evening') {
+        await button(page, 'Вечерняя тема').click()
+        await expect(page.locator('.app')).toHaveClass(/evening/)
+      }
+      if (mode === 'paused') await button(page, 'Приостановить анимацию').click()
+      if (mode === 'reduce') {
+        await button(page, 'Включить анимацию').click()
+        await page.emulateMedia({ reducedMotion: 'reduce' })
+      }
+      await page.waitForTimeout(2200)
+      const before = await metrics()
+      const result = await page.evaluate(async () => {
+        const gaps: number[] = []
+        const active = () => document.getAnimations().filter((a) => a.playState === 'running').length
+        const startCount = active()
+        let long = 0
+        const observer = new PerformanceObserver((list) => {
+          long += list.getEntries().length
+        })
+        observer.observe({ type: 'longtask' })
+        const tick = () => new Promise<number>((resolve) => requestAnimationFrame(resolve))
+        const start = await tick()
+        let prev = start
+        while (prev - start < 60_000) {
+          const now = await tick()
+          gaps.push(now - prev)
+          prev = now
+        }
+        long += observer.takeRecords().length
+        observer.disconnect()
+        gaps.sort((a, b) => a - b)
+        return {
+          rate: Number(((1000 * gaps.length) / (prev - start)).toFixed(2)),
+          p95: Number(gaps[Math.ceil(gaps.length * 0.95) - 1].toFixed(2)),
+          over32: gaps.filter((g) => g > 32).length,
+          long,
+          startCount,
+          endCount: active(),
+        }
+      })
+      const after = await metrics()
+      console.log(
+        mode,
+        JSON.stringify({
+          ...result,
+          layouts: after.LayoutCount - before.LayoutCount,
+          recalc: after.RecalcStyleCount - before.RecalcStyleCount,
+        }),
+      )
+      if (mode === 'paused' || mode === 'reduce') {
+        expect(result.startCount).toBe(0)
+        expect(result.endCount).toBe(0)
+      } else {
+        expect(result.startCount).toBeGreaterThan(0)
+        expect(result.endCount).toBeGreaterThan(0)
+      }
+    }
+  })

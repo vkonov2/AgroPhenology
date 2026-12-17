@@ -1,0 +1,68 @@
+name: tsifrovaya-dacha
+
+x-logging: &logs
+  driver: json-file
+  options:
+    max-size: "5m"
+    max-file: "2"
+
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    mem_limit: 384m
+    logging: *logs
+    command: ["postgres", "-c", "shared_buffers=64MB", "-c", "max_connections=40"]
+    environment:
+      POSTGRES_USER: dacha
+      POSTGRES_DB: dacha
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [private]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "dacha", "-d", "dacha"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+
+  api:
+    build: .
+    restart: unless-stopped
+    mem_limit: 320m
+    logging: *logs
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,noexec,nosuid,nodev
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [default, private]
+    environment:
+      DATABASE_URL: postgresql+psycopg://dacha:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/dacha
+      RISK_MODE: ${RISK_MODE:-historical}
+      WEATHER_ARCHIVE: /srv/weather
+      WEATHER_FETCH: ${WEATHER_FETCH:-true}
+      SESSION_TTL_MINUTES: "30"
+      METRIKA_ENABLED: "false"
+      WEBVISOR_ENABLED: "false"
+    volumes:
+      - weather:/srv/weather
+    ports:
+      - "${DACHA_BIND:-127.0.0.1}:${DACHA_PORT:-8080}:8080"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health',timeout=3)"]
+      interval: 15s
+      timeout: 4s
+      start_period: 10s
+      retries: 5
+
+volumes:
+  pgdata:
+  weather:
+networks:
+  private:
+    internal: true

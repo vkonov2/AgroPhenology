@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 200" role="img">
+  <title>Пероноспороз лука · перья и увеличенный фрагмент</title>
+  <rect width="360" height="200" rx="18" fill="#f4f4e8"/>
+  <path d="M35 97C41 43 103 12 166 34S309 12 327 98 252 176 186 169 23 193 35 97" fill="#e5ead4"/>
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <g fill="#659455" stroke="#426944" stroke-width="2">
+      <path d="M98 139Q56 108 49 39Q94 88 105 138Z"/>
+      <path d="M105 140Q83 74 105 17Q119 97 112 141Z"/>
+      <path d="M112 142Q119 46 168 26Q138 71 120 142Z"/>
+    </g>
+    <path d="M121 141Q196 48 183 130Q177 83 125 144Z" fill="#b9ab4f" stroke="#8e7a33" stroke-width="2"/>
+    <path d="M111 141Q104 75 109 54M98 139Q62 77 57 56M118 128Q132 61 152 44" fill="none" stroke="#b8ca77" stroke-width="3"/>
+    <path d="M88 144L100 128 128 131Q151 159 129 172C106 188 66 165 88 144" fill="#daae5d" stroke="#a7733a" stroke-width="2"/>
+    <path d="M103 137Q82 160 108 170M115 134Q109 163 118 171M124 137Q140 160 126 170" stroke="#ffda85" stroke-width="3" fill="none"/>
+    <path d="M127 83L141 57 149 61 138 89 132 103 124 96Z" fill="#cece6c"/>
+    <path d="M130 84L140 69M134 87L140 74M127 94L132 90" stroke="#e1e1c9" stroke-width="4"/>
+    <path d="M145 80L198 84" stroke="#557556" stroke-width="2" stroke-dasharray="3 5"/>
+    <circle cx="259" cy="97" r="65" fill="#faf9eb" stroke="#648358" stroke-width="2"/>
+    <path d="M212 132L264 39Q288 40 304 61L248 155Q228 151 212 132" fill="#759a54"/>
+    <path d="M223 132L249 67 285 62 274 102 236 139Z" fill="#c2bd55"/>
+    <path d="M235 119L252 74 274 70 268 92 244 128Z" fill="#bbbdb3"/>
+    <path d="M238 110L232 103M243 98L237 89M247 92L240 81M251 83L247 73M242 122L254 111M256 103L262 91M252 88L261 76M267 92L280 86M266 80L281 72" stroke="#f2f1e5" stroke-width="4"/>
+  </g>
+</svg>

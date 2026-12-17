@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 200" role="img">
+  <title>Фитофтороз картофеля · лист и клубень</title>
+  <rect width="360" height="200" rx="18" fill="#f4f4e8"/>
+  <path d="M35 97C41 43 103 12 166 34S309 12 327 98 252 176 186 169 23 193 35 97" fill="#e5ead4"/>
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <path d="M76 151Q42 103 66 75T165 27Q152 120 119 137T76 151" fill="#76a251" stroke="#446c3f" stroke-width="2"/>
+    <path d="M72 140Q86 85 158 35Q160 118 113 139Q82 154 72 140" fill="#5f904e"/>
+    <path d="M63 174Q85 99 156 36" fill="none" stroke="#3a6338" stroke-width="5"/>
+    <path d="M76 143L147 46M86 127L79 95M91 119L123 110M106 98L103 68M112 90L144 80M131 68L128 53" stroke="#c9da85" fill="none" stroke-width="2"/>
+    <path d="M54 99Q60 74 88 58L101 63 100 73 114 86 102 99 86 97 76 110Z" fill="#c8b34f"/>
+    <path d="M57 97Q61 76 87 60L94 65 94 77 109 86 99 96 84 91 74 105Z" fill="#744629"/>
+    <path d="M60 92L70 81 72 91 84 90M79 72L84 78 94 82" stroke="#a87247" stroke-width="3" fill="none"/>
+    <path d="M184 132C171 92 197 80 218 59S281 40 307 75 306 153 262 162 199 178 184 132" fill="#e4b467" stroke="#a47239" stroke-width="2"/>
+    <path d="M184 117Q203 160 250 149T317 94Q324 155 259 163T184 117" fill="#c9904c"/>
+    <path d="M217 79Q246 50 274 62M202 97L198 104" stroke="#ffda90" stroke-width="6" fill="none"/>
+    <path d="M257 93L278 78 300 86 304 104Q300 121 277 124L251 115Z" fill="#a97649"/>
+    <path d="M262 95Q287 75 297 95T275 117Z" fill="#775047"/>
+    <path d="M274 101Q279 106 284 99M211 129Q219 135 225 126M245 77Q250 80 252 75M249 141Q254 146 258 140" stroke="#694736" stroke-width="3" fill="none"/>
+    <path d="M233 108h1M274 70h1M204 116h1M280 133h1M240 131h1M313 97h1M222 96h1" stroke="#aa734a" stroke-width="3"/>
+  </g>
+</svg>

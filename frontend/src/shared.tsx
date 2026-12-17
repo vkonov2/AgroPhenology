@@ -1,0 +1,725 @@
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import {
+  ArrowRight,
+  ChevronDown,
+  Check,
+  Leaf,
+  Info,
+  LoaderCircle,
+  MapPin,
+  Map as MapIcon,
+  X,
+  ShieldCheck,
+  RotateCw,
+  BookOpen,
+  CalendarDays,
+  Sprout,
+  Search,
+} from 'lucide-react'
+import { api, reason, track, type Crop, type Place, type Pair, type Calendar, type Mode } from './api'
+import { Botanical } from './Botanical'
+import { cities, siteKey, siteOf, siteTitle } from './geo'
+import { MapPicker } from './MapPicker'
+import './picker.css'
+
+export const canAnimate = () =>
+  !matchMedia('(prefers-reduced-motion: reduce)').matches && !document.querySelector('.app.paused')
+
+// WebKit on macOS doesn't focus a button on pointer clicks. Give the
+// native dialog an explicit return target, also when opened by touch.
+export function openDialogFrom(setOpen: (open: boolean) => void) {
+  return (event: React.MouseEvent<HTMLButtonElement>) => {
+    event.currentTarget.focus({ preventScroll: true })
+    setOpen(true)
+  }
+}
+
+export function Dialog({
+  title,
+  children,
+  onClose,
+  sheet = false,
+  markDemo = false,
+  announcement,
+}: {
+  title: string
+  children: ReactNode
+  onClose: () => void
+  sheet?: boolean
+  markDemo?: boolean
+  announcement?: string
+}) {
+  const description = useId()
+  const ref = useRef<HTMLDialogElement>(null)
+  const drag = useRef<{ id: number; y: number } | null>(null)
+  const closing = useRef(false)
+  function dismiss() {
+    if (closing.current) return
+    const el = ref.current
+    if (!sheet || !el || !canAnimate()) {
+      onClose()
+      return
+    }
+    closing.current = true
+    const closingMotion = el.animate(
+      [{ transform: getComputedStyle(el).transform }, { transform: 'translateY(103%)' }],
+      { duration: 190, easing: 'cubic-bezier(.4,0,.8,.5)', fill: 'forwards' },
+    )
+    closingMotion.finished.then(onClose, onClose)
+  }
+  // Native close restores the triggering control only while the dialog is in the document.
+  useLayoutEffect(() => {
+    const el = ref.current!
+    el.showModal()
+    return () => el.close()
+  }, [])
+  // Keep nested help boxes out of the sheet's scroll and gesture styles.
+  return createPortal(
+    <dialog
+      ref={ref}
+      className={sheet ? 'sheet' : ''}
+      aria-label={title}
+      aria-describedby={announcement ? description : undefined}
+      onCancel={(e) => {
+        e.preventDefault()
+        e.stopPropagation()
+        dismiss()
+      }}
+      onClick={(e) => {
+        if (e.target === ref.current) dismiss()
+      }}
+    >
+      <div className="modal-inner">
+        <div
+          className="modal-head"
+          onPointerDown={(e) => {
+            if (
+              !sheet ||
+              !e.isPrimary ||
+              e.pointerType === 'mouse' ||
+              (e.target as HTMLElement).closest('button')
+            )
+              return
+            e.currentTarget.setPointerCapture(e.pointerId)
+            drag.current = { id: e.pointerId, y: e.clientY }
+          }}
+          onPointerMove={(e) => {
+            if (drag.current?.id !== e.pointerId || !canAnimate()) return
+            const dy = Math.max(0, e.clientY - drag.current.y)
+            if (ref.current) ref.current.style.transform = 'translateY(' + dy + 'px)'
+          }}
+          onPointerUp={(e) => {
+            if (drag.current?.id !== e.pointerId) return
+            const dy = e.clientY - drag.current.y
+            drag.current = null
+            if (dy > 72) dismiss()
+            else if (ref.current) {
+              ref.current.style.removeProperty('transform')
+              if (canAnimate() && dy > 0)
+                ref.current.animate([{ transform: 'translateY(' + dy + 'px)' }, { transform: 'none' }], {
+                  duration: 170,
+                  easing: 'ease-out',
+                })
+            }
+          }}
+          onPointerCancel={() => {
+            drag.current = null
+            ref.current?.style.removeProperty('transform')
+          }}
+        >
+          <h2>{title}</h2>
+          <button className="icon" aria-label="Закрыть" onClick={dismiss}>
+            <X />
+          </button>
+          {markDemo && <DemoBadge />}
+        </div>
+        {sheet && <LiveMessage id={description} message={announcement ?? ''} />}
+        {children}
+      </div>
+    </dialog>,
+    document.querySelector('.app') ?? document.body,
+  )
+}
+// Register an empty region before announcing a new result. Outside a modal the
+// rest of the page is inert, so the active region belongs to the sheet itself.
+export function LiveMessage({ message, id }: { message: string; id?: string }) {
+  const [content, setContent] = useState('')
+  useEffect(() => {
+    if (!message) {
+      setContent('')
+      return
+    }
+    const frame = requestAnimationFrame(() => setContent(message))
+    return () => cancelAnimationFrame(frame)
+  }, [message])
+  return (
+    <div className="sr" id={id} role="status" aria-live="polite" aria-atomic="true">
+      {content}
+    </div>
+  )
+}
+export function DemoBadge() {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <button className="badge" aria-haspopup="dialog" onClick={openDialogFrom(setOpen)}>
+        <span className="dot" />
+        Демо · условные данные
+        <Info size={15} />
+      </button>
+      {open && (
+        <Dialog title="Демонстрационный календарь" onClose={() => setOpen(false)}>
+          <p>
+            Даты работ и сигналы придуманы для показа интерфейса. Цифры помогают понять, как читать календарь.
+            По ним нельзя судить о состоянии растений на вашем участке.
+          </p>
+          <button className="primary" onClick={() => setOpen(false)}>
+            Понятно
+          </button>
+        </Dialog>
+      )}
+    </>
+  )
+}
+export function ArchiveBadge() {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <button className="badge" aria-haspopup="dialog" onClick={openDialogFrom(setOpen)}>
+        <span className="dot" />
+        Архив погоды · 2022–2026
+        <Info size={15} />
+      </button>
+      {open && <Help historical close={() => setOpen(false)} />}
+    </>
+  )
+}
+export function Help({ close, historical = false }: { close: () => void; historical?: boolean }) {
+  return (
+    <Dialog title="Как это работает" onClose={close}>
+      <div className="steps">
+        {[
+          [
+            <Sprout />,
+            'Выберите культуру и место',
+            'Начните вводить город или выберите участок на карте средней полосы России. Для календаря достаточно района размером около 10 км.',
+          ],
+          historical
+            ? [
+                <CalendarDays />,
+                'Рассчитайте риск для района',
+                'Сравниваем погоду в одни и те же даты с 2022 по 2026 год. У соседних участков может быть общий архив.',
+              ]
+            : [
+                <CalendarDays />,
+                'Посмотрите сроки работ',
+                'В календаре можно перейти к посадке или сбору урожая одним нажатием.',
+              ],
+          historical
+            ? [
+                <Search />,
+                'Посмотрите, когда появлялись сигналы',
+                'Для картофеля и яблони модели обучали предупреждать о первой регистрации болезни за 3–10 дней. Для остальных культур показываем, когда погода подходила для развития болезни. Для земляники это важно только во время цветения.',
+              ]
+            : [
+                <Search />,
+                'Рассчитайте риск',
+                'Недельные полосы покажут, как часто условия повторялись за пять сезонов. Это ориентир для наблюдения.',
+              ],
+          historical
+            ? [
+                <BookOpen />,
+                'Наметьте осмотры на 2027 год',
+                'Несколько сигналов за неделю в одном году считаем один раз. Календарь не предсказывает погоду на 2027 год и не подтверждает болезнь. Точность в средней полосе России пока не проверена.',
+              ]
+            : [
+                <BookOpen />,
+                'Откройте неделю',
+                'Выберите дату, чтобы посмотреть признаки болезни. Для недель с сигналом можно добавить осмотр в календарь.',
+              ],
+        ].map(([icon, title, copy], i) => (
+          <div key={i}>
+            {icon}
+            <div>
+              <strong>{title}</strong>
+              <p>{copy}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+      <button className="primary" onClick={close}>
+        Понятно
+      </button>
+    </Dialog>
+  )
+}
+export const Busy = () => <LoaderCircle size={19} className="spin" aria-hidden />
+export function Failure({ message, retry }: { message: string; retry: () => void }) {
+  return (
+    <div className="failure" role="alert">
+      {message}{' '}
+      <button type="button" onClick={retry}>
+        <RotateCw size={16} />
+        Повторить
+      </button>
+    </div>
+  )
+}
+
+type Option = { value: string; label: string; alias?: string; description?: string }
+
+const normalize = (text: string) => text.trim().toLocaleLowerCase('ru').replaceAll('ё', 'е')
+
+function Picker({
+  label,
+  hint,
+  items,
+  place = false,
+  value,
+  onChange,
+  disabled,
+  mapButton,
+}: {
+  label: string
+  hint: string
+  items: Option[]
+  place?: boolean
+  value: string
+  onChange: (id: string) => void
+  disabled: boolean
+  mapButton?: ReactNode
+}) {
+  const id = useId()
+  const [open, show] = useState(false)
+  const [cursor, setCursor] = useState(-1)
+  const selected = items.find((i) => i.value === value)
+  const [query, write] = useState(selected?.label ?? '')
+  const input = useRef<HTMLInputElement>(null)
+  const field = useRef<HTMLDivElement>(null)
+  const menu = useRef<HTMLDivElement>(null)
+  const search = selected ? '' : normalize(query)
+  const matches = !search
+    ? items
+    : place
+      ? items.filter((i) => normalize(i.label).startsWith(search))
+      : items.filter((i) => normalize(i.label).includes(search) || normalize(i.alias ?? '').includes(search))
+  const choices = matches.length ? matches : items
+  const active = open && cursor >= 0 ? choices[cursor] : undefined
+
+  const close = useCallback(() => {
+    show(false)
+    setCursor(-1)
+  }, [])
+
+  function navigate(e: React.KeyboardEvent<HTMLElement>) {
+    if (
+      e.currentTarget === menu.current &&
+      choices.length &&
+      ['Home', 'End', 'PageDown', 'PageUp'].includes(e.key)
+    ) {
+      e.preventDefault()
+      const last = choices.length - 1
+      const step = Math.max(1, Math.floor(e.currentTarget.clientHeight / 46))
+      setCursor(
+        e.key === 'Home'
+          ? 0
+          : e.key === 'End'
+            ? last
+            : Math.min(last, Math.max(0, cursor + (e.key === 'PageDown' ? step : -step))),
+      )
+      return
+    }
+    if (e.nativeEvent.isComposing) return
+    if (e.key === 'Escape' && open) {
+      e.stopPropagation()
+      e.preventDefault()
+      if (e.currentTarget === menu.current) input.current?.focus()
+      close()
+      return
+    }
+    if (['ArrowDown', 'ArrowUp'].includes(e.key) && choices.length) {
+      e.preventDefault()
+      const index = open ? cursor : choices.findIndex((item) => item.value === value)
+      show(true)
+      setCursor(
+        e.key === 'ArrowDown' ? (index + 1) % choices.length : index <= 0 ? choices.length - 1 : index - 1,
+      )
+    }
+    if (e.key === 'Enter' && open) {
+      e.preventDefault()
+      // При неоднозначном вводе нужен явный выбор стрелками.
+      if (active) select(active)
+      else if (search && matches.length === 1) select(matches[0])
+    }
+  }
+  function select(o: Option) {
+    if (document.activeElement === menu.current) input.current?.focus()
+    onChange(o.value)
+    write(o.label)
+    close()
+  }
+  function expand() {
+    if (open || disabled) return
+    show(true)
+    setCursor(items.findIndex((i) => i.value === value))
+    if (value) input.current?.select()
+  }
+  function edit(text: string) {
+    onChange('')
+    write(text)
+    setCursor(-1)
+    show(true)
+  }
+
+  // Поповер остаётся потомком поля даже в модальном окне. Он не меняет высоту
+  // формы и учитывает видимую область над экранной клавиатурой.
+  useLayoutEffect(() => {
+    const popup = menu.current
+    const anchor = field.current
+    if (!open || !popup || !anchor) return
+    const viewport = window.visualViewport
+    const floating = typeof popup.showPopover === 'function'
+    if (floating) popup.showPopover()
+    let previousHeight = 0
+    function position(event?: Event) {
+      let rect = anchor!.getBoundingClientRect()
+      const height = viewport?.height ?? innerHeight
+      const resized = height !== previousHeight || event?.type === 'resize'
+      previousHeight = height
+      let top = viewport?.offsetTop ?? 0
+      let bottom = top + height
+      // A shrinking visual viewport can leave the focused input behind
+      // the keyboard. Realign on resize, never fight an intentional scroll.
+      if (
+        resized &&
+        input.current === document.activeElement &&
+        (rect.bottom > bottom - 8 || rect.top < top + 8)
+      ) {
+        anchor!.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' })
+        rect = anchor!.getBoundingClientRect()
+        top = viewport?.offsetTop ?? 0
+        bottom = top + height
+      }
+      if (rect.bottom <= top || rect.top >= bottom) {
+        close()
+        return
+      }
+      const above = rect.top - top
+      const below = bottom - rect.bottom
+      const up = below < (place ? 200 : 330) && above > below
+      popup!.dataset.side = up ? 'above' : 'below'
+      popup!.style.maxHeight = Math.min(340, Math.max(0, (up ? above : below) - 18)) + 'px'
+      if (!floating) return
+      popup!.style.left = rect.left + 'px'
+      popup!.style.width = rect.width + 'px'
+      popup!.style.top = up ? 'auto' : rect.bottom + 7 + 'px'
+      popup!.style.bottom = up ? innerHeight - rect.top + 7 + 'px' : 'auto'
+    }
+    const outside = (e: Event) => {
+      if (e.target instanceof Node && !anchor.contains(e.target)) close()
+    }
+    position()
+    const listeners = new AbortController()
+    const opts = { signal: listeners.signal, passive: true, capture: true }
+    window.addEventListener('pointerdown', outside, opts)
+    window.addEventListener('wheel', outside, opts)
+    window.addEventListener('scroll', position, opts)
+    window.addEventListener('resize', position, opts)
+    window.addEventListener('animationend', position, opts)
+    viewport?.addEventListener('scroll', position, opts)
+    viewport?.addEventListener('resize', position, opts)
+    return () => listeners.abort()
+  }, [close, open, place])
+
+  useLayoutEffect(() => {
+    const popup = menu.current
+    if (!popup) return
+    const option = document.getElementById(id + cursor)
+    // Прокручиваем только варианты, не меняя положение страницы или диалога.
+    if (!option) popup.scrollTop = 0
+    else {
+      const bounds = popup.getBoundingClientRect()
+      const row = option.getBoundingClientRect()
+      if (row.top < bounds.top) popup.scrollTop -= bounds.top - row.top + 5
+      if (row.bottom > bounds.bottom) popup.scrollTop += row.bottom - bounds.bottom + 5
+    }
+  }, [cursor, id, open, query])
+
+  const clear = !!query && (!selected || open)
+  const group = place ? 'населённых пунктов' : 'культур'
+  return (
+    <div className={'picker ' + (open ? 'expanded' : '')}>
+      <label htmlFor={id}>
+        {mapButton ? (
+          <>
+            Где <span className="long-label">находится </span>участок?
+          </>
+        ) : (
+          label
+        )}
+      </label>
+      <div
+        className="input-wrap"
+        ref={field}
+        onBlur={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget)) close()
+        }}
+        onClick={(e) => {
+          if (e.target !== input.current && !menu.current?.contains(e.target as Node)) {
+            input.current?.focus()
+            expand()
+          }
+        }}
+      >
+        {place ? <MapPin /> : selected ? <Botanical cropId={value} /> : <Leaf />}
+        <input
+          ref={input}
+          id={id}
+          placeholder={hint}
+          disabled={disabled}
+          role="combobox"
+          autoComplete="off"
+          autoCorrect="off"
+          autoCapitalize="off"
+          spellCheck={false}
+          className="ym-disable-keys"
+          maxLength={64}
+          aria-autocomplete="list"
+          aria-expanded={open}
+          aria-controls={open ? id + 'list' : undefined}
+          aria-activedescendant={active ? id + cursor : undefined}
+          aria-invalid={!!query && !value && !open}
+          aria-describedby={!!query && !value && !open ? id + 'hint' : undefined}
+          value={selected?.label ?? query}
+          onFocus={expand}
+          onClick={() => {
+            expand()
+            if (value) input.current?.select()
+          }}
+          onChange={(e) => edit(e.target.value)}
+          onKeyDown={navigate}
+        />
+        <button
+          type="button"
+          className="picker-action"
+          disabled={disabled}
+          tabIndex={-1}
+          aria-label={
+            clear
+              ? place
+                ? 'Очистить населённый пункт'
+                : 'Очистить культуру'
+              : (open ? 'Скрыть список ' : 'Открыть список ') + group
+          }
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={(e) => {
+            e.stopPropagation()
+            input.current?.focus()
+            if (clear) edit('')
+            else if (open) close()
+            else expand()
+          }}
+        >
+          {clear ? <X size={18} /> : <ChevronDown className="down" />}
+        </button>
+        {open && (
+          <div
+            className="picker-popup"
+            ref={menu}
+            popover="manual"
+            tabIndex={place && choices.length > 1 ? 0 : undefined}
+            role={place ? 'group' : undefined}
+            aria-label={place ? 'Просмотр городов' : undefined}
+            aria-activedescendant={place && active ? id + cursor : undefined}
+            onKeyDown={navigate}
+            onMouseDown={(e) => e.preventDefault()}
+          >
+            {mapButton && !search && (
+              <div className="notice">Начните вводить название города или выберите место на карте.</div>
+            )}
+            {!matches.length && (
+              <div className="notice" role="status">
+                {place ? 'Такого пункта нет. Выберите ближайший из списка.' : 'Выберите культуру из списка.'}
+              </div>
+            )}
+            <ul id={id + 'list'} role="listbox" aria-label={label}>
+              {choices.map((item, i) => (
+                <li
+                  key={item.value}
+                  id={id + i}
+                  role="option"
+                  aria-selected={value === item.value}
+                  className={cursor === i ? 'highlight' : ''}
+                  onClick={() => select(item)}
+                >
+                  {place ? <MapPin size={18} aria-hidden /> : <Botanical cropId={item.value} />}
+                  <span>
+                    {item.label}
+                    {item.description && <small>{item.description}</small>}
+                  </span>
+                  {item.value === value && <Check size={18} />}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+      {mapButton}
+      {!!query && !value && !open && (
+        <span className="choose-hint" id={id + 'hint'}>
+          {matches.length
+            ? 'Подтвердите вариант из списка.'
+            : place
+              ? 'Выберите ближайший пункт из списка.'
+              : 'Выберите культуру из списка.'}
+        </span>
+      )}
+    </div>
+  )
+}
+
+export function PairForm({
+  crops,
+  places,
+  config,
+  initial,
+  onReady,
+  cancel,
+}: {
+  crops: Crop[]
+  places: Place[]
+  config: { mode: Mode }
+  initial?: Pair
+  onReady: (pair: Pair, calendar: Calendar, renewed?: boolean) => void
+  cancel?: () => void
+}) {
+  const [crop, chooseCrop] = useState(initial?.crop_id ?? '')
+  const [place, choosePlace] = useState(initial ? siteKey(initial) : '')
+  const [mapping, showMap] = useState(false)
+  const options: Option[] = places.map((p) => ({ value: p.cell_id, label: p.title }))
+  for (const city of cities) {
+    if (!places.some((p) => p.cell_id === city.value))
+      options.push({ value: city.value, label: city.label, description: city.region })
+  }
+  if (place && !options.some((i) => i.value === place))
+    options.unshift({ value: place, label: siteTitle(siteOf(place)) })
+  const [error, fail] = useState('')
+  const [loading, load] = useState(false)
+  const pending = useRef<AbortController | null>(null)
+  useEffect(() => () => pending.current?.abort(), [])
+  async function submit() {
+    if (!crop || !place || pending.current) return
+    if (initial && siteKey(initial) === place && initial.crop_id === crop && cancel) {
+      cancel()
+      return
+    }
+    const pair = { crop_id: crop, ...siteOf(place) }
+    const ctrl = (pending.current = new AbortController())
+    fail('')
+    load(true)
+    try {
+      let renewed = false
+      const cal = await api.calendar(pair, config.mode, ctrl.signal, (r) => {
+        renewed = r.headers.get('X-Visit-Renewed') === '1'
+      })
+      if (!ctrl.signal.aborted) onReady(pair, cal, renewed)
+    } catch (e) {
+      if (!ctrl.signal.aborted) {
+        fail(reason(e))
+        track('error_view', crop)
+      }
+    } finally {
+      pending.current = null
+      load(false)
+    }
+  }
+  return (
+    <form
+      aria-busy={loading}
+      className="choice ym-hide-content"
+      onSubmit={(e) => {
+        e.preventDefault()
+        void submit()
+      }}
+    >
+      <div className="fields">
+        <Picker
+          label="Что выращиваете?"
+          hint="Выберите культуру"
+          items={crops.map((c) => ({
+            value: c.crop_id,
+            label: c.title,
+            description: config.mode === 'historical' ? c.disease_title : undefined,
+            alias: c.crop_id === 'strawberry' ? 'клубника' : '',
+          }))}
+          value={crop}
+          disabled={loading}
+          onChange={(id) => {
+            chooseCrop(id)
+            fail('')
+          }}
+        />
+        <Picker
+          place
+          label="Где находится участок?"
+          hint="Населённый пункт"
+          items={options}
+          mapButton={
+            <button
+              className="open-map"
+              type="button"
+              disabled={loading}
+              aria-haspopup="dialog"
+              onClick={openDialogFrom(showMap)}
+            >
+              <MapIcon size={16} />
+              На карте
+            </button>
+          }
+          value={place}
+          disabled={loading}
+          onChange={(id) => {
+            choosePlace(id)
+            fail('')
+          }}
+        />
+        <button type="submit" className="primary go" disabled={!crop || !place || loading}>
+          {loading ? (
+            <>
+              <Busy />
+              Загружаем…
+            </>
+          ) : (
+            <>
+              Показать календарь
+              <ArrowRight size={20} />
+            </>
+          )}
+        </button>
+      </div>
+      <div className="hint">
+        <ShieldCheck size={17} />
+        <span>Точный адрес не нужен. Достаточно выбрать ближайший город или район на карте.</span>
+      </div>
+      {mapping && (
+        <Dialog title="Место участка" onClose={() => showMap(false)}>
+          <MapPicker
+            initial={siteOf(place)}
+            onPick={(site) => {
+              choosePlace(siteKey(site))
+              fail('')
+              showMap(false)
+            }}
+          />
+        </Dialog>
+      )}
+      {error && <Failure message={error} retry={submit} />}
+      {cancel && (
+        <button className="flat cancel" type="button" onClick={cancel}>
+          Отмена
+        </button>
+      )}
+    </form>
+  )
+}

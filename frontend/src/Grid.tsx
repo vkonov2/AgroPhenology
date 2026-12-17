@@ -1,0 +1,432 @@
+import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
+import {
+  AlertCircle,
+  Ban,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  ChevronDown,
+  Eye,
+  ShoppingBasket,
+  Sprout,
+  TriangleAlert,
+  CircleDashed,
+} from 'lucide-react'
+import type { Week, Period } from './api'
+import type { Layers } from './session'
+import { DemoBadge, canAnimate } from './shared'
+import {
+  covers,
+  dayOf,
+  levelText,
+  monthOf,
+  months,
+  pretty,
+  range,
+  rowsFor,
+  shift,
+  stamp,
+  signal,
+  firstSignal,
+} from './dates'
+
+const kinds = { planting: Sprout, harvest: ShoppingBasket, risk: AlertCircle, prevention: Eye }
+const labels = { planting: 'Посадка', harvest: 'Сбор', risk: 'Риск', prevention: 'Профилактика' }
+const abbreviations = ['Янв', 'Фев', 'Мар', 'Апр', 'Май', 'Июн', 'Июл', 'Авг', 'Сен', 'Окт', 'Ноя', 'Дек']
+
+// Unlike the calendar grid, a season summary counts the week spanning two
+// months only once. Its Monday determines the group and the jump target.
+export function SeasonOverview({
+  weeks,
+  date,
+  jump,
+}: {
+  weeks: Week[]
+  date: string
+  jump: (date: string) => void
+}) {
+  if (!weeks.length) return null
+  const byMonth = new Map<number, Week[]>()
+  for (const week of weeks) {
+    const key = monthOf(week.start)
+    if (!byMonth.has(key)) byMonth.set(key, [])
+    byMonth.get(key)!.push(week)
+  }
+  const hits = weeks.filter(signal).length
+  const missing = weeks.filter((w) => w.level === 'insufficient').length
+  const none = weeks.length - hits - missing
+  return (
+    <div className="season-overview" role="group" aria-label="Обзор по понедельникам">
+      <div className="season-chart">
+        {[...byMonth].map(([month, group]) => {
+          const target = firstSignal(group) ?? group.find((w) => w.level === 'insufficient') ?? group[0]
+          const current = group.some((w) => covers(w, date))
+          const summary =
+            '. Недель с сигналом — ' +
+            group.filter(signal).length +
+            ', без оценки — ' +
+            group.filter((w) => w.level === 'insufficient').length +
+            '. Перейти к ' +
+            pretty(target.start)
+          return (
+            <button
+              type="button"
+              key={month}
+              aria-label={abbreviations[month - 1] + summary}
+              aria-description={months[month - 1] + ' 2027'}
+              title={months[month - 1] + summary}
+              aria-current={current ? 'true' : undefined}
+              onClick={() => jump(target.start)}
+            >
+              <span className="season-marks" aria-hidden>
+                {group.map((w) => (
+                  <i key={w.start} data-mark={w.level} data-selected={covers(w, date) || undefined} />
+                ))}
+              </span>
+              {abbreviations[month - 1]}
+            </button>
+          )
+        })}
+      </div>
+      <div className="season-key">
+        <span>
+          <i data-mark="frequent" />
+          <b>{hits}</b> с сигналом
+        </span>
+        <span>
+          <i data-mark="none" />
+          <b>{none}</b> без сигнала
+        </span>
+        <span>
+          <i data-mark="insufficient" />
+          <b>{missing}</b> без оценки
+        </span>
+      </div>
+    </div>
+  )
+}
+const weekdays = ['понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота', 'воскресенье']
+type Props = {
+  markDemo: boolean
+  historical: boolean
+  date: string
+  layers: Layers
+  events: Period[]
+  weeks?: Week[]
+  setLayer: (k: keyof Layers) => void
+  select: (date: string, open: boolean) => void
+}
+function focusSelectedDay(iso: string) {
+  const day = document.querySelector<HTMLButtonElement>(`[data-date="${iso}"][aria-pressed="true"]`)
+  day?.focus({ preventScroll: true })
+  const row = day?.closest('.week')
+  if (day && row) {
+    const target = row.clientHeight < innerHeight - 120 ? row : day
+    target.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }
+}
+// A native dialog may still be restoring focus to its trigger. Let that
+// complete first. The selected-date guard discards stale callbacks.
+export function focusDay(iso: string) {
+  requestAnimationFrame(() => focusSelectedDay(iso))
+}
+export function Grid({ date, layers, events, weeks, setLayer, select, markDemo, historical }: Props) {
+  const month = monthOf(date)
+  const [direction, setDirection] = useState(1)
+  const touch = useRef<{ x: number; y: number } | null>(null)
+  const calendar = useRef<HTMLElement>(null)
+  const heading = useRef<HTMLDivElement>(null)
+  const arrowTarget = useRef('')
+  useLayoutEffect(() => {
+    // The next key can arrive before the next animation frame. Focus the
+    // committed button immediately, including after a month boundary.
+    if (arrowTarget.current === date) focusSelectedDay(date)
+    arrowTarget.current = ''
+  }, [date])
+  useLayoutEffect(() => {
+    const card = calendar.current
+    const control = heading.current
+    if (!card || !control) return
+    // The month and demo badge can wrap when the OS enlarges text.
+    // Leave room for the actual sticky title when a date receives focus.
+    const observer = new ResizeObserver(() => {
+      card.style.setProperty('--month-clearance', control.offsetHeight + 7 + 'px')
+    })
+    observer.observe(control, { box: 'border-box' })
+    return () => observer.disconnect()
+  }, [])
+  const rows = rowsFor(month)
+  const work = events.filter((e) => layers[e.kind])
+  const move = (where: number) => {
+    if (where < 1 || where > 12 || where === month) return
+    setDirection(where > month ? 1 : -1)
+    select(stamp(where), false)
+    if (calendar.current && calendar.current.getBoundingClientRect().top < -12) {
+      calendar.current.scrollIntoView({
+        block: 'start',
+        behavior: canAnimate() ? 'smooth' : 'instant',
+      })
+    }
+  }
+  function arrows(e: KeyboardEvent<HTMLButtonElement>, day: string) {
+    const offset = ({ ArrowUp: -7, ArrowDown: 7, ArrowLeft: -1, ArrowRight: 1 } as Record<string, number>)[
+      e.key
+    ]
+    if (!offset) return
+    e.preventDefault()
+    const next = shift(day, offset)
+    if (next) {
+      // A focus move from an unselected day can land on the already selected
+      // date. No date change means no layout effect on this path.
+      if (next === date) {
+        focusSelectedDay(next)
+        return
+      }
+      arrowTarget.current = next
+      setDirection(Math.sign(offset))
+      select(next, false)
+    }
+  }
+  return (
+    <section
+      ref={calendar}
+      className="grid-card card"
+      aria-label={historical ? 'Календарь осмотров' : 'Календарь работ'}
+    >
+      <div className="month-control" ref={heading}>
+        <div className="month-name">
+          <div className="pick-month">
+            <h2 aria-hidden>
+              {months[month - 1]} <span>2027</span>
+              <ChevronDown size={20} />
+            </h2>
+            <select value={month} aria-label="Месяц" onChange={(e) => move(Number(e.target.value))}>
+              {months.map((m, i) => (
+                <option key={m} value={i + 1}>
+                  {m}
+                </option>
+              ))}
+            </select>
+          </div>
+          {markDemo && <DemoBadge />}
+        </div>
+        <div className="year-rail" role="group" aria-label="Быстрый переход по году">
+          {months.map((m, i) => {
+            const num = i + 1
+            const inMonth = (p: Period | Week) => monthOf(p.start) <= num && monthOf(p.end) >= num
+            const jobs = work.filter(inMonth).map((e) => e.title)
+            const risk = layers.risk && weeks?.some((w) => signal(w) && inMonth(w))
+            const title = [m + ' 2027', ...jobs, ...(risk ? ['Есть сигнал'] : [])].join(' · ')
+            return (
+              <button
+                key={m}
+                type="button"
+                title={title}
+                aria-description={title}
+                aria-pressed={month === num}
+                className={(jobs.length ? 'with-work ' : '') + (risk ? 'with-risk' : '')}
+                tabIndex={month === num ? 0 : -1}
+                onKeyDown={(e) => {
+                  const next = num + (e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0)
+                  if (next !== num) {
+                    e.preventDefault()
+                    move(next)
+                    const sibling =
+                      next > num ? e.currentTarget.nextElementSibling : e.currentTarget.previousElementSibling
+                    if (sibling instanceof HTMLButtonElement) sibling.focus()
+                  }
+                }}
+                onClick={() => move(num)}
+              >
+                {abbreviations[i]}
+                <i />
+              </button>
+            )
+          })}
+        </div>
+        <div className="arrows">
+          <button className="icon" aria-label="Назад" disabled={month === 1} onClick={() => move(month - 1)}>
+            <ChevronLeft />
+          </button>
+          <button
+            className="icon"
+            aria-label="Вперёд"
+            disabled={month === 12}
+            onClick={() => move(month + 1)}
+          >
+            <ChevronRight />
+          </button>
+        </div>
+      </div>
+      {(!historical || weeks) && (
+        <div className="layers" role="group" aria-label="Слои календаря">
+          {(Object.keys(kinds) as (keyof Layers)[]).map((k) => {
+            if (historical && k !== 'risk') return null
+            const Icon = kinds[k]
+            const disabled =
+              k === 'risk' ? !weeks : k === 'prevention' && !events.some((e) => e.kind === 'prevention')
+            return (
+              <label
+                key={k}
+                className={'layer ' + k}
+                title={
+                  disabled
+                    ? k === 'risk'
+                      ? 'Сначала рассчитайте риск'
+                      : 'Сначала откройте профилактику'
+                    : labels[k]
+                }
+              >
+                <input
+                  type="checkbox"
+                  checked={!disabled && layers[k]}
+                  disabled={disabled}
+                  onChange={() => setLayer(k)}
+                />
+                <span>
+                  <Icon size={16} />
+                  {historical ? 'Сигналы модели' : labels[k]}
+                  <Check size={14} />
+                </span>
+              </label>
+            )
+          })}
+        </div>
+      )}
+      <div className="weekdays" aria-hidden>
+        {['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map((d) => (
+          <span key={d}>{d}</span>
+        ))}
+      </div>
+      <div
+        key={month}
+        className={'dates ' + (direction > 0 ? 'forward' : 'backward')}
+        onTouchStart={(e) => {
+          touch.current = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null
+        }}
+        onTouchCancel={() => {
+          touch.current = null
+        }}
+        onTouchEnd={(e) => {
+          if (!touch.current || e.changedTouches.length !== 1) return
+          const dx = e.changedTouches[0].clientX - touch.current.x
+          const dy = e.changedTouches[0].clientY - touch.current.y
+          touch.current = null
+          if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 2) move(month + (dx < 0 ? 1 : -1))
+        }}
+      >
+        {rows.map((row, i) => {
+          const first = row.find(Boolean)!
+          const week = layers.risk && weeks?.find((w) => covers(w, first))
+          const isMissing = week && week.level === 'insufficient'
+          return (
+            <div key={i} className="week" data-active={week && covers(week, date) ? week.level : undefined}>
+              <div className="days">
+                {row.map((day, j) => {
+                  if (!day) return <span key={j} />
+                  const scheduled = events.filter((e) => covers(e, day))
+                  const tasks = scheduled.filter((e) => layers[e.kind])
+                  const names = [
+                    pretty(day) + ' 2027 года',
+                    weekdays[j],
+                    ...scheduled.map((e) => e.title + (layers[e.kind] ? '' : ' (метка скрыта)')),
+                  ]
+                  if (week) names.push(levelText[week.level])
+                  return (
+                    <button
+                      key={day}
+                      type="button"
+                      className="day"
+                      data-date={day}
+                      aria-label={names.join(', ')}
+                      aria-pressed={date === day}
+                      tabIndex={date === day ? 0 : -1}
+                      onClick={() => select(day, true)}
+                      onKeyDown={(e) => arrows(e, day)}
+                    >
+                      {tasks.map((e) => {
+                        const Icon = kinds[e.kind]
+                        const start = j === 0 || day === e.start || dayOf(day) === 1
+                        return e.kind === 'prevention' ? (
+                          <Eye size={15} className="inspection" key={e.kind} />
+                        ) : (
+                          <span
+                            key={e.kind}
+                            className={[
+                              'job',
+                              e.kind,
+                              start ? 'start' : '',
+                              j === 6 || day === e.end || !row[j + 1] ? 'end' : '',
+                            ].join(' ')}
+                          >
+                            {start && <Icon size={14} />}
+                          </span>
+                        )
+                      })}
+                      <span className="day-label">{dayOf(day)}</span>
+                    </button>
+                  )
+                })}
+              </div>
+              {week && (
+                <button
+                  data-week={week.start}
+                  aria-pressed={covers(week, date)}
+                  className={'band ' + week.level}
+                  aria-label={
+                    levelText[week.level] +
+                    (isMissing ? '' : ' ' + week.hits + ' из ' + week.valid) +
+                    ', ' +
+                    range(week.start, week.end)
+                  }
+                  style={{ animationDelay: i * 65 + 'ms' }}
+                  onClick={() => select(first, true)}
+                >
+                  {isMissing ? <CircleDashed /> : week.level === 'none' ? <Ban /> : <TriangleAlert />}
+                  {levelText[week.level]} <span className="band-gap" />
+                  {!isMissing && (
+                    <>
+                      <span className="band-years" aria-hidden>
+                        {[2022, 2023, 2024, 2025, 2026].map((y) => (
+                          <i
+                            key={y}
+                            className={
+                              week.hit_years.includes(y)
+                                ? 'yes'
+                                : week.missing_years.includes(y)
+                                  ? 'absent'
+                                  : ''
+                            }
+                          />
+                        ))}
+                      </span>
+                      <b>
+                        {week.hits} из {week.valid}
+                      </b>
+                    </>
+                  )}
+                  <ChevronRight className="end-arrow" />
+                </button>
+              )}
+            </div>
+          )
+        })}
+      </div>
+      {(!weeks ||
+        !layers.risk ||
+        !weeks.some((w) => monthOf(w.start) === month || monthOf(w.end) === month)) && (
+        <p className="legend">
+          {historical
+            ? !weeks
+              ? 'После расчёта появятся сигналы за недели, для которых у модели достаточно данных.'
+              : !layers.risk
+                ? 'Включите сигналы модели, чтобы увидеть полосы под неделями.'
+                : 'Для этого месяца нет оценки.'
+            : work.some((e) => monthOf(e.start) <= month && monthOf(e.end) >= month)
+              ? 'Выберите дату, чтобы посмотреть работы на день.'
+              : 'На этот месяц нет работ в выбранных слоях.'}
+        </p>
+      )}
+    </section>
+  )
+}

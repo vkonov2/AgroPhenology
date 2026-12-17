@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 200" role="img">
+  <title>Фитофтороз томата · лист и плод</title>
+  <rect width="360" height="200" rx="18" fill="#f4f4e8"/>
+  <path d="M35 97C41 43 103 12 166 34S309 12 327 98 252 176 186 169 23 193 35 97" fill="#e5ead4"/>
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <path d="M44 174Q97 118 147 38" stroke="#467345" stroke-width="5" fill="none"/>
+    <path d="M65 151L53 136 56 123 45 112 59 103 54 85 76 78 80 62 101 63 101 43 124 45 160 26 151 61 164 69 143 85 146 95 121 99 127 113 107 119 108 139 86 135Z" fill="#65934c" stroke="#386641" stroke-width="2"/>
+    <path d="M65 151L150 38M84 123L67 103M89 115L113 106M107 88L89 70M118 77L137 71M128 64L119 52" stroke="#c7d989" stroke-width="3" fill="none"/>
+    <path d="M52 88L76 76 92 83 99 95 87 111 71 102 61 110ZM137 80L150 64 163 70 150 79 144 91 131 90Z" fill="#b4ae57"/>
+    <path d="M56 87L74 79 84 89 92 95 84 105 71 97 60 103ZM140 79L153 65 163 70 147 81 142 87 137 86Z" fill="#775030"/>
+    <path d="M251 60Q196 38 183 98C169 157 241 181 284 163C340 142 326 47 251 60" fill="#cf432e" stroke="#ad3f25" stroke-width="2"/>
+    <path d="M250 68Q198 49 189 104C183 148 234 165 265 149C304 128 276 75 250 68" fill="#e8633e"/>
+    <path d="M207 105Q207 89 221 86" fill="none" stroke="#ffba81" stroke-width="7"/>
+    <path d="M251 57L213 35 229 56 190 63 226 68 214 83 250 70 273 84 267 67 305 61 265 55 278 41Z" fill="#508042" stroke="#3c6537" stroke-width="2"/>
+    <path d="M252 58Q248 39 256 26" stroke="#49723d" stroke-width="6" fill="none"/>
+    <path d="M262 99C291 76 317 98 311 122Q300 157 270 145T262 99" fill="#ac883f"/>
+    <path d="M265 103C293 81 309 98 306 122Q294 152 271 140T265 103" fill="#746b32"/>
+    <path d="M265 115Q273 101 286 101" stroke="#97934a" fill="none" stroke-width="5"/>
+  </g>
+</svg>

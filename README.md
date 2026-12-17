@@ -1,5 +1,26 @@
 # AgroPhenology
 
+## Цифровая дача · календарь на 2027 год
+
+В корне репозитория выполните `docker compose up --build`. После запуска откройте
+[сайт на этом компьютере](http://localhost:8080). Выберите одну из шести культур и укажите район.
+При первом расчёте нужен интернет. Две обученные модели и четыре погодных правила проверяют архив за 2022–2026 годы
+в ближайшем узле сетки ERA5 или NASA POWER. Календарь помогает планировать осмотры.
+Фактическую погоду 2027 года он не учитывает. Качество переноса в Россию ещё не установлено.
+Для прежней демонстрации на условных данных укажите `RISK_MODE=demo`.
+
+Команда `docker compose exec api python -m app.report` показывает воронку.
+Команда `docker compose stop` останавливает приложение с сохранением данных.
+Запустите его снова через `docker compose up -d --wait`.
+
+[Показ, восстановление, команды и результаты проверок A01–A14](docs/dacha-mvp/README.md) ·
+[Состояние источников](docs/dacha-mvp/PROVIDERS.md) ·
+[Демо на ПК](docs/dacha-mvp/july-1440.webp) ·
+[Демо на телефоне](docs/dacha-mvp/month-390.webp) ·
+[Демокарточка недели](docs/dacha-mvp/july-390.webp)
+
+## Исследовательские материалы
+
 [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/vkonov2/AgroPhenology/blob/main/notebooks/pest_phenology_validation.ipynb)
 
 [![Open late-blight pilot in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/vkonov2/AgroPhenology/blob/main/notebooks/late_blight_pilot_validation.ipynb)
