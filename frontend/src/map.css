@@ -138,8 +138,14 @@ dialog:has(.geo) .modal-head {
   min-width: 0;
 }
 .geo-summary [role='status'] {
+  /* Смена подсказки на название в две строки не сдвигает карту под пальцем. */
+  display: flex;
+  align-items: center;
   flex: 1 1 200px;
   min-width: 0;
+  min-height: 40px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
   color: var(--muted);
 }
 .geo-summary strong {

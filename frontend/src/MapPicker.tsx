@@ -6,61 +6,69 @@ import './map.css'
 
 const outside = 'Точка вне зоны. Выберите место в средней полосе России.'
 const invalid = 'Введите широту и долготу, например 55.75, 37.62.'
-const display = (p: Point) => p.lat.toFixed(2) + ', ' + p.lng.toFixed(2)
+const display = (p: Point, digits = 2) => p.lat.toFixed(digits) + ', ' + p.lng.toFixed(digits)
 
-function AreaMap({ id, pick }: { id: string; pick: (p: Point) => void }) {
+// Точка живёт только в открытом диалоге. В форму передаём только site.
+type Selection = { site: Site; pin?: Point; fromMap?: boolean }
+function showSelection(map: ReturnType<typeof makeMap>, { site, pin, fromMap }: Selection) {
+  map.show(center(site.cell_id), pin, fromMap)
+}
+
+function AreaMap({
+  selection,
+  pick,
+  unavailable,
+}: {
+  selection: Selection
+  pick: (p: Point) => void
+  unavailable: (value: boolean) => void
+}) {
   const element = useRef<HTMLDivElement>(null)
   const instance = useRef<ReturnType<typeof makeMap> | undefined>(undefined)
-  const [error, fail] = useState(false)
   const handler = useRef(pick)
   handler.current = pick
-  const latest = useRef(id)
-  latest.current = id
+  const latest = useRef(selection)
+  latest.current = selection
   useEffect(() => {
     let closed = false
     void import('./PointMap')
       .then(({ makeMap }) => {
         if (closed) return
-        const p = center(latest.current)
-        instance.current = makeMap(element.current!, p, (value) => handler.current(value), fail)
-        instance.current.show(p)
+        const p = center(latest.current.site.cell_id)
+        instance.current = makeMap(element.current!, p, (value) => handler.current(value), unavailable)
+        showSelection(instance.current, latest.current)
       })
       .catch(() => {
-        if (!closed) fail(true)
+        if (!closed) unavailable(true)
       })
     return () => {
       closed = true
       instance.current?.close()
       instance.current = undefined
     }
-  }, [])
+  }, [unavailable])
   useEffect(() => {
-    instance.current?.show(center(id))
-  }, [id])
+    if (instance.current) showSelection(instance.current, selection)
+  }, [selection])
   return (
-    <>
-      <div
-        className="geo-window"
-        ref={element}
-        role="region"
-        aria-label="Выбор района. Стрелки перемещают карту, Enter выбирает центр."
-      />
-      {error && (
-        <span role="status">
-          Карта не загрузилась. Введите координаты или выберите город в основной форме.
-        </span>
-      )}
-    </>
+    <div
+      className="geo-window"
+      ref={element}
+      role="region"
+      aria-label="Выбор района. Стрелки перемещают карту, Enter выбирает центр."
+    />
   )
 }
 
 export function MapPicker({ initial, onPick }: { initial: Site; onPick: (value: Site) => void }) {
-  const [site, setSite] = useState(initial)
+  const [selection, setSelection] = useState<Selection>({ site: initial })
+  const { site } = selection
   const [query, write] = useState(() => {
     const p = center(initial.cell_id)
     return p ? display(p) : ''
   })
   const [error, fail] = useState('')
+  const [mapUnavailable, setMapUnavailable] = useState(false)
   const [pending, wait] = useState(false)
   const generation = useRef(0)
   const confirm = useRef<HTMLButtonElement>(null)
@@ -73,14 +81,19 @@ export function MapPicker({ initial, onPick }: { initial: Site; onPick: (value: 
   const id = site.cell_id
   const point = center(id)
   const available = window.isSecureContext && !!navigator.geolocation
-  function update(p: Point | undefined, raw?: string) {
+  function update(p: Point | undefined, source: 'map' | 'input' | 'gps', raw?: string) {
     generation.current++
     wait(false)
     const next = p ? locate(p) : undefined
     const coarse = next && center(next)
-    setSite(next && initial.cell_id === next ? initial : { cell_id: next ?? '' })
+    const pin = next && source !== 'gps' ? p : undefined
+    setSelection({
+      site: next && initial.cell_id === next ? initial : { cell_id: next ?? '' },
+      pin,
+      fromMap: source === 'map',
+    })
     fail(!p ? (raw?.trim() ? invalid : '') : !next ? outside : '')
-    write(raw ?? (coarse ? display(coarse) : ''))
+    write(raw ?? (pin ? display(pin, 5) : coarse ? display(coarse) : ''))
   }
   function findMe() {
     if (!available || pending) return
@@ -90,7 +103,7 @@ export function MapPicker({ initial, onPick }: { initial: Site; onPick: (value: 
     function reject(denied: boolean) {
       if (ticket !== generation.current) return
       wait(false)
-      setSite({ cell_id: '' })
+      setSelection({ site: { cell_id: '' } })
       write('')
       fail(
         denied
@@ -101,7 +114,7 @@ export function MapPicker({ initial, onPick }: { initial: Site; onPick: (value: 
     try {
       navigator.geolocation.getCurrentPosition(
         ({ coords }) => {
-          if (ticket === generation.current) update({ lat: coords.latitude, lng: coords.longitude })
+          if (ticket === generation.current) update({ lat: coords.latitude, lng: coords.longitude }, 'gps')
         },
         (e) => reject(e.code === 1),
         { timeout: 10000, maximumAge: 60000, enableHighAccuracy: false },
@@ -113,7 +126,9 @@ export function MapPicker({ initial, onPick }: { initial: Site; onPick: (value: 
   return (
     <section className="geo ym-hide-content">
       <div className="geo-nav">
-        <p className="geo-guide">Нажмите на карту или введите координаты.</p>
+        <p role="status" className="geo-guide">
+          {mapUnavailable ? 'Карта не загрузилась.' : 'Укажите точку или координаты.'}
+        </p>
         {available && (
           <button type="button" className="geo-locate" onClick={findMe} disabled={pending}>
             <LocateFixed size={17} />
@@ -121,7 +136,7 @@ export function MapPicker({ initial, onPick }: { initial: Site; onPick: (value: 
           </button>
         )}
       </div>
-      <AreaMap id={id} pick={(p) => update(p)} />
+      <AreaMap selection={selection} pick={(p) => update(p, 'map')} unavailable={setMapUnavailable} />
       <label className="geo-entry">
         Координаты
         <input
@@ -132,7 +147,7 @@ export function MapPicker({ initial, onPick }: { initial: Site; onPick: (value: 
           placeholder="55.75, 37.62"
           maxLength={64}
           value={query}
-          onChange={(e) => update(parsePoint(e.target.value), e.target.value)}
+          onChange={(e) => update(parsePoint(e.target.value), 'input', e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
               e.preventDefault()
@@ -154,7 +169,7 @@ export function MapPicker({ initial, onPick }: { initial: Site; onPick: (value: 
               {siteTitle(site)}
             </strong>
           ) : (
-            <span>Сохраним только район участка.</span>
+            <span>{mapUnavailable ? 'Введите координаты вручную.' : 'Сохраним только район участка.'}</span>
           )}
         </div>
         <button

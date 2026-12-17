@@ -191,8 +191,84 @@ test('Карта • GPS только по кнопке, наружу и в хр
   }
 })
 
+async function expectPinAt(page: Page, x: number, y: number) {
+  const pin = map(page).locator('.leaflet-container path[fill="#12643d"]')
+  await expect(apply(page)).toBeEnabled()
+  await expect
+    .poll(async () => {
+      const m = (await pin.boundingBox())!
+      return Math.hypot(m.x + m.width / 2 - x, m.y + m.height / 2 - y)
+    })
+    .toBeLessThanOrEqual(2)
+}
+
+async function checkMapPin(page: Page, touch: boolean) {
+  const log = observe(page)
+  await page.goto('/')
+  await choose(page, 'crop', 'Картофель')
+  await button(page, 'На карте').click()
+  const tiles = map(page).locator('.leaflet-container')
+  const reference = tiles.locator('.leaflet-tile-loaded').first()
+  async function pick(dx: number, dy: number) {
+    await expect(reference).toBeVisible()
+    await expect(tiles.locator('.leaflet-tile:not(.leaflet-tile-loaded)')).toHaveCount(0)
+    const src = await reference.getAttribute('src')
+    const before = (await reference.boundingBox())!
+    const box = (await tiles.boundingBox())!
+    const x = Math.round(box.x + box.width / 2 + dx)
+    const y = Math.round(box.y + box.height / 2 + dy)
+    if (touch) await page.touchscreen.tap(x, y)
+    else await page.mouse.click(x, y)
+    await expectPinAt(page, x, y)
+    // Фрагмент подложки остаётся на том же месте и в том же масштабе.
+    await expect(reference).toHaveAttribute('src', src!)
+    const after = (await reference.boundingBox())!
+    expect(Math.hypot(after.x - before.x, after.y - before.y)).toBeLessThanOrEqual(2)
+  }
+  await pick(-66, -23)
+  await tiles.getByTitle('Приблизить').click()
+  await tiles.getByTitle('Приблизить').click()
+  await tiles.press('ArrowLeft')
+  await expect(tiles.locator('.leaflet-map-pane')).not.toHaveClass(/leaflet-pan-anim/)
+  // Два нажатия в одном районе Москвы двигают только метку.
+  await pick(78, -18)
+  const area = tiles.locator('path[stroke="#125d3f"]')
+  const bounds = await area.boundingBox()
+  await pick(104, -33)
+  expect(await area.boundingBox()).toEqual(bounds)
+  await apply(page).click()
+  await submit(page).click()
+  await expect(calculate(page)).toBeEnabled()
+  const query = new URL(log.forPath('calendar')[0].url()).searchParams
+  expect(Object.fromEntries(query)).toEqual({ crop_id: 'potato', cell_id: 'ru_28_51', year: '2027' })
+  const saved = await page.evaluate(() => JSON.parse(sessionStorage.dacha))
+  expect(saved.cell_id).toBe('ru_28_51')
+  expect(JSON.stringify(saved)).not.toMatch(/"(lat|lng|point|latitude|longitude)":/)
+}
+
+test('Карта • метка остаётся под курсором', async ({ page }) => checkMapPin(page, false))
+
 test.describe('Карта на телефоне', () => {
   test.use({ viewport: { width: 360, height: 720 }, isMobile: mobileViewport, hasTouch: true })
+  test('Метка остаётся в точке касания', async ({ page }) => checkMapPin(page, true))
+
+  test('Пропажа ошибки частичной загрузки не сдвигает точку касания', async ({ page }) => {
+    await page.route('https://tile.openstreetmap.org/7/77/40.png', (route) => route.abort())
+    await page.goto('/')
+    await button(page, 'На карте').tap()
+    const warning = map(page).getByText(/Карта не загрузилась/)
+    await expect(warning).toBeVisible()
+    const tiles = map(page).locator('.leaflet-container')
+    const box = (await tiles.boundingBox())!
+    // Верхний фрагмент 7/77/39 доступен, а под центром 7/77/40 не загрузился.
+    const x = Math.round(box.x + box.width / 2 + 34)
+    const y = Math.round(box.y + box.height / 2 - 72)
+    await page.touchscreen.tap(x, y)
+    await expect(warning).toBeHidden()
+    await expectPinAt(page, x, y)
+    expect(await tiles.boundingBox()).toEqual(box)
+  })
+
   test('Отказ от геолокации оставляет выбор точки касанием', async ({ page }) => {
     await page.goto('/')
     await page.evaluate(() => (document.documentElement.dataset.gpsDenied = 'yes'))

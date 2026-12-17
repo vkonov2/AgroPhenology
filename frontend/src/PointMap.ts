@@ -92,16 +92,17 @@ export function makeMap(
   const observer = new ResizeObserver(() => map.invalidateSize({ animate: false }))
   observer.observe(el)
   return {
-    show(p: Point | undefined) {
+    show(cell: Point | undefined, pin?: Point, keepView = false) {
       marker.clearLayers()
-      if (!p) return
-      const { lat, lng } = p
+      if (!cell) return
+      const { lat, lng } = cell
       const box: L.LatLngBoundsLiteral = [
         [Math.max(south, lat - 0.05), Math.max(west, lng - 0.075)],
         [Math.min(north, lat + 0.05), Math.min(east, lng + 0.075)],
       ]
       L.rectangle(box, { color: '#125d3f', weight: 2, fillOpacity: 0.15, interactive: false }).addTo(marker)
-      L.circleMarker(p, {
+      // Рамка обозначает район расчёта. Метка остаётся в выбранной точке.
+      L.circleMarker(pin ?? cell, {
         color: '#fff',
         weight: 3,
         fillColor: '#12643d',
@@ -109,7 +110,7 @@ export function makeMap(
         radius: 9,
         interactive: false,
       }).addTo(marker)
-      map.setView(p, Math.max(map.getZoom(), 9), { animate: false })
+      if (!keepView) map.setView(pin ?? cell, Math.max(map.getZoom(), 9), { animate: false })
     },
     close() {
       observer.disconnect()
