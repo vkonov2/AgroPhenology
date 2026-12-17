@@ -321,3 +321,5 @@ https://github.com/hflabs/city/blob/ae661bffe572880472249097c9b29c42b09650ea/cit
 https://creativecommons.org/licenses/by-sa/4.0/
 Выбраны города в заданной зоне. Оставлены названия, регионы и координаты, типы регионов развёрнуты.
 Контур — Natural Earth Admin 0 Countries 1:10m v5.1.2, public domain, обрезан до фрагмента РФ.
+https://github.com/nvkelso/natural-earth-vector/blob/v5.1.2/geojson/ne_10m_admin_0_countries.geojson
+https://www.naturalearthdata.com/about/terms-of-use/

@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { Check, ExternalLink, LocateFixed, MapPin } from 'lucide-react'
+import { Check, LocateFixed, MapPin } from 'lucide-react'
 import { center, locate, parsePoint, siteTitle, type Point, type Site } from './geo'
 import type { makeMap } from './PointMap'
 import './map.css'
 
-const outside = 'Точка вне зоны. Выберите место в России между 53 и 57° с. ш., от 30 до 60° в. д.'
-const invalid = 'Вставьте широту и долготу или полную ссылку с координатами из Яндекс Карт.'
+const outside = 'Точка вне зоны. Выберите место в средней полосе России.'
+const invalid = 'Введите широту и долготу, например 55.75, 37.62.'
 const display = (p: Point) => p.lat.toFixed(2) + ', ' + p.lng.toFixed(2)
 
 function AreaMap({ id, pick }: { id: string; pick: (p: Point) => void }) {
@@ -55,9 +55,11 @@ function AreaMap({ id, pick }: { id: string; pick: (p: Point) => void }) {
 }
 
 export function MapPicker({ initial, onPick }: { initial: Site; onPick: (value: Site) => void }) {
-  const [yandex, switchMap] = useState(false)
   const [site, setSite] = useState(initial)
-  const [query, write] = useState('')
+  const [query, write] = useState(() => {
+    const p = center(initial.cell_id)
+    return p ? display(p) : ''
+  })
   const [error, fail] = useState('')
   const [pending, wait] = useState(false)
   const generation = useRef(0)
@@ -71,8 +73,6 @@ export function MapPicker({ initial, onPick }: { initial: Site; onPick: (value: 
   const id = site.cell_id
   const point = center(id)
   const available = window.isSecureContext && !!navigator.geolocation
-  const ll = point ? point.lng + ',' + point.lat : '37.62,55.76'
-  const params = new URLSearchParams({ ll, z: point ? '10' : '7', ...(point ? { pt: ll + ',pm2gnm' } : {}) })
   function update(p: Point | undefined, raw?: string) {
     generation.current++
     wait(false)
@@ -113,14 +113,7 @@ export function MapPicker({ initial, onPick }: { initial: Site; onPick: (value: 
   return (
     <section className="geo ym-hide-content">
       <div className="geo-nav">
-        <div className="geo-tabs" role="group" aria-label="Режим карты">
-          <button type="button" onClick={() => switchMap(false)} aria-pressed={!yandex}>
-            Выбор точки
-          </button>
-          <button type="button" onClick={() => switchMap(true)} aria-pressed={yandex}>
-            Яндекс Карты
-          </button>
-        </div>
+        <p className="geo-guide">Нажмите на карту или введите координаты.</p>
         {available && (
           <button type="button" className="geo-locate" onClick={findMe} disabled={pending}>
             <LocateFixed size={17} />
@@ -128,41 +121,16 @@ export function MapPicker({ initial, onPick }: { initial: Site; onPick: (value: 
           </button>
         )}
       </div>
-      <p className="geo-guide">
-        {yandex
-          ? 'Здесь можно проверить район. Для смены места откройте «Выбор точки» или вставьте координаты.'
-          : 'Нажмите на карту. Сохраним только район около 10 × 10 км.'}
-      </p>
-      {yandex ? (
-        <>
-          <iframe
-            title="Яндекс Карты"
-            className="geo-window"
-            referrerPolicy="no-referrer"
-            allow="geolocation 'none'"
-            src={'https://yandex.ru/map-widget/v1/?' + params}
-          />
-          <a
-            className="geo-external"
-            target="_blank"
-            rel="noopener noreferrer"
-            href={'https://yandex.ru/maps/?' + params}
-          >
-            Открыть в Яндекс Картах <ExternalLink size={14} />
-          </a>
-        </>
-      ) : (
-        <AreaMap id={id} pick={(p) => update(p)} />
-      )}
+      <AreaMap id={id} pick={(p) => update(p)} />
       <label className="geo-entry">
-        Координаты или ссылка Яндекс Карт
+        Координаты
         <input
           className="ym-disable-keys"
           type="text"
           autoComplete="off"
           spellCheck={false}
           placeholder="55.75, 37.62"
-          maxLength={2048}
+          maxLength={64}
           value={query}
           onChange={(e) => update(parsePoint(e.target.value), e.target.value)}
           onKeyDown={(e) => {
@@ -176,22 +144,17 @@ export function MapPicker({ initial, onPick }: { initial: Site; onPick: (value: 
       </label>
       <div className="geo-summary">
         <div role="status" aria-live="polite">
-          {error ? (
+          {pending ? (
+            <span>Определяем место…</span>
+          ) : error ? (
             <span className="geo-error">{error}</span>
           ) : point ? (
-            <>
-              <strong>
-                <MapPin size={17} />
-                {siteTitle(site)}
-              </strong>
-              <span>Центр района · {display(point)}</span>
-            </>
+            <strong>
+              <MapPin size={17} />
+              {siteTitle(site)}
+            </strong>
           ) : (
-            <span>
-              {pending
-                ? 'Запрашиваем местоположение…'
-                : 'Выберите место в России · 53–57° с. ш., 30–60° в. д.'}
-            </span>
+            <span>Сохраним только район участка.</span>
           )}
         </div>
         <button
@@ -204,18 +167,6 @@ export function MapPicker({ initial, onPick }: { initial: Site; onPick: (value: 
           <Check size={18} />
           Выбрать место
         </button>
-      </div>
-      <div className="geo-foot">
-        {!window.isSecureContext && <div>Автоопределение места доступно при подключении по HTTPS.</div>}
-        Города —{' '}
-        <a href="https://github.com/hflabs/city" target="_blank" rel="noreferrer">
-          DaData
-        </a>{' '}
-        · выборка{' '}
-        <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">
-          CC BY-SA 4.0
-        </a>
-        . Границы — Natural Earth.
       </div>
     </section>
   )

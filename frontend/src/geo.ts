@@ -87,31 +87,8 @@ const decimal = '[+-]?\\d{1,3}(?:[.]\\d{1,14})?'
 const pair = new RegExp('^(' + decimal + ')(?:\\s*[,;]\\s*|\\s+)(' + decimal + ')$')
 export function parsePoint(text: string): Point | undefined {
   let value = text.trim()
-  let reverse = false
-  if (/^https?:/i.test(value)) {
-    let url: URL
-    try {
-      url = new URL(value)
-    } catch {
-      return
-    }
-    if (
-      !/^(?:www\.|m\.)?yandex\.(?:ru|com|by|kz)$/.test(url.hostname) ||
-      !/^\/(maps|map-widget)(\/|$)/.test(url.pathname)
-    )
-      return
-    const selected = url.searchParams.get('whatshere[point]') ?? url.searchParams.get('pt')
-    // ll — центр экрана. Для коротких ссылок и карточек объектов он может отличаться от метки.
-    if (
-      !selected &&
-      (url.pathname !== '/maps/' || url.searchParams.has('mode') || url.searchParams.has('text'))
-    )
-      return
-    value = (selected ?? url.searchParams.get('ll') ?? '').split(',').slice(0, 2).join(',')
-    reverse = true
-  } else if (/^\d+,\d+[;\s]+\d+,\d+$/.test(value)) value = value.replaceAll(',', '.')
+  if (/^\d+,\d+[;\s]+\d+,\d+$/.test(value)) value = value.replaceAll(',', '.')
   const result = pair.exec(value)
   if (!result) return
-  const [a, b] = [Number(result[1]), Number(result[2])]
-  return reverse ? { lat: b, lng: a } : { lat: a, lng: b }
+  return { lat: Number(result[1]), lng: Number(result[2]) }
 }

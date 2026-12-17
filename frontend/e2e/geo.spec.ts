@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { api, button, calculate, change, choose, mobileViewport, observe, place, submit } from './garden'
 
 const map = (p: Page) => p.getByRole('dialog', { name: 'Место участка' })
-const coordinates = (p: Page) => map(p).getByLabel(/Координаты или ссылка Яндекс Карт/i)
+const coordinates = (p: Page) => map(p).getByLabel('Координаты', { exact: true })
 const apply = (p: Page) => map(p).getByRole('button', { name: 'Выбрать место', exact: true })
 const exactPoint = /55\.782716|37\.648642/
 
@@ -13,8 +13,6 @@ test.beforeEach(async ({ context, baseURL }) => {
   await context.route('**/*', (route) => {
     const url = new URL(route.request().url())
     if (url.origin === target.origin) return route.continue()
-    if (url.hostname === 'yandex.ru' && url.pathname.startsWith('/map-widget/'))
-      return route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Карты</title>' })
     if (url.hostname === 'tile.openstreetmap.org')
       return route.fulfill({
         contentType: 'image/svg+xml',
@@ -82,18 +80,14 @@ test('Карта • границы до округления и российс�
     await field.fill(edge)
     await expect(apply(page)).toBeEnabled()
   }
-  for (const invalid of [
-    'https://yandex.ru.invalid/maps/?ll=37.65,55.8',
-    'https://yandex.ru/maps/-/short',
-    'https://yandex.ru/maps/org/123/?ll=37.65,55.8',
-    'https://yandex.ru/maps/?ll=37.65,55.8&whatshere%5Bpoint%5D=30.2,55.19',
-  ]) {
+  for (const invalid of ['https://yandex.ru/maps/?ll=37.65,55.8', '55.8', 'Москва', '37.65,55.8,1']) {
     await field.fill(invalid)
     await expect(apply(page)).toBeDisabled()
+    await expect(map(page)).toContainText('Введите широту и долготу')
   }
   await field.press('Enter')
   await expect(field).toBeFocused()
-  await field.fill('https://yandex.ru/maps/?ll=37.648642%2C55.782716&z=14')
+  await field.fill('55,782716; 37,648642')
   await expect(apply(page)).toBeEnabled()
   await field.press('Enter')
   await expect(apply(page)).toBeFocused()
@@ -141,7 +135,9 @@ test('Карта • на HTTP доступен ручной ввод без з�
   await page.addInitScript(() => Object.defineProperty(window, 'isSecureContext', { value: false }))
   await page.goto('/')
   await button(page, 'На карте').click()
-  await expect(map(page)).toContainText('HTTPS')
+  await expect(map(page)).not.toContainText(/HTTPS|Яндекс|Выбор точки|DaData|CC BY-SA|Natural Earth/)
+  await expect(map(page).locator('iframe')).toHaveCount(0)
+  await expect(map(page).getByRole('link', { name: 'OpenStreetMap' })).toBeVisible()
   await expect(button(page, 'Моё местоположение')).toHaveCount(0)
   await coordinates(page).fill('55.7943584, 49.1114975')
   await apply(page).click()
@@ -149,16 +145,19 @@ test('Карта • на HTTP доступен ручной ввод без з�
   expect(await page.locator('html').getAttribute('data-gps-calls')).toBeNull()
 })
 
-test('Карта • метка Яндекса важнее центра экрана и совпадает с ячейкой Истры из списка', async ({ page }) => {
+test('Карта • координаты Истры совпадают с городом, повторный выбор открывает центр района', async ({
+  page,
+}) => {
   const log = observe(page)
   await page.goto('/')
   await choose(page, 'crop', 'Картофель')
   await button(page, 'На карте').click()
-  await coordinates(page).fill(
-    'https://yandex.ru/maps/?ll=37.65%2C55.8&mode=whatshere&whatshere%5Bpoint%5D=36.8601454%2C55.9062267',
-  )
+  await coordinates(page).fill('55.9062267, 36.8601454')
   await apply(page).click()
   await expect(place(page)).toHaveValue('Истра')
+  await button(page, 'На карте').click()
+  await expect(coordinates(page)).toHaveValue('55.90, 36.90')
+  await page.keyboard.press('Escape')
   await submit(page).click()
   await expect(calculate(page)).toBeEnabled()
   expect(new URL(log.forPath('calendar')[0].url()).searchParams.get('cell_id')).toBe('mo_01')
@@ -175,13 +174,8 @@ test('Карта • GPS только по кнопке, наружу и в хр
   await button(page, 'Моё местоположение').click()
   await expect(page.locator('html')).toHaveAttribute('data-gps-calls', '1')
   await expect(apply(page)).toBeEnabled()
-  await button(page, 'Яндекс Карты').click()
-  const widget = map(page).locator('iframe[title="Яндекс Карты"]')
-  await expect(widget).toBeVisible()
-  const src = new URL((await widget.getAttribute('src'))!)
-  expect(src.origin).toBe('https://yandex.ru')
-  expect(src.searchParams.get('ll')?.split(',').map(Number)).toEqual([37.65, 55.8])
-  expect(decodeURIComponent(src.href)).not.toMatch(exactPoint)
+  await expect(coordinates(page)).toHaveValue('55.80, 37.65')
+  await expect(map(page).locator('iframe')).toHaveCount(0)
   await apply(page).click()
   await submit(page).click()
   await calculate(page).click()
@@ -191,6 +185,7 @@ test('Карта • GPS только по кнопке, наружу и в хр
   expect(storage).not.toMatch(exactPoint)
   for (const request of log.requests) {
     const url = new URL(request.url())
+    if (url.origin !== new URL(baseURL!).origin) expect(url.hostname).toBe('tile.openstreetmap.org')
     expect(decodeURIComponent(url.href)).not.toMatch(exactPoint)
     if (url.pathname.startsWith(api)) expect(request.postData() ?? '').not.toMatch(exactPoint)
   }
@@ -205,7 +200,7 @@ test.describe('Карта на телефоне', () => {
     await button(page, 'Моё местоположение').tap()
     await expect(page.locator('html')).toHaveAttribute('data-gps-calls', '1')
     await expect(apply(page)).toBeDisabled()
-    await button(page, 'Выбор точки').tap()
+    await expect(map(page)).not.toContainText(/Яндекс|Выбор точки/)
     const tiles = map(page).locator('.leaflet-container')
     await expect(tiles.locator('.leaflet-tile-loaded').first()).toBeVisible()
     await expect(tiles.locator('.leaflet-tile:not(.leaflet-tile-loaded)')).toHaveCount(0)
