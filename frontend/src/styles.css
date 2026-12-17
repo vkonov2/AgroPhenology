@@ -3074,45 +3074,6 @@ input::placeholder {
   min-height: 46px;
   padding: 12px 0;
 }
-.archive-heading,
-.archive-note,
-.archive-source {
-  font-size: 13px;
-  line-height: 1.5;
-  color: var(--muted);
-}
-.archive-heading {
-  margin: 6px 0;
-}
-.archive-note {
-  margin-top: 12px;
-  padding: 11px 13px;
-  background: var(--tile);
-  border-radius: 12px;
-}
-.archive-source {
-  display: flex;
-  gap: 0 8px;
-  align-items: center;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  margin-top: 12px;
-  padding-top: 8px;
-  border-top: 1px solid var(--line);
-}
-.archive-source .flat,
-.archive-source a {
-  display: inline-flex;
-  min-height: 36px;
-  align-items: center;
-  font-size: 13px;
-  gap: 3px;
-  padding-inline: 0;
-}
-.signal-help .archive-versions {
-  overflow-wrap: anywhere;
-  font-size: 13px;
-}
 .prevent {
   margin-top: 5px;
 }

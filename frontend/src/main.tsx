@@ -11,7 +11,7 @@ import './styles.css'
 import { reason, track, type Pair, type Calendar } from './api'
 import { bootstrap, fresh, type Saved } from './session'
 import { useVisitInterest } from './Details'
-import { ArchiveBadge, Busy, DemoBadge, Failure, Help, PairForm, openDialogFrom } from './shared'
+import { Busy, DemoBadge, Failure, Help, PairForm, openDialogFrom } from './shared'
 import { Planner } from './Planner'
 
 function App() {
@@ -142,7 +142,7 @@ function App() {
         />
       ) : (
         <main className="hero">
-          {historical ? <ArchiveBadge /> : <DemoBadge />}
+          {!historical && <DemoBadge />}
           <h1>
             {historical ? 'Когда осматривать' : 'Когда сажать и за чем'}
             <br className="desktop-break" /> {historical ? 'растения' : 'следить'}{' '}

@@ -36,23 +36,12 @@ import {
   levelText,
 } from './dates'
 import { persist, type Catalog, type Saved, type View } from './session'
-import {
-  Dialog,
-  DemoBadge,
-  ArchiveBadge,
-  PairForm,
-  Failure,
-  Busy,
-  LiveMessage,
-  canAnimate,
-  openDialogFrom,
-} from './shared'
-import { Details, Interest, ArchiveSource, type VisitInterest } from './Details'
+import { Dialog, DemoBadge, PairForm, Failure, Busy, LiveMessage, canAnimate, openDialogFrom } from './shared'
+import { Details, Interest, type VisitInterest } from './Details'
 import { Grid, focusDay, SeasonOverview } from './Grid'
 import { SeasonArt } from './SeasonArt'
 import { Botanical } from './Botanical'
 import { siteTitle } from './geo'
-import { archives } from './archives'
 
 type Props = {
   view: View
@@ -79,7 +68,6 @@ export function Planner({ view, catalog, interest, change, noteCalendar }: Props
   const { pair, calendar } = view
   const historical = calendar.mode === 'historical'
   const crop = catalog.crops.find((c) => c.crop_id === pair.crop_id)!
-  const rule = historical ? archives.get(pair.crop_id)?.rule : undefined
   const place = siteTitle(pair) || catalog.places.find((p) => p.cell_id === pair.cell_id)?.title
   const small = useSmallScreen()
   const [s, set] = useState(view.saved)
@@ -325,10 +313,8 @@ export function Planner({ view, catalog, interest, change, noteCalendar }: Props
         <p role="status">
           {historical
             ? busy
-              ? 'Проверяем погоду за пять сезонов. Первый расчёт может занять до минуты.'
-              : rule
-                ? rule.summary + ' Проверим погоду за 2022–2026 годы.'
-                : 'Узнайте, в какие недели модель давала бы сигнал по погоде вашего района в 2022–2026 годах.'
+              ? 'Составляем календарь. Первый расчёт может занять до минуты.'
+              : 'По прошлым сезонам подскажем, когда стоит осмотреть растения.'
             : 'Посмотрим, в какие недели условия повторялись в прошлые годы'}
         </p>
         <button className="primary" disabled={busy || renewal !== 'ready'} onClick={() => calculate()}>
@@ -404,7 +390,7 @@ export function Planner({ view, catalog, interest, change, noteCalendar }: Props
             Изменить
           </button>
         </div>
-        {historical ? <ArchiveBadge /> : <DemoBadge />}
+        {!historical && <DemoBadge />}
       </div>
       {calendar.mode === 'demo' && pair.cell_id.startsWith('ru_') && (
         <p className="regional-demo">
@@ -505,18 +491,17 @@ export function Planner({ view, catalog, interest, change, noteCalendar }: Props
               {s.layers.risk && (
                 <SeasonOverview weeks={forecast.weeks} date={s.date} jump={(date) => jump(date, false)} />
               )}
-              {historical && small && !sheet && (
-                <>
-                  {rule && <p className="archive-note">{rule.summary}</p>}
-                  <ArchiveSource f={forecast} />
-                </>
+              {historical && small && !sheet && crop.crop_id === 'strawberry' && (
+                <p className="season-note">Учитывайте сигнал только во время цветения земляники.</p>
               )}
               {top ? (
                 <>
                   {view.compare && (
                     <button className="next" onClick={() => jump(top.start, true)}>
-                      {top.level === 'frequent' ? 'Первая частая неделя' : 'Первая неделя с сигналом'} ·{' '}
-                      {pretty(top.start)} <ArrowRight size={16} />
+                      {top.level === 'frequent'
+                        ? 'Первая неделя с частым сигналом'
+                        : 'Первая неделя с сигналом'}{' '}
+                      · {pretty(top.start)} <ArrowRight size={16} />
                     </button>
                   )}
                   <div className="links">
@@ -542,9 +527,8 @@ export function Planner({ view, catalog, interest, change, noteCalendar }: Props
               )}
               {s.layers.risk && forecast.weeks.length > 0 && (
                 <small className="season-note">
-                  Недели сгруппированы по понедельникам. Чем выше столбик, тем чаще встречался сигнал.{' '}
-                  {forecast.weeks.some((w) => w.level === 'insufficient') &&
-                    'Штриховка означает, что данных не хватает.'}
+                  Чем выше столбик, тем чаще возникал риск в прошлые сезоны.{' '}
+                  {forecast.weeks.some((w) => w.level === 'insufficient') && 'Штриховка — недели без оценки.'}
                 </small>
               )}
               {Object.keys(failures)

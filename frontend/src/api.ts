@@ -48,7 +48,7 @@ export function matchesForecast(f: Forecast, pair: Pair, calendar: Calendar, cro
     typeof f.model_version === 'string' &&
     f.model_version.startsWith(archive.model + ':') &&
     typeof f.data_version === 'string' &&
-    f.data_version.startsWith(archive.weather.product + ':') &&
+    f.data_version.startsWith(archive.product + ':') &&
     Number.isFinite(f.weather_cell?.lat) &&
     Number.isFinite(f.weather_cell?.lng) &&
     !!f.coverage?.start &&
@@ -93,7 +93,7 @@ export class ApiError extends Error {
 }
 export const reason = (e: unknown) => {
   if (e instanceof ApiError && e.code === 'SOURCE_UNAVAILABLE')
-    return 'Архив наблюдений сейчас недоступен.'
+    return 'Расчёт временно недоступен. Попробуйте позже.'
   if (e instanceof ApiError && e.status === 503) return 'Сервис временно недоступен.'
   if (e instanceof ApiError && e.status === 404)
     return 'Результат недоступен. Обновите страницу и повторите расчёт.'

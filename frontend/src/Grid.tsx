@@ -285,7 +285,7 @@ export function Grid({ date, layers, events, weeks, setLayer, select, markDemo, 
                 />
                 <span>
                   <Icon size={16} />
-                  {historical ? 'Сигналы модели' : labels[k]}
+                  {historical ? 'Недели риска' : labels[k]}
                   <Check size={14} />
                 </span>
               </label>
@@ -418,9 +418,9 @@ export function Grid({ date, layers, events, weeks, setLayer, select, markDemo, 
         <p className="legend">
           {historical
             ? !weeks
-              ? 'После расчёта появятся сигналы за недели, для которых у модели достаточно данных.'
+              ? 'После расчёта под неделями появятся цветные полосы.'
               : !layers.risk
-                ? 'Включите сигналы модели, чтобы увидеть полосы под неделями.'
+                ? 'Включите «Недели риска», чтобы увидеть подсказки.'
                 : 'Для этого месяца нет оценки.'
             : work.some((e) => monthOf(e.start) <= month && monthOf(e.end) >= month)
               ? 'Выберите дату, чтобы посмотреть работы на день.'

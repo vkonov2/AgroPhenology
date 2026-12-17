@@ -19,6 +19,34 @@ if (process.env.DACHA_HISTORICAL === '1') {
       'tomato',
     ])
   })
+  async function simpleCopy(p: Page) {
+    await expect(p.locator('body')).not.toContainText(
+      /архив|модел|обучени|первая регистрация|Хаттон|ERA5|NASA POWER|Open-Meteo|DOWNCAST|Neufeld|Bulger|C5-P|202[2-6]|Яндекс Карт|DaData|Natural Earth|HTTPS/i,
+    )
+    await expect(p.locator('iframe')).toHaveCount(0)
+  }
+
+  test('Короткая справка и одна карта на телефоне', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 667 })
+    await page.addInitScript(() => Object.defineProperty(window, 'isSecureContext', { value: false }))
+    await page.route('https://tile.openstreetmap.org/**', (r) => r.abort())
+    await page.goto('/')
+    const help = button(page, 'Как это работает')
+    await expect(help).toHaveCount(1)
+    await help.press('Enter')
+    await expect(page.getByRole('dialog')).toContainText('3 из 5')
+    await expect(button(page, 'Понятно')).toBeInViewport({ ratio: 1 })
+    await simpleCopy(page)
+    await page.keyboard.press('Escape')
+    await expect(help).toBeFocused()
+    await choose(page, 'place', 'Истра')
+    await button(page, 'На карте').click()
+    await expect(page.getByLabel('Координаты', { exact: true })).toBeVisible()
+    await expect(button(page, 'Выбрать место')).toBeInViewport({ ratio: 1 })
+    await expect(button(page, 'Моё местоположение')).toHaveCount(0)
+    await simpleCopy(page)
+  })
+
   async function result(p: Page, keyboard = false) {
     const response = p.waitForResponse((r) => new URL(r.url()).pathname === api + 'forecast')
     if (keyboard) await calculate(p).press('Enter')
@@ -31,18 +59,19 @@ if (process.env.DACHA_HISTORICAL === '1') {
     expect(f.weeks.some((w) => w.valid >= 3)).toBe(true)
     if (['potato', 'apple'].includes(f.crop_id))
       expect(f.weeks.slice(-5).every((w) => w.valid === 0 && w.level === 'insufficient')).toBe(true)
-    await expect(details(p)).toContainText('Повторяемость условий за 2022–2026 годы')
+    await expect(details(p)).toContainText('прошлых сезонов')
+    await simpleCopy(p)
     await expect(p.locator('body')).not.toContainText(
       /Условные данные|Учебный пример|Показан пример для Подмосковья|Показать профилактику/i,
     )
     return f
   }
 
-  for (const [title, crop, model, note] of [
-    ['Огурец', 'cucumber', 'Neufeld', 'увлажнения листьев'],
-    ['Лук', 'onion', 'DOWNCAST', 'образования спор'],
-    ['Земляника садовая', 'strawberry', 'Bulger', 'только во время цветения'],
-    ['Томат', 'tomato', 'Hutton', 'правило Хаттона'],
+  for (const [title, crop, model, disease] of [
+    ['Огурец', 'cucumber', 'Neufeld', 'Пероноспороз огурца'],
+    ['Лук', 'onion', 'DOWNCAST', 'Пероноспороз лука'],
+    ['Земляника садовая', 'strawberry', 'Bulger', 'Серая гниль земляники'],
+    ['Томат', 'tomato', 'Hutton', 'Фитофтороз томата'],
   ]) {
     test('Погода • ' + title + ' • правило, смена участка и восстановление', async ({ page }) => {
       await page.setViewportSize({ width: 360, height: 740 })
@@ -53,16 +82,9 @@ if (process.env.DACHA_HISTORICAL === '1') {
       expect(a.data_version).toMatch(/^era5-msk-v1:/)
       expect(a.coverage).toEqual({ start: '2027-04-05', end: '2027-10-31' })
       expect(a.weeks.at(-1)!.valid).toBeGreaterThanOrEqual(3)
-      await expect(details(page)).toContainText(note)
-      await button(page, 'О модели ' + model).click()
-      const dialog = page.getByRole('dialog', { name: 'Как получена оценка' })
-      await expect(dialog).toContainText('ERA5')
-      await expect(dialog).not.toContainText(/3–10|обучали на/)
+      await expect(details(page)).toContainText(disease)
       await page.keyboard.press('Escape')
-      await button(page, 'Как читать').click()
-      await expect(page.getByRole('dialog', { name: 'Как читать результат' })).toContainText('два дня')
-      await page.keyboard.press('Escape')
-      await page.keyboard.press('Escape')
+      await simpleCopy(page)
       await change(page, 'place', 'Казань')
       const b = await result(page)
       expect(b.weather_cell).toEqual({ lat: 55.75, lng: 49 })
@@ -71,7 +93,8 @@ if (process.env.DACHA_HISTORICAL === '1') {
       expect(b.weeks).not.toEqual(a.weeks)
       await page.reload()
       await page.locator('.open-week').click()
-      await expect(details(page)).toContainText(note)
+      await expect(details(page)).toContainText(disease)
+      await simpleCopy(page)
       if (crop === 'strawberry') {
         await expect(details(page)).toContainText('Если в эту неделю земляника цветёт')
         await expect(details(page)).not.toContainText('На эту неделю можно наметить осмотр')
@@ -89,9 +112,6 @@ if (process.env.DACHA_HISTORICAL === '1') {
     expect(a.model_version).toMatch(/^C5-P:/)
     expect(a.weather_cell).toEqual({ lat: 56, lng: 37 })
     expect(a.coverage).toEqual({ start: '2027-05-25', end: '2027-09-19' })
-    await button(page, 'О модели C5-P').click()
-    await expect(page.getByRole('dialog')).toContainText('Латвии')
-    await page.keyboard.press('Escape')
     await button(page, 'Изменить').click()
     await page.route('https://tile.openstreetmap.org/**', (r) => r.abort())
     await button(page, 'На карте').click()
@@ -106,7 +126,8 @@ if (process.env.DACHA_HISTORICAL === '1') {
     expect(b.data_version).not.toEqual(a.data_version)
     expect(b.weeks).not.toEqual(a.weeks)
     await page.reload()
-    await expect(details(page)).toContainText('ERA5')
+    await expect(details(page)).toContainText('Фитофтороз картофеля')
+    await simpleCopy(page)
     expect(log.forPath('forecast')).toHaveLength(2)
     expect(log.forPath('forecast/' + b.forecast_id)).toHaveLength(1)
     await change(page, 'crop', 'Яблоня')
@@ -114,7 +135,8 @@ if (process.env.DACHA_HISTORICAL === '1') {
     expect(apple.model_version).toMatch(/^O4:/)
     expect(apple.weather_cell).toEqual({ lat: 56, lng: 48.75 })
     expect(apple.coverage).toEqual({ start: '2027-04-05', end: '2027-09-18' })
-    await expect(details(page)).toContainText('NASA POWER')
+    await expect(details(page)).toContainText('Парша яблони')
+    expect(apple.data_version).toMatch(/^power-ag-utc-v1:/)
     expect(log.forPath('recommendations')).toHaveLength(0)
   })
   test('История • выбранное число видно на низком экране при расчёте с клавиатуры', async ({ page }) => {
@@ -128,17 +150,15 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await expect(day).toBeFocused()
     await expect(day).toBeInViewport({ ratio: 1 })
   })
-  test('История • мобильная карточка, период без оценки и источник', async ({ page }) => {
+  test('История • мобильная карточка и период без оценки', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 740 })
     await start(page, 'Яблоня')
     await result(page)
-    await button(page, 'О модели O4').click()
-    await expect(page.getByRole('dialog', { name: 'Как получена оценка' })).toContainText('NASA POWER')
-    await page.keyboard.press('Escape')
     await page.keyboard.press('Escape')
     await month(page).selectOption('10')
     await page.locator('[data-date="2027-10-11"]').click()
-    await expect(details(page)).toContainText('недостаточно наблюдений при обучении')
+    await expect(details(page)).toContainText('Для этой недели нет оценки')
+    await simpleCopy(page)
     await expect(page.locator('.seasons')).toHaveCount(0)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
   })

@@ -27,8 +27,7 @@ import {
   type Choice,
   type Period,
 } from './api'
-import { covers, levelText, pretty, range, seasonCount, shift, signal } from './dates'
-import { archives } from './archives'
+import { covers, levelText, pretty, range, seasonCount, signal } from './dates'
 import { Busy, Dialog, Failure, openDialogFrom } from './shared'
 import type { Layers } from './session'
 
@@ -46,87 +45,6 @@ function Sources({ links }: { links: string[] }) {
         ))}
     </div>
   ) : null
-}
-export function ArchiveSource({ f }: { f: Forecast }) {
-  const [open, explain] = useState(false)
-  const archive = archives.get(f.crop_id)
-  if (!archive) return null
-  const { model, weather, rule } = archive
-  const point = f.weather_cell
-  const degrees = new Intl.NumberFormat('ru', { maximumFractionDigits: 4 })
-  return (
-    <div className="archive-source">
-      <span>
-        Погода ·{' '}
-        <a target="_blank" rel="noopener noreferrer" href={weather.href}>
-          {weather.source}
-          <ArrowUpRight size={14} />
-        </a>
-      </span>
-      <button type="button" className="flat" aria-haspopup="dialog" onClick={openDialogFrom(explain)}>
-        <CircleHelp size={16} />О модели {model}
-      </button>
-      {open && (
-        <Dialog title="Как получена оценка" onClose={() => explain(false)}>
-          <div className="signal-help">
-            <h3>
-              {model} · {weather.source}
-            </h3>
-            {rule ? (
-              <>
-                <p>{rule.method}</p>
-                <p>
-                  Это погодное правило. Оно не предсказывает дату обнаружения болезни. Точность для средней
-                  полосы России пока не проверена.
-                </p>
-                <p>
-                  Для каждого дня берём архив погоды с задержкой в два дня. Например, для 10 июля учитываем
-                  данные по 8 июля включительно.
-                </p>
-              </>
-            ) : (
-              <p>
-                Модель обучали на данных о полевых осмотрах в Латвии. Цель — предупредить о первой регистрации
-                болезни за 3–10 дней. Модель учитывает дату и погоду прошлых дней. Точность для средней полосы
-                России пока не проверена.
-              </p>
-            )}
-            <p>
-              Галочка означает, что в этом году хотя бы в один из дней выбранной недели модель дала сигнал.
-            </p>
-            {f.coverage && (
-              <p>
-                Период оценки — с {pretty(f.coverage.start)} по {pretty(f.coverage.end)}.
-                {!rule && ' За его пределами нет примеров для обучения модели в этом календаре.'}
-                {f.crop_id === 'apple' &&
-                  ' В сентябре примеров мало. Сигналы могут повторяться много недель подряд.'}
-              </p>
-            )}
-            {f.crop_id === 'potato' && (
-              <p>
-                В расчёте по Полякову за начало бутонизации условно принято 1 июля. На участке эта дата может
-                отличаться.
-              </p>
-            )}
-            <p>Шаг погодной сетки — {weather.grid}. Соседние участки могут получать одинаковый результат.</p>
-            {point && (
-              <p className="ym-hide-content">
-                Точка погодной сетки — {degrees.format(point.lat)}° с. ш., {degrees.format(point.lng)}° в. д.
-              </p>
-            )}
-            <p className="archive-versions">
-              Версия модели · {f.model_version}
-              <br />
-              Версия данных · {f.data_version}
-            </p>
-            <button type="button" className="primary" onClick={() => explain(false)}>
-              Понятно
-            </button>
-          </div>
-        </Dialog>
-      )}
-    </div>
-  )
 }
 function DiseaseInfo({ f }: { f: Forecast }) {
   const [d, put] = useState<Disease>()
@@ -314,10 +232,38 @@ export function Interest({ f, state }: { f: Forecast; state: VisitInterest }) {
     </section>
   )
 }
-function SeasonHistory({ w, f }: { w: Week; f: Forecast }) {
+function WeekSummary({ w, crop }: { w: Week; crop: string }) {
+  const missing = w.level === 'insufficient'
+  return (
+    <>
+      <div className="frequency">
+        <div className={'level ' + w.level}>
+          {missing ? <CircleDashed /> : w.level === 'none' ? <Minus /> : <TriangleAlert />}
+          {levelText[w.level]}
+        </div>
+      </div>
+      {!missing && (
+        <h3 className="count">
+          {w.hits > 0 ? `${w.hits} из ${w.valid} прошлых сезонов` : `За ${w.valid} прошлых сезонов`}
+        </h3>
+      )}
+      <p className="explain">
+        {missing
+          ? 'Для этой недели мало данных. Риск остаётся неизвестным.'
+          : crop === 'strawberry'
+            ? signal(w)
+              ? 'Если в эту неделю земляника цветёт, осмотрите цветки. Сигнал не подтверждает болезнь.'
+              : 'Эта оценка относится только к периоду цветения земляники.'
+            : signal(w)
+              ? 'Запланируйте осмотр на эту неделю. Сигнал не означает, что растения заболели.'
+              : 'Условия могут измениться. Продолжайте осматривать растения.'}
+      </p>
+    </>
+  )
+}
+
+function DemoSeasonHistory({ w }: { w: Week }) {
   const [explain, open] = useState(false)
-  const demo = f.mode === 'demo'
-  const rule = demo ? undefined : archives.get(f.crop_id)?.rule
   const seasons = [2022, 2023, 2024, 2025, 2026]
   const list = (years: number[]) => new Intl.ListFormat('ru').format(years.map(String))
   const known = seasons.filter((y) => !w.missing_years.includes(y))
@@ -344,28 +290,11 @@ function SeasonHistory({ w, f }: { w: Week; f: Forecast }) {
         <Dialog title="Как читать результат" onClose={() => open(false)}>
           <div className="signal-help">
             <h3>{range(w.start, w.end)}</h3>
-            {demo && <p className="demo-text">Учебный пример. Использованы условные сигналы</p>}
+            <p className="demo-text">Учебный пример. Использованы условные сигналы</p>
             <p className="signal-summary">
               {w.level === 'insufficient' ? 'Сезонов с данными — ' + w.valid + ' из 5' : seasonCount(w)}
             </p>
             <p>Для тех же дат в каждом из пяти прошлых сезонов учитываем один результат.</p>
-            {!demo && (
-              <>
-                {rule ? (
-                  <p>
-                    {rule.summary} Достаточно одного дня, когда погода подходила по правилу модели. Данные
-                    берём с задержкой в два дня. Например, для {pretty(w.start)} учитываем погоду по{' '}
-                    {pretty(shift(w.start, -2))} включительно.
-                  </p>
-                ) : (
-                  <p>
-                    Сигнал означает, что хотя бы в один из этих дней модель достигла порога предупреждения о
-                    первой регистрации болезни через 3–10 дней.
-                  </p>
-                )}
-                <p>Если сигнала нет, а данные неполные, пропускаем год.</p>
-              </>
-            )}
             <ul>
               <li>
                 <Check />
@@ -433,11 +362,7 @@ function SeasonHistory({ w, f }: { w: Week; f: Forecast }) {
           ? 'Условия в пропущенных сезонах неизвестны.'
           : w.level === 'none'
             ? 'В проверенные годы сигнала не было. В этом сезоне условия могут измениться.'
-            : demo
-              ? 'В эти даты стоит внимательнее осмотреть растения. Сам сигнал не подтверждает болезнь.'
-              : f.crop_id === 'strawberry'
-                ? 'Если в эту неделю земляника цветёт, осмотрите цветки. Сигнал не подтверждает болезнь.'
-                : 'На эту неделю можно наметить осмотр. Сигнал не подтверждает болезнь на участке.'}
+            : 'В эти даты стоит внимательнее осмотреть растения. Сам сигнал не подтверждает болезнь.'}
       </p>
     </>
   )
@@ -474,7 +399,6 @@ export function Details({
   }, [date])
   const tasks = activities.filter((e) => covers(e, date))
   const support = f?.mode === 'historical' ? f.coverage : undefined
-  const rule = f?.mode === 'historical' ? archives.get(f.crop_id)?.rule : undefined
   const outside = support && w && (w.end < support.start || w.start > support.end)
   const partial = support && w && (w.start < support.start || w.end > support.end)
   return (
@@ -505,44 +429,33 @@ export function Details({
         <div className="diagnosis">
           <h2 className="period-title">{w ? range(w.start, w.end) : pretty(date)}</h2>
           <h3 className="disease-name">{crop.disease_title}</h3>
-          {f.mode === 'demo' ? (
-            <p className="demo-text">Учебный пример. Использованы условные сигналы</p>
-          ) : (
-            <>
-              <p className="archive-heading">Повторяемость условий за 2022–2026 годы</p>
-              {rule && <p className="explain">{rule.summary}</p>}
-            </>
-          )}
-          {outside && support && !rule ? (
-            <p>
-              Для этой недели недостаточно наблюдений при обучении. Период оценки — с {pretty(support.start)}{' '}
-              по {pretty(support.end)}.
+          {f.mode === 'demo' && <p className="demo-text">Учебный пример. Использованы условные сигналы</p>}
+          {outside && support ? (
+            <p className="explain">
+              Для этой недели нет оценки. Выберите дату с {pretty(support.start)} по {pretty(support.end)}.
             </p>
           ) : w ? (
             <>
               {partial && support && (
-                <p>
-                  Часть недели вне периода оценки. Модель работает с {pretty(support.start)} по{' '}
-                  {pretty(support.end)}.
+                <p className="explain">
+                  Оценка только за{' '}
+                  {range(
+                    w.start < support.start ? support.start : w.start,
+                    w.end > support.end ? support.end : w.end,
+                  )}
+                  .
                 </p>
               )}
-              <SeasonHistory key={w.start} w={w} f={f} />
+              {f.mode === 'demo' ? (
+                <DemoSeasonHistory key={w.start} w={w} />
+              ) : (
+                <WeekSummary w={w} crop={f.crop_id} />
+              )}
             </>
           ) : (
             <p>Для этого периода риск не рассчитывался</p>
           )}
         </div>
-      )}
-      {f?.mode === 'historical' && (
-        <>
-          <p className="archive-note">
-            {f.crop_id === 'apple' && 'У парши сигнал может сохраняться почти всё лето. '}
-            {f.crop_id === 'cucumber' &&
-              'Для огурца подходящая погода может повторяться почти каждую неделю. '}
-            Учитываем архив погоды. Фактические случаи на участке и погода 2027 года в расчёт не входят.
-          </p>
-          <ArchiveSource f={f} />
-        </>
       )}
       {f?.mode === 'demo' && (
         <div className="week-actions">
