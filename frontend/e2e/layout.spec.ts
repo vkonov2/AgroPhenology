@@ -371,7 +371,7 @@ test.describe('Сенсорное управление', () => {
     await expect(page.locator('.month-name .badge')).toBeInViewport({ ratio: 1 })
     await swipe(date(page, '07-23'), -110, 0)
     await expect(month(page)).toHaveValue('8')
-    await expect(page.locator('.month-name h2')).toContainText('Август 2027')
+    await expect(page.locator('.month-name h2')).toHaveText('Август')
     await expect(page.locator('.month-name .badge')).toBeInViewport({ ratio: 1 })
     await expect(date(page, '08-01')).toBeInViewport({ ratio: 1 })
     expect(requests.forPath('forecast')).toHaveLength(1)

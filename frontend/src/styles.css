@@ -1000,8 +1000,25 @@ aside {
   justify-content: space-between;
   gap: 12px;
 }
+.month-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+}
+.calendar-year {
+  color: var(--muted);
+  font-size: 17px;
+  font-weight: 550;
+}
 .pick-month {
   position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 42px;
+  padding-inline: 10px 7px;
+  border-radius: 12px;
+  background: var(--tile);
 }
 .pick-month h2 {
   display: flex;
@@ -1009,14 +1026,9 @@ aside {
   gap: 9px;
   font-size: 29px;
 }
-.pick-month h2 span {
-  font-weight: 460;
-  color: #637469;
-}
 .pick-month:focus-within {
   outline: 3px solid #20769a;
   outline-offset: 3px;
-  border-radius: 6px;
 }
 .pick-month select {
   position: absolute;
@@ -1847,6 +1859,9 @@ figcaption {
   .month-control {
     padding-inline: 3px;
   }
+  .pick-month {
+    min-height: 38px;
+  }
   .pick-month h2 {
     font-size: 23px;
   }
@@ -2635,7 +2650,6 @@ input::placeholder {
 .evening .daily span + span,
 .evening .disease-name,
 .evening .pair .ym-hide-content,
-.evening .pick-month h2 span,
 .evening .weekdays,
 .evening .seasons > span,
 .evening .notice,
@@ -3617,6 +3631,15 @@ input::placeholder {
   }
 }
 @media (max-width: 365px) {
+  .month-title {
+    column-gap: 8px;
+  }
+  .calendar-year {
+    font-size: 15px;
+  }
+  .pick-month {
+    padding-inline: 6px 4px;
+  }
   .month-name .pick-month h2 {
     font-size: 20px;
     gap: 4px;

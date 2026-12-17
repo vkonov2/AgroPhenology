@@ -195,18 +195,23 @@ export function Grid({ date, layers, events, weeks, setLayer, select, markDemo, 
     >
       <div className="month-control" ref={heading}>
         <div className="month-name">
-          <div className="pick-month">
-            <h2 aria-hidden>
-              {months[month - 1]} <span>2027</span>
-              <ChevronDown size={20} />
-            </h2>
-            <select value={month} aria-label="Месяц" onChange={(e) => move(Number(e.target.value))}>
-              {months.map((m, i) => (
-                <option key={m} value={i + 1}>
-                  {m}
-                </option>
-              ))}
-            </select>
+          <div className="month-title">
+            <div className="pick-month">
+              <h2 aria-hidden>
+                {months[month - 1]}
+                <ChevronDown size={20} />
+              </h2>
+              <select value={month} aria-label="Месяц" onChange={(e) => move(Number(e.target.value))}>
+                {months.map((m, i) => (
+                  <option key={m} value={i + 1}>
+                    {m}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <time className="calendar-year" dateTime="2027">
+              2027
+            </time>
           </div>
           {markDemo && <DemoBadge />}
         </div>

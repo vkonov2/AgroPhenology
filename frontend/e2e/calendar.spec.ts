@@ -113,6 +113,35 @@ test('A02 • поиск в локальном справочнике, подт�
   expect(visitCookie).toMatchObject({ httpOnly: true, sameSite: 'Lax', path: '/' })
 })
 
+test('Календарь • меняется только месяц, год расположен за пределами выбора', async ({ page }) => {
+  await start(page)
+  const selector = month(page)
+  const year = page.locator('.calendar-year')
+  await expect(selector.locator('option')).toHaveCount(12)
+  await expect(page.locator('.month-control select')).toHaveCount(1)
+  await page.evaluate(() => document.fonts.ready)
+  for (const width of [320, 375, 1440]) {
+    await page.setViewportSize({ width, height: 740 })
+    for (const title of ['Май', 'Сентябрь']) {
+      await selector.selectOption({ label: title })
+      await expect(page.locator('.pick-month h2')).toHaveText(title)
+      await expect(year).toHaveText('2027')
+      const box = (await selector.boundingBox())!
+      const arrow = (await page.locator('.pick-month svg').boundingBox())!
+      const label = (await year.boundingBox())!
+      expect(arrow.x + arrow.width).toBeLessThanOrEqual(box.x + box.width)
+      expect(box.x + box.width).toBeLessThan(label.x)
+      expect(label.x + label.width).toBeLessThan((await button(page, 'Назад').boundingBox())!.x)
+    }
+    await year.click()
+    await expect(selector).not.toBeFocused()
+    await expect(selector).toHaveValue('9')
+    await button(page, 'Вперёд').click()
+    await expect(selector).toHaveValue('10')
+    await expect(year).toHaveText('2027')
+  }
+})
+
 test('A03 • календарь на 12 месяцев, включительные интервалы, переключатели без расчётов', async ({
   page,
 }) => {
