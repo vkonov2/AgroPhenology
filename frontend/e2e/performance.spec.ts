@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { button, calculate, choose, submit } from './garden'
+import { band, button, calculate, choose, expectInlineResult, submit } from './garden'
 
 // An optional comparison, not a machine-dependent threshold in the acceptance tests.
 type Sample = { ready: number; lcp: number; cls: number; bytes: number }
@@ -101,7 +101,8 @@ if (process.env.DACHA_PERF === '1')
           await choose(page, 'place', 'Истра')
           await submit(page).click()
           await calculate(page).click()
-          await expect(page.locator('.count')).toContainText('4 из 5')
+          await expectInlineResult(page)
+          await expect(band(page, '07-12')).toContainText('4 из 5')
           await page.waitForTimeout(470)
           await page.reload()
           await expect(page.locator('.open-week')).toBeVisible({ timeout: 20000 })

@@ -1,5 +1,17 @@
 import { expect, test, type Page } from '@playwright/test'
-import { api, button, calculate, change, choose, details, month, observe, start, submit } from './garden'
+import {
+  api,
+  button,
+  calculate,
+  change,
+  choose,
+  details,
+  mobileViewport,
+  month,
+  observe,
+  start,
+  submit,
+} from './garden'
 import type { Forecast } from '../src/api'
 
 if (process.env.DACHA_HISTORICAL === '1') {
@@ -33,6 +45,7 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await page.goto('/')
     const help = button(page, 'Как это работает')
     await expect(help).toHaveCount(1)
+    await expect(help).toBeEnabled()
     await help.press('Enter')
     await expect(page.getByRole('dialog')).toContainText('3 из 5')
     await expect(button(page, 'Понятно')).toBeInViewport({ ratio: 1 })
@@ -59,13 +72,78 @@ if (process.env.DACHA_HISTORICAL === '1') {
     expect(f.weeks.some((w) => w.valid >= 3)).toBe(true)
     if (['potato', 'apple'].includes(f.crop_id))
       expect(f.weeks.slice(-5).every((w) => w.valid === 0 && w.level === 'insufficient')).toBe(true)
-    await expect(details(p)).toContainText('прошлых сезонов')
+    if (p.viewportSize()!.width < 960) {
+      await expect(p.locator('.open-week')).toBeVisible()
+      await expect(p.getByRole('dialog')).toHaveCount(0)
+      await expect(p.locator('.calendar-column > .interest')).toHaveCount(1)
+      await expect(p.locator('.week[data-active] .band')).toBeInViewport({ ratio: 1 })
+    } else {
+      await expect(details(p)).toContainText('прошлых сезонов')
+    }
     await simpleCopy(p)
     await expect(p.locator('body')).not.toContainText(
       /Условные данные|Учебный пример|Показан пример для Подмосковья|Показать профилактику/i,
     )
     return f
   }
+
+  for (const [width, height] of [
+    [375, 667],
+    [390, 844],
+  ]) {
+    test.describe('Телефон ' + width + '×' + height, () => {
+      test.use({ viewport: { width, height }, hasTouch: true, isMobile: mobileViewport })
+      test('После расчёта неделя видна, вопрос под сеткой, панель только по нажатию', async ({ page }) => {
+        const log = observe(page)
+        await start(page)
+        await result(page)
+        const grid = page.locator('.grid-card')
+        const question = page.locator('.interest')
+        await expect(question).toHaveCount(1)
+        await expect(question.locator('h3')).toBeInViewport({ ratio: 1 })
+        await expect(button(page, 'Пока нет')).toBeInViewport({ ratio: 1 })
+        await expect(button(page, 'Хочу попробовать в сезоне')).toBeInViewport({ ratio: 1 })
+        const box = (await grid.boundingBox())!
+        expect((await question.boundingBox())!.y).toBeGreaterThanOrEqual(box.y + box.height)
+        await expect(page.locator('.calendar-year')).toBeInViewport({ ratio: 1 })
+        expect(log.forPath('interest')).toHaveLength(0)
+        await page.locator('.week[data-active] .band').tap()
+        await expect(details(page)).toContainText('прошлых сезонов')
+        await expect(page.getByRole('dialog').locator('.interest')).toHaveCount(0)
+        await button(page, 'Закрыть').tap()
+        await expect(page.locator('.day[aria-pressed=true]')).toBeFocused()
+        await button(page, 'Пока нет').tap()
+        await expect(question).toContainText('Ответ сохранён')
+        await button(page, 'Пересчитать').tap()
+        await expect.poll(() => log.forPath('forecast').length).toBe(2)
+        await expect(button(page, 'Пересчитать')).toBeEnabled()
+        await expect(page.getByRole('dialog')).toHaveCount(0)
+        await expect(question).toContainText('Ответ сохранён')
+        await page.reload()
+        await expect(question).toContainText('Ответ сохранён')
+        await expect(page.getByRole('dialog')).toHaveCount(0)
+        expect(log.forPath('interest')).toHaveLength(1)
+      })
+    })
+  }
+
+  test('Шесть недель и смена ширины не скрывают календарь за панелью', async ({ page }) => {
+    const phone = { width: 375, height: 667 }
+    await page.setViewportSize(phone)
+    await start(page, 'Земляника садовая')
+    await result(page, true)
+    await expect(page.locator('.interest h3')).toBeInViewport({ ratio: 1 })
+    await month(page).selectOption('5')
+    await expect(page.locator('.dates .week')).toHaveCount(6)
+    await page.locator('.open-week').click()
+    await expect(page.locator('dialog[open]')).toHaveCount(1)
+    await page.setViewportSize({ width: 1200, height: 830 })
+    await expect(page.locator('aside .interest')).toHaveCount(1)
+    await page.setViewportSize(phone)
+    await expect(page.locator('.calendar-column .interest')).toHaveCount(1)
+    await expect(page.locator('dialog[open]')).toHaveCount(0)
+    await expect(month(page)).toHaveValue('5')
+  })
 
   for (const [title, crop, model, disease] of [
     ['Огурец', 'cucumber', 'Neufeld', 'Пероноспороз огурца'],
@@ -82,7 +160,9 @@ if (process.env.DACHA_HISTORICAL === '1') {
       expect(a.data_version).toMatch(/^era5-msk-v1:/)
       expect(a.coverage).toEqual({ start: '2027-04-05', end: '2027-10-31' })
       expect(a.weeks.at(-1)!.valid).toBeGreaterThanOrEqual(3)
+      await page.locator('.open-week').press('Enter')
       await expect(details(page)).toContainText(disease)
+      await expect(details(page)).toContainText('прошлых сезонов')
       await page.keyboard.press('Escape')
       await simpleCopy(page)
       await change(page, 'place', 'Казань')
@@ -154,7 +234,6 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await page.setViewportSize({ width: 360, height: 740 })
     await start(page, 'Яблоня')
     await result(page)
-    await page.keyboard.press('Escape')
     await month(page).selectOption('10')
     await page.locator('[data-date="2027-10-11"]').click()
     await expect(details(page)).toContainText('Для этой недели нет оценки')
@@ -166,7 +245,6 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await page.setViewportSize({ width: 768, height: 990 })
     await start(page, 'Яблоня')
     await result(page)
-    await page.keyboard.press('Escape')
     await page.route('**/api/v1/forecast', (r) =>
       r.fulfill({ status: 503, json: { error: { code: 'SOURCE_UNAVAILABLE' } } }),
     )

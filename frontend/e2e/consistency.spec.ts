@@ -10,6 +10,7 @@ import {
   crop,
   date,
   details,
+  expectInlineResult,
   layer,
   observe,
   potatoResult,
@@ -108,7 +109,8 @@ test('Отказ sessionStorage • F5 не возвращает старую к
   await page.evaluate(() => {
     const original = Storage.prototype.setItem
     Storage.prototype.setItem = function (key, value) {
-      if (this === sessionStorage && key === 'dacha') throw new DOMException('Нет места', 'QuotaExceededError')
+      if (this === sessionStorage && key === 'dacha')
+        throw new DOMException('Нет места', 'QuotaExceededError')
       original.call(this, key, value)
     }
   })
@@ -252,7 +254,8 @@ test.describe('Медленная сеть на телефоне', () => {
     }
     await pending.delivered
     await page.evaluate(
-      () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
+      () =>
+        new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
     )
     await expect(page.locator('dialog[open]')).toHaveCount(1)
     await expect(crop(page)).toHaveValue('Яблоня')
@@ -268,6 +271,9 @@ test.describe('Медленная сеть на телефоне', () => {
     try {
       await button(page, yes).tap()
       await pending.saved
+      await page.locator('.open-week').tap()
+      await expect(page.getByRole('dialog')).toBeVisible()
+      await expect(page.getByRole('dialog').locator('.interest')).toHaveCount(0)
       await button(page, 'Закрыть').tap()
       await expect(page.getByRole('dialog')).toHaveCount(0)
       await expect(button(page, no)).toBeDisabled()
@@ -292,16 +298,19 @@ test.describe('Медленная сеть на телефоне', () => {
     try {
       await button(page, yes).tap()
       await pending.saved
-      await button(page, 'Закрыть').tap()
       await change(page, 'crop', 'Яблоня')
       await calculate(page).tap()
+      await expectInlineResult(page)
+      await expect(button(page, no)).toBeDisabled()
+      await page.locator('.open-week').tap()
       await expect(details(page)).toContainText('Парша яблони')
     } finally {
       pending.release()
     }
     await pending.delivered
-    await expect(receipt(page)).toContainText(yes)
     await expect(details(page)).toContainText('Парша яблони')
+    await button(page, 'Закрыть').tap()
+    await expect(receipt(page)).toContainText(yes)
     expect(log.forPath('interest').filter((r) => r.method() === 'POST')).toHaveLength(1)
   })
 })

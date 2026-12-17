@@ -41,6 +41,13 @@ export async function change(p: Page, field: 'crop' | 'place', name: string) {
   await expect(calculate(p)).toBeEnabled()
 }
 
+export async function expectInlineResult(p: Page) {
+  await expect(p.locator('.open-week')).toBeVisible()
+  await expect(p.locator('dialog[open]')).toHaveCount(0)
+  await expect(p.locator('.interest')).toBeVisible()
+  await expect(p.locator('[data-date][aria-pressed="true"]')).toBeFocused()
+}
+
 export async function potatoResult(p: Page, { waitForView = false } = {}) {
   await start(p)
   // Expiry tests revoke the cookie only after the last event of the
@@ -54,7 +61,10 @@ export async function potatoResult(p: Page, { waitForView = false } = {}) {
       )
     : undefined
   await calculate(p).click()
-  await expect(details(p)).toContainText(/Сигнал в 4 из 5 сезонов/i)
+  if (await p.evaluate(() => matchMedia('(max-width: 959px)').matches)) {
+    await expectInlineResult(p)
+    await expect(band(p, '07-12')).toContainText('4 из 5')
+  } else await expect(details(p)).toContainText(/Сигнал в 4 из 5 сезонов/i)
   await shown
 }
 

@@ -164,6 +164,11 @@ async function checkSeason(
   }
   expect(log.forPath('forecast')).toHaveLength(0)
   await activate(calculate(page))
+  if (mobile) {
+    await expect(page.locator('.open-week')).toBeVisible()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await activate(page.locator('.open-week'))
+  }
   await checkWeek(page, first, crop)
   const ribbon = page.locator('.season-marks')
   await expect(ribbon).toHaveCount(7)
@@ -172,7 +177,9 @@ async function checkSeason(
   await expect(ribbon.locator('i[data-mark="insufficient"]')).toHaveCount(
     weeks.filter((w) => w.rank < 0).length,
   )
-  await expect(ribbon.locator('i[data-mark="none"]')).toHaveCount(30 - weeks.filter((w) => w.rank !== 0).length)
+  await expect(ribbon.locator('i[data-mark="none"]')).toHaveCount(
+    30 - weeks.filter((w) => w.rank !== 0).length,
+  )
   expect(log.forPath('recommendations')).toHaveLength(0)
   await activate(advice(page))
   await expect(details(page)).toContainText('Осмотр добавлен на ' + first.name)

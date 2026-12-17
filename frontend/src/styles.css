@@ -3198,8 +3198,15 @@ input::placeholder {
     color: var(--forest);
     margin-top: 1px;
   }
-  .sheet .interest {
-    margin-top: 8px;
+  .calendar-column .interest {
+    padding: 14px 16px;
+  }
+  .calendar-column .interest-buttons {
+    margin: 9px 0 0;
+  }
+  .calendar-column .interest h3 {
+    font-size: 16px;
+    text-wrap: balance;
   }
   .sheet .modal-head .icon {
     background: var(--tile);
@@ -3219,7 +3226,63 @@ input::placeholder {
     border-radius: 4px;
   }
   .open-week {
-    min-height: 48px;
+    min-height: 44px;
+    padding: 9px 12px;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .open-week small {
+    display: block;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 500;
+  }
+  .layers .open-week {
+    text-align: left;
+    padding: 4px 7px;
+    flex: 1 1 150px;
+    min-width: 0;
+    line-height: 1.25;
+    border-radius: 12px;
+  }
+  .layers .open-week + .layer {
+    flex: 0 0 auto;
+  }
+  .layers .open-week + .layer span {
+    min-height: 44px;
+  }
+  .calendar-column[data-results] .month-control {
+    min-height: 54px;
+  }
+  .calendar-column[data-results] .layers {
+    padding-block: 6px;
+  }
+  .calendar-column[data-results] .weekdays {
+    padding-top: 6px;
+  }
+}
+@media (max-width: 720px) and (max-height: 790px) {
+  .calendar-column[data-results] {
+    gap: 8px;
+  }
+  .calendar-column[data-results] .grid-card {
+    padding-block: 9px 8px;
+  }
+  .calendar-column[data-results] .layers {
+    padding-block: 4px;
+  }
+  .calendar-column[data-results] .week {
+    padding-block: 1px;
+  }
+  .calendar-column[data-results] .day {
+    height: 37px;
+  }
+  .calendar-column[data-results] .band {
+    min-height: 34px;
+    margin-block: 1px;
+  }
+  .calendar-column[data-results] .interest {
+    padding: 10px 12px;
   }
 }
 @media (max-width: 720px) {
@@ -3576,7 +3639,7 @@ input::placeholder {
   .sheet .modal-inner {
     gap: 5px;
   }
-  .sheet :is(.details, .interest) :is([tabindex], button, a) {
+  .sheet .details :is([tabindex], button, a) {
     scroll-margin-top: 108px;
   }
 }
@@ -4269,7 +4332,7 @@ input::placeholder {
   .planner .context {
     position: relative;
   }
-  .sheet :is(.details, .interest) :is([tabindex], button, a),
+  .sheet .details :is([tabindex], button, a),
   .planner :is(button, input, select, a, [tabindex]),
   .grid-card .week {
     scroll-margin-top: 5px;

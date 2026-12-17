@@ -3,12 +3,14 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import {
   mobileViewport,
   advice,
+  band,
   button,
   calculate,
   choose,
   crop,
   date,
   details,
+  expectInlineResult,
   month,
   observe,
   place,
@@ -93,10 +95,19 @@ for (const [width, height] of [
       await expect(calculate(page)).toBeVisible()
       await sevenColumns(page)
       await activate(calculate(page))
+      if (mobile) {
+        await expectInlineResult(page)
+        const calendar = (await page.locator('.grid-card').boundingBox())!
+        const question = (await page.locator('.interest').boundingBox())!
+        expect(question.y).toBeGreaterThanOrEqual(calendar.y + calendar.height - 1)
+        await expect(band(page, '07-12')).toBeInViewport({ ratio: 1 })
+        await activate(page.locator('.open-week'))
+      }
       await expect(details(page)).toContainText(/4 из 5/)
       await expect(page.locator('[aria-live]')).not.toHaveCount(0)
       if (mobile) {
         await expect(page.getByRole('dialog')).toBeVisible()
+        await expect(page.getByRole('dialog').locator('.interest')).toHaveCount(0)
         await page.keyboard.press('Escape')
         await expect(page.getByRole('dialog')).not.toBeVisible()
       }
@@ -209,11 +220,10 @@ for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 844 })
     await start(page)
     await calculate(page).click()
-    await expect(details(page)).toContainText('4 из 5')
     if (width === 390) {
-      await page.keyboard.press('Escape')
-      await expect(page.getByRole('dialog')).toHaveCount(0)
-    }
+      await expectInlineResult(page)
+      await expect(band(page, '07-12')).toContainText('4 из 5')
+    } else await expect(details(page)).toContainText('4 из 5')
     await date(page, '07-12').focus()
     // Dispatch each discrete event after React has committed the previous
     // selection, without waiting for the browser to paint the next frame.
@@ -247,8 +257,8 @@ for (const width of [390, 1440]) {
     await expect(date(page, '07-31')).toHaveAttribute('aria-pressed', 'true')
     // Inspect the first instant of focus, without waiting for the 470 ms
     // reveal. A retrying style assertion could miss a clipped focus ring.
-    const band = page.locator('[data-week="2027-07-26"]')
-    await band.evaluate((el) => {
+    const lastWeek = band(page, '07-26')
+    await lastWeek.evaluate((el) => {
       el.addEventListener(
         'focus',
         () => {
@@ -261,8 +271,8 @@ for (const width of [390, 1440]) {
       )
     })
     await page.keyboard.press(browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab')
-    await expect(band).toBeFocused()
-    expect(await band.getAttribute('data-initial')).toBe('none/1')
+    await expect(lastWeek).toBeFocused()
+    expect(await lastWeek.getAttribute('data-initial')).toBe('none/1')
   })
 }
 
@@ -277,6 +287,8 @@ test('A12 • автоматические проверки WCAG на форме
   await expect(details(page)).toContainText(/4 из 5/)
   await accessible(page)
   await page.setViewportSize({ width: 390, height: 844 })
+  await expect(page.locator('.open-week')).toBeVisible()
+  await accessible(page)
   await date(page, '07-15').click()
   await button(page, 'О болезни').click()
   await advice(page).click()
@@ -358,6 +370,8 @@ test.describe('Сенсорное управление', () => {
     await expect(month(page)).toHaveValue('6')
     await expect(page.getByRole('dialog')).toHaveCount(0)
     await calculate(page).tap()
+    await expectInlineResult(page)
+    await page.locator('.open-week').tap()
     await expect(details(page)).toContainText('4 из 5')
     await advice(page).tap()
     await expect(page.locator('.observation')).toBeInViewport()
@@ -389,6 +403,8 @@ test.describe('Панель с анимацией', () => {
   test('A12 • возврат фокуса после закрытия с анимацией на границе месяца', async ({ page }) => {
     await start(page)
     await calculate(page).tap()
+    await expectInlineResult(page)
+    await page.locator('.open-week').tap()
     await expect(details(page)).toContainText('4 из 5')
     await button(page, 'Закрыть').tap()
     await expect(date(page, '07-12')).toBeFocused()
@@ -407,7 +423,7 @@ test('A13 • пометка демо остаётся у обзора вниз�
   await page.setViewportSize({ width: 360, height: 640 })
   await start(page)
   await calculate(page).click()
-  await button(page, 'Закрыть').click()
+  await expectInlineResult(page)
   await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
   const badge = page.locator('.jump-list .badge')
   await expect(badge).toBeInViewport({ ratio: 1 })

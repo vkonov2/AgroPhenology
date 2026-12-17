@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import {
   AlertCircle,
   Ban,
@@ -109,6 +109,7 @@ const weekdays = ['понедельник', 'вторник', 'среда', 'ч�
 type Props = {
   markDemo: boolean
   historical: boolean
+  weekAction?: ReactNode
   date: string
   layers: Layers
   events: Period[]
@@ -130,7 +131,17 @@ function focusSelectedDay(iso: string) {
 export function focusDay(iso: string) {
   requestAnimationFrame(() => focusSelectedDay(iso))
 }
-export function Grid({ date, layers, events, weeks, setLayer, select, markDemo, historical }: Props) {
+export function Grid({
+  date,
+  layers,
+  events,
+  weeks,
+  setLayer,
+  select,
+  markDemo,
+  historical,
+  weekAction,
+}: Props) {
   const month = monthOf(date)
   const [direction, setDirection] = useState(1)
   const touch = useRef<{ x: number; y: number } | null>(null)
@@ -264,7 +275,12 @@ export function Grid({ date, layers, events, weeks, setLayer, select, markDemo, 
         </div>
       </div>
       {(!historical || weeks) && (
-        <div className="layers" role="group" aria-label="Слои календаря">
+        <div
+          className="layers"
+          role="group"
+          aria-label={weekAction ? 'Выбранная неделя и риск' : 'Слои календаря'}
+        >
+          {weekAction}
           {(Object.keys(kinds) as (keyof Layers)[]).map((k) => {
             if (historical && k !== 'risk') return null
             const Icon = kinds[k]
@@ -290,7 +306,7 @@ export function Grid({ date, layers, events, weeks, setLayer, select, markDemo, 
                 />
                 <span>
                   <Icon size={16} />
-                  {historical ? 'Недели риска' : labels[k]}
+                  {historical && !weekAction ? 'Недели риска' : labels[k]}
                   <Check size={14} />
                 </span>
               </label>
@@ -425,7 +441,7 @@ export function Grid({ date, layers, events, weeks, setLayer, select, markDemo, 
             ? !weeks
               ? 'После расчёта под неделями появятся цветные полосы.'
               : !layers.risk
-                ? 'Включите «Недели риска», чтобы увидеть подсказки.'
+                ? 'Включите показ риска, чтобы увидеть подсказки.'
                 : 'Для этого месяца нет оценки.'
             : work.some((e) => monthOf(e.start) <= month && monthOf(e.end) >= month)
               ? 'Выберите дату, чтобы посмотреть работы на день.'

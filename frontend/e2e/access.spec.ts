@@ -8,6 +8,7 @@ import {
   crop,
   date,
   details,
+  expectInlineResult,
   option,
   place,
   potatoResult,
@@ -69,8 +70,7 @@ for (const width of [360, 1440]) {
 
     test('A12 • завершение расчёта доступно в активной live-области', async ({ page, browserName }) => {
       await potatoResult(page)
-      if (mobile) await expect(page.getByRole('dialog')).toBeVisible()
-      const scope = mobile ? page.getByRole('dialog') : page.getByRole('main')
+      const scope = page.getByRole('main')
       const message = scope.getByRole('status').filter({ hasText: 'Расчёт готов' })
       await expect(message).toHaveAttribute('aria-live', 'polite')
       await expect(message).toHaveAttribute('aria-atomic', 'true')
@@ -82,6 +82,7 @@ for (const width of [360, 1440]) {
 
     test('A12 • загрузка описания болезни сохраняет фокус в раскрытом разделе', async ({ page }) => {
       await potatoResult(page)
+      if (mobile) await page.locator('.open-week').press('Enter')
       await button(page, 'О болезни').press('Enter')
       await expect(details(page)).toContainText('Иллюстрация')
       await expect
@@ -99,6 +100,7 @@ test.describe('Вложенная справка на телефоне', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: mobileViewport, hasTouch: true })
   test('A12 • Escape закрывает только справку о демо, второй Escape — карточку', async ({ page }) => {
     await potatoResult(page)
+    await page.locator('.open-week').press('Enter')
     const sheet = page.getByRole('dialog', { name: /12–18 июля/ })
     const badge = sheet.getByRole('button', { name: /Демо.*условные данные/ })
     await badge.press('Enter')
@@ -152,6 +154,8 @@ async function expectUncovered(control: Locator) {
 test('A12 • при 320×200 обратный обход оставляет ответ видимым под шапкой', async ({ page, browserName }) => {
   await page.setViewportSize({ width: 320, height: 200 })
   await potatoResult(page)
+  // The survey is in the page flow, immediately before the season overview.
+  await button(page, 'Пересчитать').focus()
   const previous = browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Shift+Tab' : 'Shift+Tab'
   const later = button(page, 'Пока нет')
   for (let step = 0; step < 8; step++) {
@@ -202,6 +206,8 @@ if (process.env.PW_ENGINE === 'firefox') {
           expect(a.x + a.width <= b.x || a.y + a.height <= b.y, viewport.width + ' px').toBe(true)
         }
         await calculate(page).click()
+        await expectInlineResult(page)
+        await page.locator('.open-week').press('Enter')
         await expect(page.getByRole('dialog')).toBeVisible()
         await page.keyboard.press('Escape')
         await expect(page.getByRole('dialog')).toHaveCount(0)
@@ -237,6 +243,7 @@ if (process.env.PW_ENGINE === 'firefox') {
         // В Firefox с крупным шрифтом она может занять ещё несколько строк.
         await page.setViewportSize({ width: 320, height: 740 })
         await potatoResult(page)
+        await page.locator('.open-week').press('Enter')
         await page.keyboard.press('Escape')
         await expect(date(page, '07-12')).toBeFocused()
         await page.keyboard.press('Tab')

@@ -88,6 +88,10 @@ export function Planner({ view, catalog, interest, change, noteCalendar }: Props
   const [renewal, setRenewal] = useState<'ready' | 'waiting' | 'failed'>('ready')
   const resuming = useRef(false)
   const [sheet, open] = useState(false)
+  useEffect(() => {
+    // A later return to the narrow layout must not reopen a previous week.
+    if (!small) open(false)
+  }, [small])
   const returnToDate = useRef('')
   useEffect(() => {
     // The native modal owns focus until React has removed it, including on animated close.
@@ -145,7 +149,20 @@ export function Planner({ view, catalog, interest, change, noteCalendar }: Props
       message?.scrollIntoView({ block: 'center', behavior: 'instant' })
       return
     }
-    if (small) return
+    if (small) {
+      // Keep the month visible. If there is room, reveal the optional question
+      // as well. A restored snapshot or a late response under a dialog must
+      // not scroll the page or open the week sheet.
+      const grid = wrap.current?.querySelector('.grid-card')?.getBoundingClientRect()
+      const question = wrap.current?.querySelector('.interest')?.getBoundingClientRect()
+      if (grid && question) {
+        const height = window.visualViewport?.height ?? innerHeight
+        const offset = Math.min(grid.top - 6, Math.max(0, question.bottom + 10 - height))
+        window.scrollBy({ top: offset, behavior: 'instant' })
+      }
+      focusDay(s.date)
+      return
+    }
     if (historical && document.activeElement === document.body) {
       focusDay(s.date)
       return
@@ -262,8 +279,6 @@ export function Planner({ view, catalog, interest, change, noteCalendar }: Props
         ? range(shown.start, shown.end) + '. ' + (signal(shown) ? seasonCount(shown) : levelText[shown.level])
         : 'Для этого периода риск не рассчитывался'
       say('Расчёт готов. ' + (first ? summary : seasonWithoutSignals(f)))
-      // A slow response must never cover an editor or a help dialog the visitor just opened.
-      if (media.matches && first && !document.querySelector('dialog[open]')) open(true)
     } catch (e) {
       if (ctrl.signal.aborted) return
       if (!(e instanceof ApiError && e.code === 'VISIT_EXPIRED')) {
@@ -353,8 +368,18 @@ export function Planner({ view, catalog, interest, change, noteCalendar }: Props
           }}
         />
       )}
-      {forecast && <Interest f={forecast} state={interest} />}
+      {!small && forecast && <Interest f={forecast} state={interest} />}
     </>
+  )
+  const weekAction = small && forecast && (
+    <button className="open-week secondary" aria-haspopup="dialog" onClick={() => select(s.date, true)}>
+      {!historical && <CalendarDays />}
+      <span>
+        {crop.disease_title}
+        <small>{week ? range(week.start, week.end) : pretty(s.date)}</small>
+      </span>
+      <ChevronRight size={18} />
+    </button>
   )
   return (
     <main
@@ -441,9 +466,10 @@ export function Planner({ view, catalog, interest, change, noteCalendar }: Props
       )}
       <div className="columns" ref={wrap}>
         {small && offer}
-        <div className="calendar-column">
+        <div className="calendar-column" data-results={historical && forecast ? 'risk' : undefined}>
           <Grid
             historical={historical}
+            weekAction={historical && weekAction}
             markDemo={small && calendar.mode === 'demo'}
             weeks={forecast?.weeks}
             date={s.date}
@@ -452,6 +478,12 @@ export function Planner({ view, catalog, interest, change, noteCalendar }: Props
             select={select}
             setLayer={(k) => set((p) => ({ ...p, layers: { ...p.layers, [k]: !p.layers[k] } }))}
           />
+          {small && forecast && (
+            <>
+              {!historical && weekAction}
+              <Interest f={forecast} state={interest} />
+            </>
+          )}
           {forecast && (
             <section
               className="jump-list card"
@@ -545,40 +577,29 @@ export function Planner({ view, catalog, interest, change, noteCalendar }: Props
         </div>
         <aside>
           {!small && offer}
-          {!small ? (
-            details
-          ) : sheet ? (
-            <Dialog
-              title={
-                forecast && week
-                  ? range(week.start, week.end)
-                  : historical
-                    ? pretty(s.date)
-                    : 'Работы на день'
-              }
-              sheet
-              announcement={notice}
-              markDemo={calendar.mode === 'demo'}
-              onClose={() => {
-                returnToDate.current = s.date
-                say('')
-                open(false)
-              }}
-            >
-              {details}
-            </Dialog>
-          ) : (
-            forecast && (
-              <>
-                <button className="open-week secondary" onClick={() => select(s.date, true)}>
-                  <CalendarDays />
-                  {week ? range(week.start, week.end) : pretty(s.date)} · {crop.disease_title}
-                  <ChevronRight size={18} />
-                </button>
-                <Interest f={forecast} state={interest} />
-              </>
-            )
-          )}
+          {!small
+            ? details
+            : sheet && (
+                <Dialog
+                  title={
+                    forecast && week
+                      ? range(week.start, week.end)
+                      : historical
+                        ? pretty(s.date)
+                        : 'Работы на день'
+                  }
+                  sheet
+                  announcement={notice}
+                  markDemo={calendar.mode === 'demo'}
+                  onClose={() => {
+                    returnToDate.current = s.date
+                    say('')
+                    open(false)
+                  }}
+                >
+                  {details}
+                </Dialog>
+              )}
         </aside>
       </div>
     </main>
