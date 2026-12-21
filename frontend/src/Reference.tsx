@@ -14,6 +14,7 @@ import { type CalendarLayer, type LayerKind } from './catalog'
 import { track } from './analytics'
 import { dayOf, monthOf, months, pretty, range } from './dates'
 import type { Layers } from './session'
+import { Materials } from './Materials'
 
 export const groups = {
   planting: { label: 'Посев и посадка', Icon: Sprout },
@@ -82,7 +83,22 @@ export function SeasonDates({ calendar, jump }: { calendar: Calendar; jump: (dat
   )
 }
 
-function PeriodRows({ rows, selected }: { rows: CalendarLayer[]; selected?: string }) {
+function IssueMaterial({ calendar, id }: { calendar: Calendar; id: string }) {
+  const issue = calendar.issues.find((i) => i.issue_id === id)
+  const info = calendar.availability.find((i) => i.issue_id === id)
+  return issue && info && (info.can_open_issue || info.can_open_advice) ? (
+    <Materials key={calendar.calendar_id + id} calendar={calendar} issue={issue} availability={info} />
+  ) : null
+}
+function PeriodRows({
+  rows,
+  selected,
+  calendar,
+}: {
+  rows: CalendarLayer[]
+  selected?: string
+  calendar?: Calendar
+}) {
   return (
     <ul className="period-list">
       {rows.map((l, i) => (
@@ -93,6 +109,7 @@ function PeriodRows({ rows, selected }: { rows: CalendarLayer[]; selected?: stri
             {periodText(l)}
             {l.condition && <> · {l.condition}</>}
           </small>
+          {calendar && l.issue_id && <IssueMaterial calendar={calendar} id={l.issue_id} />}
         </li>
       ))}
     </ul>
@@ -160,19 +177,28 @@ export function ReferencePlan({
         if (kind === 'care') return <Care key={kind} calendar={calendar} rows={entries} />
         const { Icon, label } = groups[kind]
         return (
-          <div key={kind} className={'reference-group ' + kind}>
+          <div key={kind} className={'reference-group reference-' + kind}>
             <h4>
               <Icon size={16} />
               {label}
             </h4>
-            <PeriodRows rows={entries} selected={dayOnly ? undefined : date} />
+            <PeriodRows calendar={calendar} rows={entries} selected={dayOnly ? undefined : date} />
           </div>
         )
       })}
       {!!withoutDates.length && !dayOnly && layers.observation && (
-        <p className="no-dates">
-          Без привязки к датам · {withoutDates.map((issue) => issue.title).join(', ')}
-        </p>
+        <div className="reference-group">
+          <h4>Без привязки к датам</h4>
+          <ul className="period-list">
+            {withoutDates.map((issue) => (
+              <li key={issue.issue_id}>
+                <strong>{issue.title}</strong>
+                {issue.condition && <small>{issue.condition}</small>}
+                <IssueMaterial calendar={calendar} id={issue.issue_id} />
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </section>
   )

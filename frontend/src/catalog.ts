@@ -41,8 +41,8 @@ export type Product = {
 export type ReviewedAdvice = {
   advice_id?: string
   revision?: number
-  status: string
-  reason: string
+  status: 'pending' | 'demo' | 'reviewed' | 'unavailable'
+  reason: Availability['reason']
   checks: string[]
   actions: string[]
   active_substances: string[]

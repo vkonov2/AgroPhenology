@@ -103,14 +103,13 @@ export type Disease = Content & {
   symptoms: string[]
   media: { src: string; alt: string; credit: string; license: string }[]
 }
-export type Advice = Content &
-  Partial<ReviewedAdvice> & {
-    forecast_id: string
-    week_start: string
-    actions: string[]
-    active_substances: string[]
-    events: Period[]
-  }
+export type Advice = ReviewedAdvice & {
+  forecast_id: string
+  week_start: string
+  actions: string[]
+  active_substances: string[]
+  events: Period[]
+}
 export type Choice = 'interested' | 'later'
 export class ApiError extends Error {
   constructor(

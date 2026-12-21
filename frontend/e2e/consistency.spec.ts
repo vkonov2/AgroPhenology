@@ -223,7 +223,7 @@ test('Ответ 404 • открытие недели после смены в�
     await date(page, '07-19').click()
     const response = await pending.saved
     expect(response.status()).toBe(404)
-    expect((await response.json()).error.code).toBe('NOT_FOUND')
+    expect((await response.json()).error.code).toBe('VISIT_EXPIRED')
   } finally {
     pending.release()
   }

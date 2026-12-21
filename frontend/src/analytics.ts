@@ -26,7 +26,7 @@ type Landing = { flow_id: string }
 type Selected = Landing & { crop_id: string }
 type Calendar = Selected & { calendar_id: string }
 type Result = Calendar & { forecast_id: string }
-type Material = (
+export type Material = (
   (Calendar & { context: 'reference' }) | (Result & { context: 'historical'; week_start: string })
 ) & {
   issue_id: string

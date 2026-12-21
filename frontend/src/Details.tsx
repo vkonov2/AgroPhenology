@@ -35,6 +35,7 @@ import { covers, levelText, pretty, range, seasonCount, signal } from './dates'
 import { Busy, Dialog, Failure, openDialogFrom } from './shared'
 import type { Layers } from './session'
 import { track, impression, type InterestContext } from './analytics'
+import { Materials } from './Materials'
 import { useExposure } from './visibility'
 
 function Sources({ links }: { links: string[] }) {
@@ -319,7 +320,7 @@ function WeekSummary({ w, crop }: { w: Week; crop: string }) {
       </div>
       {!missing && (
         <h3 className="count">
-          {w.hits > 0 ? `${w.hits} из ${w.valid} прошлых сезонов` : `За ${w.valid} прошлых сезонов`}
+          В эту неделю условия повторялись в {w.hits} из {w.valid} прошлых сезонов
         </h3>
       )}
       <p className="explain">
@@ -453,6 +454,7 @@ type Props = {
   advice?: Advice
   loading: boolean
   error?: string
+  mark: (week: string) => void
   ask: () => void
 }
 export function Details({
@@ -467,6 +469,7 @@ export function Details({
   loading,
   error,
   ask,
+  mark,
 }: Props) {
   const panel = useRef<HTMLElement>(null)
   const offerRef = useExposure<HTMLButtonElement>(
@@ -487,6 +490,11 @@ export function Details({
     const scroller = panel.current?.closest('aside')
     if (scroller) scroller.scrollTop = 0
   }, [date])
+  const info =
+    f?.mode === 'historical' &&
+    w &&
+    f.availability?.find((a) => a.issue_id === f.disease_id && a.week_start === w.start)
+  const issue = info && calendar.issues.find((i) => i.issue_id === info.issue_id)
   const tasks = activities.filter((e) => covers(e, date))
   const support = f?.mode === 'historical' ? f.coverage : undefined
   const outside = support && w && (w.end < support.start || w.start > support.end)
@@ -543,9 +551,21 @@ export function Details({
               )}
             </>
           ) : (
-            <p>Для этого периода риск не рассчитывался</p>
+            <p>
+              {f.mode === 'historical' ? 'Вне периода расчёта' : 'Для этого периода риск не рассчитывался'}
+            </p>
           )}
         </div>
+      )}
+      {f && info && issue && !outside && (
+        <Materials
+          key={f.forecast_id + info.week_start + info.issue_id}
+          calendar={calendar}
+          forecast={f}
+          availability={info}
+          issue={issue}
+          mark={mark}
+        />
       )}
       {f?.mode === 'demo' && (
         <div className="week-actions">

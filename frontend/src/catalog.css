@@ -338,3 +338,88 @@
 .layer-list input:not(:checked) + span i {
   opacity: 0.42;
 }
+.material {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin-top: 10px;
+  line-height: 1.5;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.material :is(.disclosure, .prevent) {
+  min-height: 44px;
+  font-size: 15px;
+  width: 100%;
+  line-height: 1.35;
+}
+.material .disclosure {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  text-align: left;
+  padding: 8px 0;
+}
+.material .disclosure svg {
+  flex-shrink: 0;
+}
+.material .disclosure .lucide-chevron-down {
+  margin-left: auto;
+}
+.material-copy h4 {
+  margin: 14px 0 6px;
+  font-size: 15px;
+}
+.material-copy ul {
+  margin: 4px 0 10px;
+  padding-left: 20px;
+  list-style: disc;
+}
+.material-copy li + li {
+  margin-top: 5px;
+}
+.material-copy p {
+  margin: 4px 0 10px;
+}
+.material-copy p:last-child {
+  margin-bottom: 0;
+}
+.material .pending-material,
+.composition {
+  color: var(--muted);
+  font-size: 14px;
+}
+.products {
+  border-block: 1px solid var(--line);
+  margin: 12px 0;
+}
+.composition {
+  padding: 8px 0;
+}
+.product {
+  padding: 0 12px;
+  border-top: 1px solid var(--line);
+}
+.product-copy {
+  padding-bottom: 10px;
+}
+.product-copy small {
+  display: block;
+  color: var(--muted);
+}
+.material-copy a {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.source-list {
+  margin-top: 12px;
+  font-size: 14px;
+}
+.source-list span {
+  display: block;
+}

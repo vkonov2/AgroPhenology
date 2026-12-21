@@ -155,6 +155,14 @@ export function Planner({ view, catalog, interest, change }: Props) {
   const top = forecast && firstSignal(forecast.weeks)
   const events = [
     ...(!historical && available ? calendar.events : []),
+    ...(historical
+      ? s.opened.map((start) => ({
+          kind: 'prevention' as const,
+          start,
+          end: start,
+          title: 'Осмотр растений',
+        }))
+      : []),
     ...Object.values(advice).flatMap((a) => a.events ?? []),
   ]
   useLayoutEffect(() => {
@@ -467,6 +475,13 @@ export function Planner({ view, catalog, interest, change }: Props) {
           advice={week && advice[week.start]}
           error={week && failures[week.start]}
           loading={!!week && pending.has(week.start)}
+          mark={(start) =>
+            set((prev) => ({
+              ...prev,
+              opened: Array.from(new Set([...prev.opened, start])),
+              layers: { ...prev.layers, prevention: true },
+            }))
+          }
           ask={() => {
             if (forecast && week) void ask(forecast, week.start)
           }}

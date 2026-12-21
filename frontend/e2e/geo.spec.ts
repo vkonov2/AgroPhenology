@@ -240,7 +240,12 @@ async function checkMapPin(page: Page, touch: boolean) {
   await submit(page).click()
   await expect(calculate(page)).toBeEnabled()
   const query = new URL(log.forPath('calendar')[0].url()).searchParams
-  expect(Object.fromEntries(query)).toEqual({ crop_id: 'potato', cell_id: 'ru_28_51', year: '2027' })
+  expect(Object.fromEntries(query)).toEqual({
+    crop_id: 'potato',
+    cell_id: 'ru_28_51',
+    year: '2027',
+    flow_id: expect.stringMatching(/^[a-f0-9-]{36}$/),
+  })
   const saved = await page.evaluate(() => JSON.parse(sessionStorage.dacha))
   expect(saved.cell_id).toBe('ru_28_51')
   expect(JSON.stringify(saved)).not.toMatch(/"(lat|lng|point|latitude|longitude)":/)

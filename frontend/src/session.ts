@@ -149,9 +149,14 @@ export async function bootstrap(): Promise<{ catalog: Catalog; view?: View }> {
   if (!matchesForecast(f, pair, cal, crop)) return { catalog, view: { ...fresh(pair, cal), expired: true } }
   view.forecast = f
   saved.forecast_id = f.forecast_id
-  if (f.mode === 'historical') return { catalog, view }
   const opened = new Set(Array.isArray(prev.opened) ? prev.opened : [])
   saved.opened = f.weeks.filter((w) => signal(w) && opened.has(w.start)).map((w) => w.start)
+  if (f.mode === 'historical') {
+    saved.opened = saved.opened.filter((start) =>
+      f.availability?.some((a) => a.issue_id === f.disease_id && a.week_start === start && a.can_open_advice),
+    )
+    return { catalog, view }
+  }
   view.missing = []
   await Promise.all(
     saved.opened.map(async (start) => {
