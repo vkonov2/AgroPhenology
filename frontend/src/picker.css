@@ -3,6 +3,22 @@
   gap: 8px;
   padding-right: 5px;
 }
+.picker label.crop-label {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+}
+.crop-label small {
+  font-weight: 500;
+  color: var(--muted);
+  font-size: 13px;
+}
+.picker .picker-popup:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
 .picker .input-wrap > .botanical {
   width: 34px;
   height: 34px;

@@ -468,13 +468,16 @@ function Picker({
   const group = place ? 'населённых пунктов' : 'культур'
   return (
     <div className={'picker ' + (open ? 'expanded' : '')}>
-      <label htmlFor={id}>
+      <label htmlFor={id} className={place ? undefined : 'crop-label'}>
         {mapButton ? (
           <>
             Где <span className="long-label">находится </span>участок?
           </>
         ) : (
-          label
+          <>
+            {label}
+            <small aria-hidden="true">{items.length} культур</small>
+          </>
         )}
       </label>
       <div
@@ -546,10 +549,10 @@ function Picker({
             className="picker-popup"
             ref={menu}
             popover="manual"
-            tabIndex={place && choices.length > 1 ? 0 : undefined}
-            role={place ? 'group' : undefined}
-            aria-label={place ? 'Просмотр городов' : undefined}
-            aria-activedescendant={place && active ? id + cursor : undefined}
+            tabIndex={choices.length > 1 ? 0 : undefined}
+            role="group"
+            aria-label={place ? 'Просмотр городов' : 'Просмотр культур'}
+            aria-activedescendant={active ? id + cursor : undefined}
             onKeyDown={navigate}
             onMouseDown={(e) => e.preventDefault()}
           >

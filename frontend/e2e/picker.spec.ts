@@ -94,6 +94,23 @@ test.describe('Выбор касанием', () => {
   })
 })
 
+test('Полный список культур до последней строки доступен без мыши', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 620 })
+  await page.goto('/')
+  await expect(page.getByText('14 культур', { exact: true })).toBeVisible()
+  await crop(page).click()
+  const list = page.getByRole('group', { name: 'Просмотр культур' })
+  await list.focus()
+  await page.keyboard.press('End')
+  const pear = page.getByRole('option').last()
+  await expect(pear).toBeInViewport({ ratio: 0.95 })
+  await expect(list).toHaveAttribute('aria-activedescendant', (await pear.getAttribute('id'))!)
+  await page.keyboard.press('Enter')
+  await expect(crop(page)).toHaveValue('Груша')
+  await expect(crop(page)).toBeFocused()
+  await expect(list).toHaveCount(0)
+})
+
 test('Прокрутка списка городов с клавиатуры и возврат в строку поиска', async ({ page }) => {
   await page.goto('/')
   await place(page).click()
