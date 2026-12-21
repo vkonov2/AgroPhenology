@@ -1,5 +1,7 @@
 """Интеграционные тесты в изолированной временной схеме PostgreSQL."""
 
+import hashlib
+import json
 import os
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
@@ -427,6 +429,13 @@ def test_historical_forecasts_keep_selected_location_and_version(client, monkeyp
     assert f["cell_id"] == body["cell_id"]
     assert f["coverage"] == dict(start=start, end=end)
     assert len(f["weeks"]) == 30
+    # All 30 weekly payloads, including missing seasons, recorded on d5bd2c2.
+    # The four rule-based providers have identical votes on this fixed wet input.
+    expected = {
+        "potato": "4d526ce520deb5c146304b096dc3f4521aad76a9d71b3d3c60f11b7d552d0944",
+        "apple": "87d5b33c5f4309f190ea5f89eb067b5aaf1cd92d4bd75f8c285f840505a9c2af",
+    }.get(crop, "0ce38da6065e1dbaa490b0ea7fde1ae51c5dfc7e8a2e77642669f982db61b96d")
+    assert hashlib.sha256(json.dumps(f["weeks"], sort_keys=True).encode()).hexdigest() == expected
     assert f["weeks"][15]["valid"] == 4 and f["weeks"][15]["missing_years"] == [2024]
     assert all(w["valid"] == 0 for w in f["weeks"] if w["start"] > end or w["end"] < start)
     if crop not in ("potato", "apple"):
