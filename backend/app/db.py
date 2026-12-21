@@ -72,7 +72,7 @@ crops = sa.Table(
     metadata,
     sa.Column("crop_id", sa.Text, primary_key=True),
     text("title"),
-    reference("disease_id", "diseases.disease_id"),
+    reference("disease_id", "diseases.disease_id", optional=True),
     sa.Column("position", sa.Integer, nullable=False),
 )
 cells = sa.Table(
@@ -170,4 +170,12 @@ interests = sa.Table(
     timestamp("updated_at"),
     sa.ForeignKeyConstraint(["visit_id", "forecast_id"], ["forecasts.visit_id", "forecasts.id"]),
     sa.CheckConstraint("choice IN ('interested','later')"),
+)
+
+forecast_support = sa.Table(
+    "forecast_support",
+    metadata,
+    reference("crop_id", "crops.crop_id"),
+    reference("disease_id", "diseases.disease_id"),
+    sa.PrimaryKeyConstraint("crop_id", "disease_id"),
 )

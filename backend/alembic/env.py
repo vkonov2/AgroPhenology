@@ -1,4 +1,5 @@
 from alembic import context
+from app import catalog_db  # noqa: F401 — include versioned catalogue tables
 from app.db import engine, metadata
 
 

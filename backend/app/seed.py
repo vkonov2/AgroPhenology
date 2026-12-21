@@ -66,6 +66,7 @@ def seed(conn: Connection) -> None:
         db.crops,
         [dict(c.model_dump(exclude={"disease_title"}), position=i) for i, c in enumerate(crops)],
     )
+    add(db.forecast_support, [dict(crop_id=c.crop_id, disease_id=c.disease_id) for c in crops])
     add(db.cells, [{"cell_id": loc.cell_id, "region": "mo"} for loc in locations])
     add(db.locations, [dict(loc.model_dump(), normalized=normalize(loc.title)) for loc in locations])
     add(
