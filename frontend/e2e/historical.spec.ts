@@ -194,7 +194,9 @@ if (process.env.DACHA_HISTORICAL === '1') {
   test('История • одна модель и разные архивы, смена точки на карте, восстановление', async ({ page }) => {
     const log = observe(page)
     await start(page)
-    await expect(month(page)).toHaveValue('4')
+    await expect(month(page)).toHaveValue('5')
+    await expect(page.getByRole('heading', { level: 2, name: 'Май', exact: true })).toBeVisible()
+    await expect(page.locator('[data-date="2027-05-01"]')).toHaveAttribute('aria-pressed', 'true')
     const a = await result(page, true)
     await expect(page.locator('[data-date][aria-pressed="true"]')).toBeFocused()
     expect(a.model_version).toMatch(/^C5-P:/)

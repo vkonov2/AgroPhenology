@@ -218,7 +218,7 @@ export function Grid({
         <div className="month-name">
           <div className="month-title">
             <div className="pick-month">
-              <h2 aria-hidden>
+              <h2>
                 {months[month - 1]}
                 <ChevronDown size={20} />
               </h2>

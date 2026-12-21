@@ -72,7 +72,8 @@ export function fresh(pair: Pair, calendar: Calendar, last?: Saved): View {
     .sort()[0]
   const first =
     (calendar.mode === 'demo' && calendar.events.find((e) => e.kind === 'planting')?.start) ||
-    (firstStage && firstStage < stamp(4, 5) ? firstStage : stamp(4, 5))
+    firstStage ||
+    stamp(4, 5)
   const date = compare ? last.date : first
   const saved = {
     ...pair,
