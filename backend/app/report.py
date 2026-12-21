@@ -402,6 +402,8 @@ def text_report(data):
     lines.append(
         f"Визитов v2 — {n['visits']}, незавершённых — {n['unfinished']}, расчётов — {n['forecasts']}"
     )
+    if n["fixture_visits"]:
+        lines.append(f"Включены тестовые визиты V1–V6 — {n['fixture_visits']}. Не оценивайте спрос по этому срезу.")
     lines.append(f"Ответили — {n['answered_visits']}, положительно — {n['positive_visits']}")
     for section, (title, labels) in SECTIONS.items():
         lines.append("\n" + title)

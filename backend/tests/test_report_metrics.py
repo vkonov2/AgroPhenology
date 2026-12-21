@@ -144,6 +144,7 @@ def test_reference_six_visits():
     report = measure(*(sample(i) for i in range(1, 6)))
     assert report["counts"] == {
         "visits": 5,
+        "fixture_visits": 5,
         "unfinished": 0,
         "forecasts": 3,
         "answers": 3,

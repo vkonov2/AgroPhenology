@@ -163,6 +163,15 @@ small {
   color: #ebf9ef;
   font-size: 1rem;
 }
+.hero .fixture {
+  display: inline-block;
+  margin: 0.6rem 0 0;
+  background: #fff3cc;
+  color: #533c0b;
+  padding: 0.48rem 0.8rem;
+  border-radius: 0.6rem;
+  font-weight: 600;
+}
 .kpis {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

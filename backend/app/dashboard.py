@@ -364,10 +364,18 @@ def page(data):
         val = timing[k]
         return f"{val:g} с".replace(".", ",") if val is not None else "Нет данных"
 
-    caption = (
-        "ТЕСТОВЫЕ ВИЗИТЫ V1–V6"
-        if data["filters"].get("app_version") == "fixture"
-        else "ОТЧЁТ КОМАНДЫ"
+    fixtures = counts["fixture_visits"]
+    caption = "ОТЧЁТ КОМАНДЫ"
+    if fixtures:
+        caption = (
+            "ТЕСТОВЫЕ ВИЗИТЫ V1–V6"
+            if fixtures == counts["visits"]
+            else "ВКЛЮЧЕНЫ ТЕСТОВЫЕ ВИЗИТЫ V1–V6"
+        )
+    warning = (
+        f'<p class="fixture">Визитов из тестового набора — {fixtures}. '
+        'Этот срез подходит только для проверки отчёта.</p>'
+        if fixtures else ""
     )
     pilot = all(
         data["filters"][k] == v
@@ -389,6 +397,7 @@ def page(data):
 <div class="hero">
 <small>{caption} &nbsp; / &nbsp; СРЕЗ НА {end} МСК</small>
 <h1>Путь посетителей</h1>
+{warning}
 <p>Визитов по схеме v2 — <b>{counts["visits"]}</b>. Ещё открыто {counts["unfinished"]}. Сохранено расчётов — <b>{counts["forecasts"]}</b>.</p>
 <div class="kpis">{kpis}</div>
 </div>

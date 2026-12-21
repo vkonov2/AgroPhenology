@@ -138,6 +138,20 @@ def test_closed_dashboard_and_export(ready, monkeypatch):
         assert page.status_code == 200, page.text
         assert "no-store" in page.headers["cache-control"]
         assert "2 из 5" in page.text and "40,0%" in page.text
+        assert data.json()["counts"]["fixture_visits"] == 5
+        assert "ТЕСТОВЫЕ ВИЗИТЫ V1–V6" in page.text
+        assert "ТЕСТОВЫЕ ВИЗИТЫ" not in c.get(
+            PAGE, params={"app_version": "0.5.0"}, auth=auth
+        ).text
+        with db.engine.begin() as conn:
+            conn.execute(
+                db.visits.update()
+                .where(db.visits.c.utm_source == "forum")
+                .values(app_version="0.5.0")
+            )
+        mixed = c.get(PAGE, params=params, auth=auth)
+        assert "ВКЛЮЧЕНЫ ТЕСТОВЫЕ ВИЗИТЫ" in mixed.text
+        assert c.get(ENDPOINT, params=params, auth=auth).json()["counts"]["fixture_visits"] == 3
         assert password not in page.text and "visit_id" not in page.text
 
 

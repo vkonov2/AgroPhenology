@@ -312,6 +312,7 @@ class Totals:
 
     def add(self, visit, end):
         self.counts["visits"] += 1
+        self.counts["fixture_visits"] += visit.meta.get("app_version") == "fixture"
         self.counts["unfinished"] += visit.meta["expires_at"] > end
         self.counts["forecasts"] += len(visit.forecasts)
         self.counts["answers"] += len(visit.answers)
@@ -554,6 +555,7 @@ class Totals:
                 k: self.counts[k]
                 for k in (
                     "visits",
+                    "fixture_visits",
                     "unfinished",
                     "forecasts",
                     "answers",
