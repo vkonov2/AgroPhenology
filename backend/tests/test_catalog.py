@@ -145,6 +145,7 @@ def database():
         with db.engine.begin() as conn:
             seed.seed(conn)
             catalog.seed_catalog(conn)
+        with db.engine.begin() as conn:
             yield conn
     finally:
         with db.engine.begin() as conn:
@@ -194,3 +195,298 @@ def test_a01_a04_transactions_and_calendar(database):
     assert catalog.install(conn, compile_snapshot(decode(BASE.read_bytes()), "next"))
     catalog.seed_catalog(conn)
     assert catalog.active_version(conn) == "next"
+
+
+def example(data_version="qa", crop="potato", revision=1, **overrides):
+    """Только *_test. Все значения, включая состав, вымышлены."""
+    from datetime import timedelta
+
+    from app.materials import Batch, today
+
+    target = {"crop_id": crop, "issue_id": WEATHER[crop]}
+    source = {
+        "url": "https://registry.invalid/test",
+        "version": "test_only",
+        "section": "test_only",
+    }
+
+    def ref(key):
+        return {"item_id": "test_only_" + key, "revision": revision}
+
+    bodies = {
+        "ingredient": {"title": "[ТЕСТ] Демонстрационное вещество", "aliases": []},
+        "product": {
+            "title": "[ТЕСТ] Образец",
+            "category": "chemical",
+            "form": "[ТЕСТ] Форма",
+            "composition": [
+                {"substance": ref("ingredient"), "quantity": 1.0, "unit": "тестовая единица"}
+            ],
+            "registrant": "[ТЕСТ]",
+            "registration": "[ТЕСТ]",
+            "registered": True,
+            "valid_from": "2020-01-01",
+            "valid_until": "2099-01-01",
+            "registry": source,
+            "instruction": {**source, "url": "https://instruction.invalid/example"},
+            "source_ref": "test_only",
+        },
+        "use": dict(
+            **target,
+            product=ref("product"),
+            lph=True,
+            ground="open",
+            purpose_id=crop,
+            requires_variety=False,
+            requires_actual_phase=False,
+            **dict.fromkeys(
+                ["purpose", "stages", "method", "rate", "unit", "frequency", "intervals", "waiting", "reentry", "people", "pollinators", "environment"],
+                "[ТЕСТ]",
+            ),
+        ),
+        "advice": dict(
+            **target,
+            context="historical",
+            compatible_data_versions=[data_version],
+            checks=["[ТЕСТ] Осмотр"],
+            actions=["[ТЕСТ] Запишите дату"],
+            uses=[ref("use")],
+        ),
+        "reference": dict(
+            **target,
+            context="reference",
+            compatible_data_versions=[],
+            checks=["[ТЕСТ] Справка"],
+            actions=["[ТЕСТ] Отметьте наблюдение"],
+            uses=[],
+        ),
+        "issue": dict(**target, summary="[ТЕСТ] Описание", symptoms=["[ТЕСТ] Признак"]),
+    }
+    decisions = []
+    for name, value in bodies.items():
+        value.update(overrides.get(name, {}))
+        key = dict(
+            **ref(name),
+            kind="advice" if name == "reference" else name,
+            reviewer="test_only",
+            reason="[ТЕСТ]",
+        )
+        decisions.extend(
+            [
+                dict(**key, status="draft", body=value),
+                dict(**key, status="needs_review"),
+                dict(
+                    **key,
+                    status="reviewed",
+                    checked_at=today() - timedelta(days=1),
+                    next_check="2099-01-01",
+                    sources=[source],
+                ),
+            ]
+        )
+    return Batch(version=BASE_VERSION, decisions=decisions)
+
+
+def fixtures(data_version, crop="potato", *, revision=1, withdraw=None):
+    """Фикстура для изолированных проверок UI. Не включается в Docker-образ."""
+    from app import db, materials
+
+    if not db.engine.url.database.endswith("_test"):
+        raise ValueError("Только изолированный стенд *_test")
+    batch = example(data_version, crop, revision)
+    if withdraw:
+        selections = [
+            materials.Decision(
+                item_id=item.item_id,
+                kind=item.kind,
+                revision=revision,
+                reviewer="test_only",
+                reason="[ТЕСТ] Отзыв",
+                status="withdrawn",
+            )
+            for item in batch.decisions
+            if item.status == "reviewed"
+            and (withdraw == "all" or item.item_id == "test_only_" + withdraw)
+        ]
+        batch = materials.Batch(version=BASE_VERSION, decisions=selections)
+    with db.engine.begin() as conn:
+        return materials.apply_decisions(conn, batch)
+
+
+def snapshot():
+    return {
+        "crop_id": "potato",
+        "disease_id": "potato_blight",
+        "mode": "historical",
+        "data_version": "qa",
+        "weeks": [
+            {"start": "2027-07-12", "end": "2027-07-18", "valid": 5, "hits": 1, "level": "rare"}
+        ],
+    }
+
+
+def test_a06_a07_approval_and_revocation(database):
+    from app import catalog, materials, public
+
+    conn = database
+    result = snapshot()
+    week = result["weeks"][0]["start"]
+    demo = example()
+    assert catalog.availability(conn, result)[0]["reason"] == "not_reviewed"
+    assert len(materials.review_queue(conn)["pairs"]) == 47
+    assert materials.apply_decisions(conn, demo) == 18
+    assert materials.apply_decisions(conn, demo) == 0
+    assert catalog.availability(conn, result)[0]["can_open_advice"]
+    public.ReviewedAdvice.model_validate(catalog.advice(conn, result, week))
+    option = catalog.advice(conn, result, week)["products"][0]
+    assert (
+        option["title"].startswith("[ТЕСТ]") and "instruction.invalid" in option["instruction_url"]
+    )
+    assert "advice" not in catalog.issue(conn, "potato", "potato_blight")
+    reference = catalog.issue(conn, "potato", "potato_blight", True)
+    public.IssueDetails.model_validate(reference)
+    assert reference["summary"] == "[ТЕСТ] Описание" and reference["advice"]["products"] == []
+    assert reference["advice"]["actions"]
+    for change, reason in [
+        ({"data_version": "unknown"}, "version_mismatch"),
+        ({"mode": "demo"}, "unavailable"),
+    ]:
+        advice = catalog.advice(conn, {**result, **change}, week)
+        assert not advice["products"] and advice["reason"] == reason
+    assert catalog.advice(conn, result, "2027-01-01")["status"] == "unavailable"
+    for level, hits, valid, reason in (
+        ("none", 0, 5, "no_signal"),
+        ("insufficient", 1, 2, "insufficient_data"),
+    ):
+        modified = snapshot()
+        modified["weeks"][0].update(level=level, valid=valid, hits=hits)
+        assert catalog.advice(conn, modified, week)["reason"] == reason
+    for target in ("product", "advice"):
+        decision = materials.Decision(
+            kind=target,
+            item_id="test_only_" + target,
+            revision=1,
+            status="withdrawn",
+            reviewer="test_only",
+            reason="[ТЕСТ] Отзыв",
+        )
+        materials.apply_decisions(conn, materials.Batch(version=BASE_VERSION, decisions=[decision]))
+        data = catalog.advice(conn, result, week)
+        assert not data["products"] and not data["active_substances"]
+        assert bool(data["actions"]) == (target == "product")
+        assert "Образец" not in json.dumps(data, ensure_ascii=False)
+        if target == "product":
+            assert data["note"] and data["reason"] == "available"
+        else:
+            assert not catalog.availability(conn, result)[0]["can_open_advice"]
+    assert materials.apply_decisions(conn, demo) == 0
+    assert not catalog.availability(conn, result)[0]["can_open_advice"]
+
+
+def test_a06_independent_product_checks(database):
+    from app import catalog, materials
+
+    cases = [
+        {"use": {"crop_id": "apple", "issue_id": "apple_scab"}},
+        {"use": {"issue_id": "colorado_beetle"}},
+        {"use": {"purpose_id": "winter_garlic"}},
+        {"use": {"lph": False}},
+        {"use": {"ground": "protected"}},
+        {"use": {"requires_variety": True}},
+        {"use": {"requires_actual_phase": True}},
+        {"product": {"registered": False}},
+        {"product": {"valid_until": "2026-01-01"}},
+        {"product": {"valid_until": "2027-07-15"}},
+    ]
+    for values in cases:
+        save = database.begin_nested()
+        materials.apply_decisions(database, example(**values))
+        item = catalog.advice(database, snapshot(), "2027-07-12")
+        assert item["products"] == [] and item["actions"]
+        assert "Образец" not in json.dumps(item, ensure_ascii=False)
+        save.rollback()
+
+    batch = example()
+    batch.decisions = [r for r in batch.decisions if r.kind != "product" or r.status == "draft"]
+    materials.apply_decisions(database, batch)
+    item = catalog.advice(database, snapshot(), "2027-07-12")
+    assert item["products"] == [] and item["actions"]
+    assert "Образец" not in json.dumps(item, ensure_ascii=False)
+    with pytest.raises(ValueError, match="Изменения требуют"):
+        materials.apply_decisions(database, example(product={"form": "Изменено"}))
+
+
+def test_review_integrity(database):
+    from app import materials
+
+    with pytest.raises(ValueError):
+        example(reference={"uses": [{"item_id": "t", "revision": 1}]})
+    with pytest.raises(ValueError):
+        example(use={"lph": None})
+    with pytest.raises(ValueError):
+        example(advice={"issue_id": "apple_scab"})
+    with pytest.raises(ValueError):
+        example(
+            product={"instruction": {"url": "javascript:test", "version": "abc", "section": "1"}}
+        )
+    batch = example()
+    batch.decisions = batch.decisions[:1] + batch.decisions[2:3]
+    with pytest.raises(ValueError, match="переход"):
+        materials.apply_decisions(database, batch)
+
+
+def test_a06_a07_restored_snapshot(database):
+    """Тот же снимок после отзыва, в том числе повторно в новой транзакции."""
+    from datetime import UTC, datetime, timedelta
+
+    import sqlalchemy as sa
+
+    from app import db, public, service
+
+    data_version = "era5-msk-v1:80cbe6fd9f581bf57c24bcf2ec4c7ce568d162146d02db4de2bccb6a8351dcc3"
+    week = "2027-07-12"
+    user, other, fid = uuid4(), uuid4(), uuid4()
+    for visitor in (user, other):
+        database.execute(
+            db.visits.insert().values(
+                id=visitor,
+                token_hash=visitor.hex,
+                mode="historical",
+                expires_at=datetime.now(UTC) + timedelta(minutes=30),
+            )
+        )
+    result = snapshot()
+    result.update(data_version=data_version, forecast_id=str(fid))
+    result["weeks"][0].update(level="recurring", hits=3)
+    database.execute(
+        db.forecasts.insert().values(
+            visit_id=user,
+            id=fid,
+            request_id=uuid4(),
+            crop_id=result["crop_id"],
+            disease_id=result["disease_id"],
+            cell_id="mo_01",
+            year=2027,
+            mode="historical",
+            model_version="test_only",
+            data_version=data_version,
+            result=result,
+        )
+    )
+    assert fixtures(data_version) == 18
+    assert service.lookup(database, user, fid)["availability"][0]["can_open_advice"]
+    material = public.PublicAdvice.model_validate(
+        service.recommendations(database, user, fid, week)
+    )
+    assert material.products and material.events
+    with pytest.raises(service.ApiError) as err:
+        service.recommendations(database, other, fid, week)
+    assert err.value.status == 404
+    assert fixtures(data_version, withdraw="product") == 1
+    assert not service.recommendations(database, user, fid, week)["products"]
+    assert fixtures(data_version, withdraw="all") == 5
+    assert not service.lookup(database, user, fid)["availability"][0]["can_open_advice"]
+    assert not service.recommendations(database, user, fid, week)["events"]
+    assert database.scalar(sa.select(db.forecasts.c.result)) == result
+    assert fixtures(data_version, revision=2) == 18
+    assert service.recommendations(database, user, fid, week)["products"]
