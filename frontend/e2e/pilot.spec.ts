@@ -1,11 +1,11 @@
 import { expect, test } from '@playwright/test'
-import { api, button, calculate, choose, crop, observe, submit } from './garden'
+import { api, button, calculate, checkPublicCopy, choose, crop, observe, submit } from './garden'
 
-test.beforeEach(async ({ page, baseURL }) => {
+test.beforeEach(async ({ context, baseURL }) => {
   const u = new URL(baseURL!)
   if (!['localhost', '127.0.0.1'].includes(u.hostname) || !u.port || u.port === '8080')
     throw new Error('Нужен изолированный стенд пилота')
-  await page.route('https://**', (r) => r.abort())
+  await context.route(/^https:/, (r) => r.abort())
 })
 
 test('Поиск и отмена карты без координат в журнале', async ({ page }) => {
@@ -259,10 +259,12 @@ test('Все 14 культур, поиск по синонимам и ровно
     await submit(page).click()
     await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
     await expect(page.locator('.reference')).toBeVisible()
+    if (process.env.DACHA_HISTORICAL === '1') await checkPublicCopy(page)
     if (index < 6) {
       await expect(calculate(page)).toBeEnabled()
       await calculate(page).click()
       await expect(page.locator('[data-week]').first()).toBeVisible()
+      if (process.env.DACHA_HISTORICAL === '1') await checkPublicCopy(page)
     } else {
       await expect(calculate(page)).toHaveCount(0)
       await expect(page.locator('[data-week]')).toHaveCount(0)

@@ -3,6 +3,7 @@
 import hashlib
 import json
 import os
+import re
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -466,12 +467,23 @@ def test_calendar_is_reference_only_and_never_calls_weather(client, monkeypatch)
     monkeypatch.setattr(settings, "MODE", "historical")
     monkeypatch.setattr(service, "get_provider", lambda *_: pytest.fail("Weather requested"))
     crops = client.get("crops").json()
+    markers = re.compile(
+        r"демо(?:нстрац|[\s·-]|$)|тестов(?:ый|ые|ая|ого|ых)|\[тест\]|учебный пример|"
+        r"условные (?:данные|сигналы)|\b(?:demo|mock|fixture|test_only)\b",
+        re.I,
+    )
+
+    def public_copy(payload):
+        assert markers.search(json.dumps(payload, ensure_ascii=False)) is None
+
+    public_copy(crops)
     assert len(crops) == 14 and len({c["crop_id"] for c in crops}) == 14
     assert sum(c["forecast_available"] for c in crops) == 6
     for crop in crops:
         key = crop["crop_id"]
         flow = str(uuid4())
         cal = check(open_calendar(client, key, flow_id=flow), "Calendar")
+        public_copy(cal)
         assert cal["flow_id"] == flow and cal["events"] == []
         assert cal == open_calendar(client, key, flow_id=flow).json()
         assert cal == open_calendar(client, key, calendar_id=cal["calendar_id"]).json()
@@ -483,6 +495,7 @@ def test_calendar_is_reference_only_and_never_calls_weather(client, monkeypatch)
             path = f'calendar/{cal["calendar_id"]}/issues/{issue["issue_id"]}'
             assert "advice" not in check(client.get(path), "IssueDetails")
             detail = check(client.get(path + "?advice=true"), "IssueDetails")
+            public_copy(detail)
             assert detail["advice"]["products"] == []
         if not crop["forecast_available"]:
             assert crop["disease_id"] is None and not crop["forecast_issue_ids"]

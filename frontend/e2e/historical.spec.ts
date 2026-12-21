@@ -3,6 +3,7 @@ import {
   api,
   button,
   calculate,
+  checkPublicCopy,
   change,
   choose,
   details,
@@ -40,8 +41,9 @@ if (process.env.DACHA_HISTORICAL === '1') {
     ])
   })
   async function simpleCopy(p: Page) {
+    await checkPublicCopy(p)
     await expect(p.locator('body')).not.toContainText(
-      /архив(?!у погоды)|модел|обучени|первая регистрация|Хаттон|ERA5|NASA POWER|Open-Meteo|DOWNCAST|Neufeld|Bulger|C5-P|202[2-6]|Яндекс Карт|DaData|Natural Earth|HTTPS/i,
+      /модел|обучени|первая регистрация|Хаттон|ERA5|NASA POWER|Open-Meteo|DOWNCAST|Neufeld|Bulger|C5-P|202[2-6]|Яндекс Карт|DaData|Natural Earth|HTTPS/i,
     )
     await expect(p.locator('iframe')).toHaveCount(0)
   }
@@ -117,11 +119,13 @@ if (process.env.DACHA_HISTORICAL === '1') {
         expect(log.forPath('interest')).toHaveLength(0)
         await page.locator('.week[data-active] .band').tap()
         await expect(details(page)).toContainText('прошлых сезонов')
+        await checkPublicCopy(page)
         await expect(page.getByRole('dialog').locator('.interest')).toHaveCount(0)
         await button(page, 'Закрыть').tap()
         await expect(page.locator('.day[aria-pressed=true]')).toBeFocused()
         await button(page, 'Пока нет').tap()
         await expect(question).toContainText('Ответ сохранён')
+        await checkPublicCopy(page)
         await button(page, 'Пересчитать').tap()
         await expect.poll(() => log.forPath('forecast').length).toBe(2)
         await expect(button(page, 'Пересчитать')).toBeEnabled()
@@ -280,6 +284,7 @@ if (process.env.DACHA_HISTORICAL === '1') {
       await action.click()
       await response
       await expect(page.getByRole('alert')).toContainText('недоступен')
+      await checkPublicCopy(page)
       await expect(details(page)).toHaveCount(0)
       await expect(button(page, 'Повторить')).toBeEnabled()
     }

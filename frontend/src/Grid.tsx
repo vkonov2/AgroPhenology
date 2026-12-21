@@ -319,7 +319,7 @@ export function Grid({
                 <input type="checkbox" checked={layers.risk} onChange={() => setLayer('risk')} />
                 <span>
                   <AlertCircle size={16} />
-                  По архиву погоды
+                  Сигналы по погоде
                   <Check size={14} />
                 </span>
               </label>

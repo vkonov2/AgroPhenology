@@ -6,7 +6,7 @@ if (process.env.DACHA_MATERIALS === '1') {
     const u = new URL(baseURL!)
     if (!['127.0.0.1', 'localhost'].includes(u.hostname) || !u.port || u.port === '8080')
       throw new Error('Только изолированный стенд с тестовыми материалами')
-    await context.route('https://**', (r) =>
+    await context.route(/^https:/, (r) =>
       new URL(r.request().url()).hostname.endsWith('.invalid')
         ? r.fulfill({ body: '[ТЕСТ]', contentType: 'text/html' })
         : r.abort(),

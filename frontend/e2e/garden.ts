@@ -1,6 +1,22 @@
 import { expect, type Page, type Request } from '@playwright/test'
 
 export const api = '/api/v1/'
+// Текст интерфейса, подсказки при наведении и названия для экранных дикторов.
+// Не проверяем технические значения атрибутов class, href, data-* и идентификаторы.
+export async function checkPublicCopy(p: Page) {
+  const copy = await p.evaluate(() => {
+    const attrs = ['title', 'placeholder', 'aria-label', 'aria-description', 'alt']
+    const nodes = [...document.querySelectorAll(attrs.map((a) => '[' + a + ']').join(','))]
+    return [
+      document.title,
+      document.body.textContent,
+      ...nodes.flatMap((node) => attrs.map((name) => node.getAttribute(name))),
+    ].join('\n')
+  })
+  expect(copy).not.toMatch(
+    /демо(?:нстрац|[\s·-]|$)|тестов(?:ый|ые|ая|ого|ых)|\[тест\]|учебн(?:ый|ые)|условные (?:сигналы|данные)|пример для Подмосковья|архив|\b(?:demo|mock|fixture|test_only|MVP|undefined|null|NaN)\b/i,
+  )
+}
 // In Firefox use the same narrow viewport with touch, without the unsupported isMobile override.
 export const mobileViewport = process.env.PW_ENGINE !== 'firefox'
 export const crop = (p: Page) => p.getByRole('combobox', { name: /Что выращиваете/ })
