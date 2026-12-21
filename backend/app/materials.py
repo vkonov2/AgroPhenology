@@ -2,6 +2,9 @@
 
 import argparse
 import json
+import os
+import re
+import unicodedata
 from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -228,8 +231,34 @@ TRANSITIONS = {
 }
 
 
+def test_materials_allowed(conn):
+    return (
+        (conn.engine.url.database or "").endswith("_test")
+        and os.getenv("DACHA_TRAFFIC_TYPE", "").strip().casefold() != "external"
+    )
+
+
+# Проверяем фразы целиком. «Тестовый контроль почвы» и «демонстрирует признаки»
+# не являются метками демонстрационного материала.
+TEST_MARKER = re.compile(
+    r"\b(?:демо(?:режим[а-я]*)?|demo|placeholder|lorem\s+ipsum)\b"
+    r"|\[\s*(?:тест|test)\s*\]"
+    r"|\b(?:демонстрационн|тестов|учебн|условн)[а-я]*\W+"
+    r"(?:данн|сведени|пример|материал|режим|набор|карточк|верси|расч[её]т|сигнал)[а-я]*\b"
+    r"|\b(?:test|mock|dummy|sample|fake)\W+(?:only|data|dataset|mode|content|example)\b"
+    r"|(?:\.invalid|\.test|\.example|\blocalhost|\bexample\.(?:com|net|org))(?=[:/?#\s]|$)"
+)
+
+
 def only_for_test(value):
-    return any(tag in value.casefold() for tag in (".invalid", "[тест]", "test_only"))
+    if isinstance(value, dict):
+        return any(only_for_test(v) for v in value.values())
+    if isinstance(value, (list, tuple)):
+        return any(only_for_test(v) for v in value)
+    if not isinstance(value, str):
+        return False
+    text = unicodedata.normalize("NFKC", value).casefold().replace("_", " ")
+    return TEST_MARKER.search(text) is not None
 
 
 def valid_body(conn, version, body):
@@ -247,7 +276,7 @@ def valid_body(conn, version, body):
             raise ValueError("Нет связи культуры и проблемы в этой версии")
     if isinstance(body, Product):
         synthetic = body.title.startswith("[ТЕСТ]") and body.source_ref == "test_only"
-        if synthetic and not conn.engine.url.database.endswith("_test"):
+        if synthetic and not test_materials_allowed(conn):
             raise ValueError("Используйте тестовую базу")
         c = t.candidates.c
         if not synthetic and not conn.scalar(
@@ -290,10 +319,7 @@ def apply_decisions(conn, batch: Batch):
         raise ValueError("Версия календаря изменилась")
     # Демонстрационные сценарии с зарезервированными ссылками и маркером
     # нельзя загрузить рабочей командой. Для UI-теста есть отдельный стенд.
-    if not (conn.engine.url.database or "").endswith("_test") and only_for_test(
-        batch.model_dump_json()
-    ):
-        raise ValueError("Тестовые материалы допустимы только в изолированной тестовой базе")
+    allow_test = test_materials_allowed(conn)
     changes = 0
     for decision in batch.decisions:
         item = decision.model_dump(mode="json", exclude={"body"})
@@ -303,6 +329,13 @@ def apply_decisions(conn, batch: Batch):
         )
         if existing and existing["version"] != batch.version:
             raise ValueError("Нужна новая редакция для текущей версии")
+        # Нужна проверка и для решения без body, если черновик перенесён с тестового стенда.
+        # Отзыв всегда доступен, даже если в идентификаторе стоит тестовая пометка.
+        if not allow_test and decision.status != "withdrawn" and (
+            only_for_test(decision.model_dump(exclude={"status"}))
+            or (existing and only_for_test(existing["body"]))
+        ):
+            raise ValueError("Тестовые материалы допустимы только в изолированной тестовой базе")
         if decision.body:
             value = decision.body.model_dump(mode="json")
             if existing and existing["body"] != value:
@@ -362,6 +395,7 @@ def published(conn, version):
     published_keys = {(d.kind, d.item_id, d.revision) for d in rows if d.status == "reviewed"}
     visible, seen = {}, set()
     now = today()
+    allow_test = test_materials_allowed(conn)
     for d in rows:
         key = (d.kind, d.item_id)
         if key in seen or (*key, d.revision) not in published_keys:
@@ -370,9 +404,7 @@ def published(conn, version):
         if d.status != "reviewed" or not d.checked_at <= now < d.next_check:
             continue
         # Даже восстановление тестовой копии в обычную БД не публикует тестовые карточки.
-        if not (conn.engine.url.database or "").endswith("_test") and only_for_test(
-            json.dumps([d.item_id, d.body, d.sources], ensure_ascii=False)
-        ):
+        if not allow_test and only_for_test((d.item_id, d.body, d.sources)):
             continue
         value = {
             "item_id": d.item_id,

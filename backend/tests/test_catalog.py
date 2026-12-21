@@ -148,7 +148,7 @@ def test_a02_a03_periods_and_alternatives():
 
 
 @pytest.fixture
-def database():
+def database(monkeypatch):
     import sqlalchemy as sa
     from alembic.config import Config
 
@@ -156,6 +156,7 @@ def database():
 
     if not os.environ.get("TEST_DATABASE_URL"):
         pytest.skip("Требуется PostgreSQL с TEST_DATABASE_URL")
+    monkeypatch.setenv("DACHA_TRAFFIC_TYPE", "test")
     url = sa.make_url(os.environ["TEST_DATABASE_URL"])
     assert url.get_backend_name() == "postgresql" and url.database.endswith("_test")
     schema = "catalog_" + uuid4().hex
@@ -539,6 +540,105 @@ def test_review_integrity(database):
     batch.decisions = batch.decisions[:1] + batch.decisions[2:3]
     with pytest.raises(ValueError, match="переход"):
         materials.apply_decisions(database, batch)
+
+
+def test_review_demo_labels_and_real_words_are_distinct():
+    from app.materials import only_for_test
+
+    for label in (
+        "ТЕСТОВЫЕ ДАННЫЕ",
+        "Тестовые\nматериалы",
+        "В демо-режиме",
+        "Демо‑режим",
+        "В деморежиме",
+        "Учебный пример",
+        "Демонстрационные сведения",
+        "Условные данные",
+        "[Тест]",
+        "[demo]",
+        "test_only_advice",
+        "Test data",
+        "sample_data",
+        "Placeholder",
+        "https://sub.example.com/instruction",
+        "https://registry.invalid/test",
+        "https://registry.test/sheet",
+        "https://localhost:9000/",
+    ):
+        assert only_for_test({"checks": ["Осмотр", label]}), label
+    for label in (
+        "Растение демонстрирует признаки увядания.",
+        "Тестовый контроль почвы",
+        "Найдите примеры на сайте.",
+        "https://example.ru/",
+        "https://myexample.com/",
+        "https://archive.ru/test-results",
+    ):
+        assert not only_for_test(label), label
+
+
+def test_external_never_publishes_test_copy_and_allows_withdrawal(database, monkeypatch):
+    from app import catalog, materials
+
+    batch = example()
+    monkeypatch.setenv("DACHA_TRAFFIC_TYPE", "test")
+    materials.apply_decisions(database, batch)
+    assert catalog.availability(database, snapshot())[0]["can_open_advice"]
+    monkeypatch.setenv("DACHA_TRAFFIC_TYPE", "external")
+    assert not catalog.availability(database, snapshot())[0]["can_open_advice"]
+    assert not catalog.advice(database, snapshot(), "2027-07-12")["actions"]
+    detail = catalog.issue(database, "potato", "potato_blight", include_advice=True)
+    assert "[ТЕСТ]" not in json.dumps(detail, ensure_ascii=False)
+    assert not detail["advice"]["actions"]
+    with pytest.raises(ValueError, match="Тестовые материалы"):
+        materials.apply_decisions(database, example(revision=2))
+    withdrawal = materials.Decision(
+        kind="advice",
+        item_id="test_only_advice",
+        revision=1,
+        status="withdrawn",
+        reviewer="test_only",
+        reason="Отзыв тестовых данных",
+    )
+    assert materials.apply_decisions(
+        database, materials.Batch(version=BASE_VERSION, decisions=[withdrawal])
+    ) == 1
+    monkeypatch.setenv("DACHA_TRAFFIC_TYPE", "test")
+    assert not catalog.availability(database, snapshot())[0]["can_open_advice"]
+
+
+def test_external_distinguishes_editorial_content_from_synthetic_draft(database, monkeypatch):
+    from app import catalog, materials
+
+    def description(text, revision):
+        body = example().model_dump(mode="json")
+        body["decisions"] = [row for row in body["decisions"] if row["kind"] == "issue"]
+        for row in body["decisions"]:
+            row.update(item_id="description", revision=revision, reviewer="qa", reason="Сверка")
+            if row["body"]:
+                row["body"].update(summary=text, symptoms=["Осмотрите листья"])
+            if row["sources"]:
+                row["sources"] = [{"url": "https://example.ru/", "version": "1", "section": "2"}]
+        return materials.Batch.model_validate(body)
+
+    monkeypatch.setenv("DACHA_TRAFFIC_TYPE", "external")
+    accepted = description("Тестовый контроль почвы", 1)
+    materials.apply_decisions(database, accepted)
+    assert catalog.issue(database, "potato", "potato_blight")["summary"] == "Тестовый контроль почвы"
+    marked = description("Демонстрационный режим", 2)
+    with pytest.raises(ValueError, match="Тестовые материалы"):
+        materials.apply_decisions(database, marked)
+    monkeypatch.setenv("DACHA_TRAFFIC_TYPE", "test")
+    decisions = marked.decisions
+    materials.apply_decisions(
+        database, materials.Batch(version=BASE_VERSION, decisions=decisions[:-1])
+    )
+    monkeypatch.setenv("DACHA_TRAFFIC_TYPE", "external")
+    with pytest.raises(ValueError, match="Тестовые материалы"):
+        materials.apply_decisions(
+            database, materials.Batch(version=BASE_VERSION, decisions=decisions[-1:])
+        )
+    assert catalog.issue(database, "potato", "potato_blight")["summary"] == "Тестовый контроль почвы"
 
 
 def test_a06_a07_restored_snapshot(database):
