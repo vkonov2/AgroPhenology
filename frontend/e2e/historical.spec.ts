@@ -54,8 +54,10 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await page.goto('/')
     for (let attempt = 0; attempt < 2; attempt++) {
       await expect(page.getByRole('alert')).toContainText('Сервис временно недоступен.')
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Не удалось открыть календарь')
+      await expect(button(page, 'Повторить')).toBeFocused()
       await simpleCopy(page)
-      await button(page, 'Повторить').click()
+      await page.keyboard.press('Enter')
     }
     await expect(page.getByRole('combobox', { name: /Что выращиваете/ })).toBeVisible()
     await simpleCopy(page)

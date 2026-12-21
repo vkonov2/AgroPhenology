@@ -41,6 +41,10 @@ function App() {
   useLayoutEffect(() => {
     void boot()
   }, [])
+  useLayoutEffect(() => {
+    if (error && document.activeElement === document.body)
+      document.querySelector<HTMLButtonElement>('.boot-error button')?.focus({ preventScroll: true })
+  }, [error])
   // Appearance belongs to this history entry. Keep the comparison flag when
   // changing theme and carry the same display settings to a new calendar.
   useLayoutEffect(() => {
@@ -111,6 +115,7 @@ function App() {
         <main className="loading">
           {error ? (
             <div className="boot-error">
+              <h1>Не удалось открыть календарь</h1>
               <Failure message={error} retry={boot} />
               {location.pathname === '/calendar' && <a href="/">Выбрать другой участок</a>}
             </div>
