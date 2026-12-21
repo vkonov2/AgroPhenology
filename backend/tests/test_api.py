@@ -95,8 +95,10 @@ def test_startup_and_catalogue(client):
         assert token != client.cookies["visit"]
         assert token == service.token_hash(client.cookies["visit"])
     assert "set-cookie" not in client.get("crops").headers
-    assert len(crops.json()) == 6
-    for crop in crops.json():
+    assert len(crops.json()) == 14
+    supported = [item for item in crops.json() if item["forecast_available"]]
+    assert len(supported) == 6
+    for crop in supported:
         card = check(client.get(f"diseases/{crop['disease_id']}"), "Disease")
         assert card["title"] == crop["disease_title"]
         media = client.get("https://testserver" + card["media"][0]["src"])
@@ -115,7 +117,9 @@ def test_grid_forecast_retains_selected_cell_and_demo_source(client, monkeypatch
     cell_id = "ru_28_127"  # Казань
     template = "calendar?crop_id=potato&year=2027&cell_id="
     cal = check(client.get(template + cell_id), "Calendar")
-    assert cal == check(client.get(template + "mo_01"), "Calendar")
+    other = check(client.get(template + "mo_01"), "Calendar")
+    assert cal["calendar_id"] != other["calendar_id"]
+    assert cal["events"] == other["events"] and cal["layers"] == other["layers"]
     assert cal["mode"] == "demo" and cal["region"] == "mo"
     with db.engine.connect() as conn:
         assert not conn.scalar(sa.select(db.cells.c.region).where(db.cells.c.cell_id == cell_id))
@@ -138,8 +142,10 @@ def test_grid_forecast_retains_selected_cell_and_demo_source(client, monkeypatch
 
     monkeypatch.setattr(settings, "MODE", "historical")
     client.get("crops")
-    assert check(client.get(template + cell_id), "Calendar") == dict(
-        crop_id="potato", year=2027, region="central_ru", mode="historical", events=[])
+    current = check(client.get(template + cell_id), "Calendar")
+    assert current["layers"]
+    assert current.items() >= dict(crop_id="potato", year=2027, region="central_ru",
+                                   mode="historical", events=[]).items()
     assert error(client.post("forecast", json=request(cell_id=cell_id)), 503) == "SOURCE_UNAVAILABLE"
     error(client.get("forecast/" + fid), 404)
 
@@ -416,7 +422,7 @@ def test_historical_forecasts_keep_selected_location_and_version(client, monkeyp
 
     monkeypatch.setattr(weather, "download", lambda url: b"test-only")
     monkeypatch.setattr(weather, "parse", rows)
-    assert [c["crop_id"] for c in client.get("crops").json()] == [
+    assert [c["crop_id"] for c in client.get("crops").json() if c["forecast_available"]] == [
         "potato", "apple", "cucumber", "onion", "strawberry", "tomato"
     ]
     for cell in ("mo_01", "ru_28_127"):
@@ -450,3 +456,64 @@ def test_historical_forecasts_keep_selected_location_and_version(client, monkeyp
     with db.engine.connect() as conn:
         assert report.summary(conn, "historical")["forecasts"] == 1
         assert report.summary(conn, "demo")["forecasts"] == 0
+
+
+def open_calendar(client, crop="potato", cell="mo_01", **params):
+    return client.get("calendar", params=dict(crop_id=crop, cell_id=cell, year=2027, **params))
+
+
+def test_calendar_is_reference_only_and_never_calls_weather(client, monkeypatch):
+    monkeypatch.setattr(settings, "MODE", "historical")
+    monkeypatch.setattr(service, "get_provider", lambda *_: pytest.fail("Weather requested"))
+    crops = client.get("crops").json()
+    assert len(crops) == 14 and len({c["crop_id"] for c in crops}) == 14
+    assert sum(c["forecast_available"] for c in crops) == 6
+    for crop in crops:
+        key = crop["crop_id"]
+        flow = str(uuid4())
+        cal = check(open_calendar(client, key, flow_id=flow), "Calendar")
+        assert cal["flow_id"] == flow and cal["events"] == []
+        assert cal == open_calendar(client, key, flow_id=flow).json()
+        assert cal == open_calendar(client, key, calendar_id=cal["calendar_id"]).json()
+        assert {layer["kind"] for layer in cal["layers"]} >= {
+            "planting", "development", "harvest", "care", "observation"
+        }
+        assert cal["issues"] and not any(a["can_open_advice"] for a in cal["availability"])
+        for issue in cal["issues"]:
+            path = f'calendar/{cal["calendar_id"]}/issues/{issue["issue_id"]}'
+            assert "advice" not in check(client.get(path), "IssueDetails")
+            detail = check(client.get(path + "?advice=true"), "IssueDetails")
+            assert detail["advice"]["products"] == []
+        if not crop["forecast_available"]:
+            assert crop["disease_id"] is None and not crop["forecast_issue_ids"]
+            body = request(crop_id=key, calendar_id=cal["calendar_id"])
+            assert error(client.post("forecast", json=body), 422) == "FORECAST_UNSUPPORTED"
+    with db.engine.connect() as conn:
+        assert conn.scalar(sa.select(sa.func.count()).select_from(db.calendars)) == 14
+        for table in (db.forecasts, db.events):
+            assert not conn.scalar(sa.select(sa.func.count()).select_from(table))
+
+
+def test_calendar_bound_to_visit_crop_and_location(client):
+    cal = check(open_calendar(client), "Calendar")
+    key = cal["calendar_id"]
+    issue = f"calendar/{key}/issues/potato_blight"
+    assert client.get(issue).is_success
+    assert error(client.get(f"calendar/{key}/issues/apple_scab"), 404) == "NOT_FOUND"
+    error(open_calendar(client, "pear", flow_id=cal["flow_id"]), 409)
+    error(open_calendar(client, cell="mo_02", calendar_id=key), 409)
+    for wrong in [dict(cell_id="mo_02"), dict(crop_id="apple")]:
+        error(client.post("forecast", json=request(calendar_id=key, **wrong)), 422)
+    body = request(calendar_id=key)
+    result = check(client.post("forecast", json=body), "Forecast")
+    assert result["calendar_id"] == key and len(result["availability"]) == 30
+    assert result == client.get("forecast/" + result["forecast_id"]).json()
+    error(client.post("forecast", json=request(request_id=body["request_id"])), 409)
+    with db.engine.connect() as conn:
+        raw = conn.scalar(sa.select(db.forecasts.c.result))
+        assert "availability" not in raw and "calendar_id" not in raw
+    client.cookies.clear()
+    client.get("crops")
+    error(open_calendar(client, calendar_id=key), 404)
+    error(client.get(issue), 404)
+    error(client.post("forecast", json=request(calendar_id=key)), 404)

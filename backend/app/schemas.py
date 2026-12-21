@@ -44,6 +44,7 @@ class Record(BaseModel):
 
 
 class ForecastInput(Record):
+    calendar_id: ApiUUID | None = None
     request_id: ApiUUID
     crop_id: Slug
     cell_id: Slug

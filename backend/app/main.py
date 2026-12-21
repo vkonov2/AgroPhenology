@@ -19,7 +19,7 @@ from starlette.datastructures import Headers
 from starlette.exceptions import HTTPException
 from starlette.types import Scope
 
-from . import db, service, settings
+from . import contexts, db, public, service, settings
 from .content import MEDIA_DIR
 from .providers import SourceUnavailable, get_provider
 from .schemas import ApiUUID, EventInput, ForecastInput, InterestInput, Slug
@@ -134,25 +134,17 @@ def config():
 def attach_choice(response: Response, conn: sa.Connection, visit_id: UUID) -> None:
     # A tab can outlive the visit. Reflect the choice belonging to this
     # request's cookie without returning a cross-tab or visit identifier.
-    response.headers["X-Visit-Choice"] = conn.scalar(
-        sa.select(db.interests.c.choice).where(db.interests.c.visit_id == visit_id)
-    ) or "none"
+    response.headers["X-Visit-Choice"] = (
+        conn.scalar(sa.select(db.interests.c.choice).where(db.interests.c.visit_id == visit_id))
+        or "none"
+    )
 
 
-@api.get("/crops")
+@api.get("/crops", response_model=list[public.PublicCrop])
 def crops(request: Request, response: Response, conn: Conn):
     visit_id = service.visit(conn, request, response)
     attach_choice(response, conn, visit_id)
-    c = db.crops.c
-    query = sa.select(c.crop_id, c.title, c.disease_id, db.diseases.c.title.label("disease_title"))
-    if settings.MODE == "historical":
-        query = query.where(c.crop_id.in_(tuple(service.PRODUCTS)))
-    return [
-        dict(row)
-        for row in conn.execute(
-            query.select_from(db.crops.join(db.diseases)).order_by(c.position)
-        ).mappings()
-    ]
+    return contexts.crop_list(conn)
 
 
 @api.get("/locations")
@@ -167,7 +159,7 @@ def locations(
     return [dict(row) for row in conn.execute(query).mappings()]
 
 
-@api.get("/calendar")
+@api.get("/calendar", response_model=public.PublicCalendar, response_model_exclude_none=True)
 def calendar(
     request: Request,
     response: Response,
@@ -175,9 +167,21 @@ def calendar(
     crop_id: Slug,
     cell_id: Slug,
     year: Annotated[str, Query(pattern="^2027$")],
+    flow_id: ApiUUID | None = None,
+    calendar_id: ApiUUID | None = None,
 ):
-    service.visit(conn, request, response)
-    return service.calendar(conn, crop_id, cell_id, int(year))
+    visit_id = service.visit(conn, request, None if calendar_id else response)
+    attach_choice(response, conn, visit_id)
+    return contexts.open_calendar(conn, visit_id, crop_id, cell_id, int(year), flow_id, calendar_id)
+
+
+@api.get(
+    "/calendar/{calendar_id}/issues/{issue_id}",
+    response_model=public.IssueDetails,
+    response_model_exclude_none=True,
+)
+def issue(request: Request, conn: Conn, calendar_id: ApiUUID, issue_id: Slug, advice: bool = False):
+    return contexts.issue(conn, service.visit(conn, request), calendar_id, issue_id, advice)
 
 
 @api.post("/forecast")
@@ -199,7 +203,7 @@ def disease(request: Request, response: Response, conn: Conn, disease_id: Slug):
     return service.disease(conn, disease_id)
 
 
-@api.get("/recommendations")
+@api.get("/recommendations", response_model=public.PublicAdvice, response_model_exclude_none=True)
 def recommendations(request: Request, conn: Conn, forecast_id: ApiUUID, week_start: str):
     return service.recommendations(conn, service.visit(conn, request), forecast_id, week_start)
 

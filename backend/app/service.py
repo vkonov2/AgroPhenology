@@ -9,7 +9,7 @@ import sqlalchemy as sa
 from fastapi import Request, Response
 from sqlalchemy.dialects.postgresql import insert
 
-from . import db, settings
+from . import catalog, contexts, db, settings
 from .grid import valid_grid_cell
 from .providers import SourceUnavailable, aggregate, get_provider
 from .providers.archive import coverage
@@ -73,15 +73,20 @@ def visit(conn: sa.Connection, request: Request, response: Response | None = Non
     return visit_id
 
 
-def pair(conn: sa.Connection, crop_id: str, cell_id: str) -> tuple[str, str, str]:
+def pair(conn: sa.Connection, crop_id: str, cell_id: str) -> tuple[str | None, str, str]:
     """Вернуть болезнь, регион календаря и ячейку источника сигналов."""
-    disease = conn.scalar(sa.select(db.crops.c.disease_id).where(db.crops.c.crop_id == crop_id))
-    if not disease:
+    row = conn.execute(
+        sa.select(db.forecast_support.c.disease_id)
+        .select_from(db.crops.outerjoin(db.forecast_support))
+        .where(db.crops.c.crop_id == crop_id)
+    ).first()
+    if row is None:
         raise unknown()
+    disease = row.disease_id
     if settings.MODE == "historical":
         if not valid_grid_cell(cell_id) and cell_id not in ("mo_01", "mo_02", "mo_03"):
             raise unknown()
-        if crop_id not in PRODUCTS:
+        if disease and crop_id not in PRODUCTS:
             raise SourceUnavailable()
         return disease, "central_ru", cell_id
     source_cell = cell_id
@@ -96,11 +101,10 @@ def pair(conn: sa.Connection, crop_id: str, cell_id: str) -> tuple[str, str, str
     return disease, region, source_cell
 
 
-def calendar(conn: sa.Connection, crop_id: str, cell_id: str, year: int) -> dict:
-    _, region, _ = pair(conn, crop_id, cell_id)
+def legacy_periods(conn: sa.Connection, crop_id: str, region: str, year: int, supported: bool) -> dict:
     c = db.calendar_events.c
-    if settings.MODE == "historical":
-        # The models estimate risk only. No validated planting or harvest dates.
+    if settings.MODE == "historical" or not supported:
+        # Legacy events remain separate from versioned reference layers.
         return dict(crop_id=crop_id, year=year, region=region, mode=settings.MODE, events=[])
     periods = (
         conn.execute(
@@ -129,35 +133,41 @@ def calendar(conn: sa.Connection, crop_id: str, cell_id: str, year: int) -> dict
 
 def lookup(conn: sa.Connection, visit_id: UUID, forecast_id: UUID) -> dict:
     f = db.forecasts.c
-    result = conn.scalar(sa.select(f.result).where(f.visit_id == visit_id, f.id == forecast_id))
-    if result is None:
+    row = conn.execute(
+        sa.select(f.result, f.calendar_id).where(f.visit_id == visit_id, f.id == forecast_id)
+    ).first()
+    if row is None:
         raise unknown()
-    return result
+    return contexts.enrich(conn, row.result, row.calendar_id)
 
 
 def calculate(conn: sa.Connection, visit_id: UUID, data: ForecastInput) -> dict:
     f = db.forecasts.c
-    previous = conn.scalar(
-        sa.select(f.result).where(
+    previous = conn.execute(
+        sa.select(f.result, f.calendar_id).where(
             f.visit_id == visit_id,
             f.request_id == data.request_id,
         )
-    )
-    inputs = data.model_dump(exclude={"request_id"})
+    ).first()
+    inputs = data.model_dump(exclude={"request_id", "calendar_id"})
     if previous:
-        if any(previous[k] != v for k, v in inputs.items()):
+        if previous.calendar_id != data.calendar_id or any(
+            previous.result[k] != v for k, v in inputs.items()
+        ):
             raise ApiError(409, "REQUEST_CONFLICT", "Этот запрос уже использован с другими данными")
-        return previous
+        return contexts.enrich(conn, previous.result, previous.calendar_id)
     disease, _, source_cell = pair(conn, data.crop_id, data.cell_id)
+    if not disease:
+        raise ApiError(422, "FORECAST_UNSUPPORTED", "Для этой культуры доступен только календарь")
+    if data.calendar_id:
+        contexts.check_pair(conn, visit_id, data.calendar_id, data.crop_id, data.cell_id)
     signals = get_provider(settings.MODE).weekly_signals(data.crop_id, source_cell, data.year)
     model_version = signals.model_version
     if data.cell_id.startswith("ru_"):
         # Только для успешного расчёта и в транзакции снимка. /locations
         # остаётся справочником примеров и не раскрывает выбор других людей.
         conn.execute(
-            insert(db.cells)
-            .values(cell_id=data.cell_id, region="central_ru")
-            .on_conflict_do_nothing()
+            insert(db.cells).values(cell_id=data.cell_id, region="central_ru").on_conflict_do_nothing()
         )
     if source_cell != data.cell_id:
         model_version = f"{model_version}:{source_cell}"
@@ -179,11 +189,12 @@ def calculate(conn: sa.Connection, visit_id: UUID, data: ForecastInput) -> dict:
             **details,
             id=fid,
             request_id=data.request_id,
+            calendar_id=data.calendar_id,
             visit_id=visit_id,
             result=result,
         )
     )
-    return result
+    return contexts.enrich(conn, result, data.calendar_id)
 
 
 def recommendations(conn: sa.Connection, visit_id: UUID, forecast_id: UUID, week_start: str) -> dict:
@@ -191,6 +202,14 @@ def recommendations(conn: sa.Connection, visit_id: UUID, forecast_id: UUID, week
     week = next((w for w in result["weeks"] if w["start"] == week_start), None)
     if week is None or week["level"] not in POSITIVE:
         raise ApiError(422, "INVALID_WEEK", "Выберите доступную неделю с сигналом")
+    if result["mode"] == "historical":
+        material = catalog.advice(conn, result, week_start)
+        events = []
+        if material["reason"] == "available":
+            events.append(
+                dict(kind="prevention", title="Осмотр растений", start=week_start, end=week_start)
+            )
+        return dict(forecast_id=str(forecast_id), week_start=week_start, events=events, **material)
     a = db.advice.c
     row = (
         conn.execute(
@@ -207,7 +226,16 @@ def recommendations(conn: sa.Connection, visit_id: UUID, forecast_id: UUID, week
     if not row:
         raise SourceUnavailable()
     event = {"kind": "prevention", "title": "Осмотр растений", "start": week_start, "end": week_start}
-    return dict(forecast_id=str(forecast_id), week_start=week_start, events=[event], **row)
+    return dict(
+        forecast_id=str(forecast_id),
+        week_start=week_start,
+        events=[event],
+        reason="available",
+        checks=[],
+        products=[],
+        note="",
+        **row,
+    )
 
 
 def disease(conn: sa.Connection, disease_id: str) -> dict:

@@ -6,7 +6,7 @@ from pydantic import TypeAdapter
 from sqlalchemy import Connection, func, select
 from sqlalchemy.dialects.postgresql import insert
 
-from . import db
+from . import catalog, db
 from .content import DISEASES, MEDIA_DIR
 from .providers import get_provider
 from .schemas import Calendar, Crop, Disease, Location
@@ -94,10 +94,13 @@ def seed(conn: Connection) -> None:
         ],
     )
 
+    catalog.seed_catalog(conn)
+
 
 def ready(conn: Connection) -> bool:
     expected = [
-        (db.crops, 6),
+        (db.crops, 14),
+        (db.forecast_support, 6),
         (db.diseases, 6),
         (db.cells, 3),
         (db.locations, 3),

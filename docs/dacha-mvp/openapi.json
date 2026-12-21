@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Цифровая дача",
-    "version": "0.4.0",
+    "version": "0.5.0",
     "description": "Один origin. Сервер устанавливает cookie visit при первом обращении к справочникам. Персональные результаты доступны только в своём визите."
   },
   "servers": [
@@ -162,6 +162,24 @@
               "enum": [
                 2027
               ]
+            }
+          },
+          {
+            "name": "calendar_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "flow_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
             }
           }
         ]
@@ -394,37 +412,170 @@
           }
         }
       }
+    },
+    "/config": {
+      "get": {
+        "operationId": "config",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Config"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Ошибка запроса или сервиса",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/calendar/{calendar_id}/issues/{issue_id}": {
+      "get": {
+        "operationId": "issue",
+        "parameters": [
+          {
+            "name": "calendar_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "issue_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "advice",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssueDetails"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Ошибка запроса или сервиса",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
       "Crop": {
-        "type": "object",
         "additionalProperties": false,
         "properties": {
           "crop_id": {
-            "type": "string",
-            "pattern": "^[a-z][a-z0-9_]{0,62}$"
+            "pattern": "^[a-z][a-z0-9_]{0,62}$",
+            "title": "Crop Id",
+            "type": "string"
           },
           "title": {
-            "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
           },
           "disease_id": {
-            "type": "string",
-            "pattern": "^[a-z][a-z0-9_]{0,62}$"
+            "anyOf": [
+              {
+                "pattern": "^[a-z][a-z0-9_]{0,62}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Disease Id"
           },
           "disease_title": {
-            "type": "string",
-            "minLength": 1
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Disease Title"
+          },
+          "aliases": {
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "title": "Aliases",
+            "type": "array"
+          },
+          "forecast_issue_ids": {
+            "items": {
+              "pattern": "^[a-z][a-z0-9_]{0,62}$",
+              "type": "string"
+            },
+            "title": "Forecast Issue Ids",
+            "type": "array"
+          },
+          "calendar_available": {
+            "title": "Calendar Available",
+            "type": "boolean"
+          },
+          "forecast_available": {
+            "title": "Forecast Available",
+            "type": "boolean"
+          },
+          "reference_available": {
+            "title": "Reference Available",
+            "type": "boolean"
           }
         },
         "required": [
           "crop_id",
           "title",
           "disease_id",
-          "disease_title"
-        ]
+          "disease_title",
+          "aliases",
+          "forecast_issue_ids",
+          "calendar_available",
+          "forecast_available",
+          "reference_available"
+        ],
+        "title": "PublicCrop",
+        "type": "object"
       },
       "CellId": {
         "type": "string",
@@ -494,48 +645,99 @@
         ]
       },
       "Calendar": {
-        "type": "object",
         "additionalProperties": false,
         "properties": {
+          "calendar_id": {
+            "format": "uuid",
+            "title": "Calendar Id",
+            "type": "string"
+          },
+          "flow_id": {
+            "format": "uuid",
+            "title": "Flow Id",
+            "type": "string"
+          },
           "crop_id": {
-            "type": "string",
-            "pattern": "^[a-z][a-z0-9_]{0,62}$"
+            "pattern": "^[a-z][a-z0-9_]{0,62}$",
+            "title": "Crop Id",
+            "type": "string"
           },
           "region": {
-            "type": "string",
-            "description": "Регион сценария. В historical сроки посадки и сбора не рассчитываются.",
             "enum": [
               "mo",
               "central_ru"
-            ]
-          },
-          "year": {
-            "type": "integer",
-            "enum": [
-              2027
-            ]
+            ],
+            "title": "Region",
+            "type": "string"
           },
           "mode": {
-            "type": "string",
             "enum": [
               "demo",
               "historical"
-            ]
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "year": {
+            "const": 2027,
+            "title": "Year",
+            "type": "integer"
           },
           "events": {
-            "type": "array",
             "items": {
               "$ref": "#/components/schemas/Period"
-            }
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "content_version": {
+            "minLength": 1,
+            "title": "Content Version",
+            "type": "string"
+          },
+          "applicability": {
+            "minLength": 1,
+            "title": "Applicability",
+            "type": "string"
+          },
+          "layers": {
+            "items": {
+              "$ref": "#/components/schemas/CalendarLayer"
+            },
+            "title": "Layers",
+            "type": "array"
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/Issue"
+            },
+            "title": "Issues",
+            "type": "array"
+          },
+          "availability": {
+            "items": {
+              "$ref": "#/components/schemas/Availability"
+            },
+            "title": "Availability",
+            "type": "array"
           }
         },
         "required": [
+          "calendar_id",
+          "flow_id",
           "crop_id",
           "region",
-          "year",
           "mode",
-          "events"
-        ]
+          "year",
+          "events",
+          "content_version",
+          "applicability",
+          "layers",
+          "issues",
+          "availability"
+        ],
+        "title": "PublicCalendar",
+        "type": "object"
       },
       "Week": {
         "type": "object",
@@ -597,33 +799,51 @@
         ]
       },
       "ForecastInput": {
-        "type": "object",
         "additionalProperties": false,
         "properties": {
-          "crop_id": {
-            "type": "string",
-            "pattern": "^[a-z][a-z0-9_]{0,62}$"
-          },
-          "cell_id": {
-            "$ref": "#/components/schemas/CellId"
-          },
-          "year": {
-            "type": "integer",
-            "enum": [
-              2027
-            ]
+          "calendar_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Calendar Id"
           },
           "request_id": {
-            "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "title": "Request Id",
+            "type": "string"
+          },
+          "crop_id": {
+            "pattern": "^[a-z][a-z0-9_]{0,62}$",
+            "title": "Crop Id",
+            "type": "string"
+          },
+          "cell_id": {
+            "pattern": "^[a-z][a-z0-9_]{0,62}$",
+            "title": "Cell Id",
+            "type": "string"
+          },
+          "year": {
+            "maximum": 2027,
+            "minimum": 2027,
+            "title": "Year",
+            "type": "integer"
           }
         },
         "required": [
+          "request_id",
           "crop_id",
           "cell_id",
-          "year",
-          "request_id"
-        ]
+          "year"
+        ],
+        "title": "ForecastInput",
+        "type": "object"
       },
       "Forecast": {
         "type": "object",
@@ -710,6 +930,16 @@
               "end"
             ],
             "additionalProperties": false
+          },
+          "calendar_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "availability": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Availability"
+            }
           }
         },
         "required": [
@@ -819,62 +1049,130 @@
         ]
       },
       "Advice": {
-        "type": "object",
         "additionalProperties": false,
         "properties": {
-          "forecast_id": {
-            "type": "string",
-            "format": "uuid"
+          "advice_id": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Advice Id"
           },
-          "week_start": {
-            "type": "string",
-            "format": "date"
-          },
-          "actions": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "minLength": 1
-            }
-          },
-          "active_substances": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "minLength": 1
-            }
-          },
-          "sources": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "minLength": 1
-            }
-          },
-          "events": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Period"
-            }
+          "revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Revision"
           },
           "status": {
-            "type": "string",
             "enum": [
-              "demo",
               "reviewed",
-              "pending"
-            ]
+              "unavailable",
+              "demo"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "available",
+              "no_signal",
+              "insufficient_data",
+              "not_reviewed",
+              "version_mismatch",
+              "unavailable"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "checks": {
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
+          "actions": {
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "title": "Actions",
+            "type": "array"
+          },
+          "active_substances": {
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "title": "Active Substances",
+            "type": "array"
+          },
+          "sources": {
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "products": {
+            "items": {
+              "$ref": "#/components/schemas/Product"
+            },
+            "title": "Products",
+            "type": "array"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "forecast_id": {
+            "format": "uuid",
+            "title": "Forecast Id",
+            "type": "string"
+          },
+          "week_start": {
+            "format": "date",
+            "title": "Week Start",
+            "type": "string"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/Inspection"
+            },
+            "title": "Events",
+            "type": "array"
           }
         },
         "required": [
-          "forecast_id",
-          "week_start",
+          "status",
+          "reason",
+          "checks",
           "actions",
           "active_substances",
           "sources",
-          "events",
-          "status"
-        ]
+          "products",
+          "note",
+          "forecast_id",
+          "week_start",
+          "events"
+        ],
+        "title": "PublicAdvice",
+        "type": "object"
       },
       "InterestInput": {
         "type": "object",
@@ -999,6 +1297,533 @@
         },
         "required": [
           "error"
+        ]
+      },
+      "Availability": {
+        "additionalProperties": false,
+        "properties": {
+          "issue_id": {
+            "pattern": "^[a-z][a-z0-9_]{0,62}$",
+            "title": "Issue Id",
+            "type": "string"
+          },
+          "week_start": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Week Start"
+          },
+          "can_open_issue": {
+            "title": "Can Open Issue",
+            "type": "boolean"
+          },
+          "can_open_advice": {
+            "title": "Can Open Advice",
+            "type": "boolean"
+          },
+          "reason": {
+            "enum": [
+              "available",
+              "no_signal",
+              "insufficient_data",
+              "not_reviewed",
+              "version_mismatch",
+              "unavailable"
+            ],
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "issue_id",
+          "can_open_issue",
+          "can_open_advice",
+          "reason"
+        ],
+        "title": "Availability",
+        "type": "object"
+      },
+      "CalendarLayer": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "planting",
+              "development",
+              "harvest",
+              "care",
+              "observation"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "title": {
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "start": {
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          },
+          "end": {
+            "format": "date",
+            "title": "End",
+            "type": "string"
+          },
+          "precision": {
+            "minLength": 1,
+            "title": "Precision",
+            "type": "string"
+          },
+          "phase_id": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z][a-z0-9_]{0,62}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Phase Id"
+          },
+          "condition": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Condition"
+          },
+          "variant": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Variant"
+          },
+          "issue_id": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z][a-z0-9_]{0,62}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Issue Id"
+          },
+          "year_offset": {
+            "title": "Year Offset",
+            "type": "integer"
+          },
+          "source_ref": {
+            "minLength": 1,
+            "title": "Source Ref",
+            "type": "string"
+          },
+          "content_version": {
+            "minLength": 1,
+            "title": "Content Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "title",
+          "start",
+          "end",
+          "precision",
+          "year_offset",
+          "source_ref",
+          "content_version"
+        ],
+        "title": "CalendarLayer",
+        "type": "object"
+      },
+      "Issue": {
+        "additionalProperties": false,
+        "properties": {
+          "issue_id": {
+            "pattern": "^[a-z][a-z0-9_]{0,62}$",
+            "title": "Issue Id",
+            "type": "string"
+          },
+          "title": {
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "disease",
+              "pest",
+              "disorder"
+            ],
+            "title": "Type",
+            "type": "string"
+          },
+          "condition": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Condition"
+          }
+        },
+        "required": [
+          "issue_id",
+          "title",
+          "type"
+        ],
+        "title": "Issue",
+        "type": "object"
+      },
+      "Product": {
+        "additionalProperties": false,
+        "properties": {
+          "product_id": {
+            "minLength": 1,
+            "title": "Product Id",
+            "type": "string"
+          },
+          "title": {
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "form": {
+            "minLength": 1,
+            "title": "Form",
+            "type": "string"
+          },
+          "composition": {
+            "minLength": 1,
+            "title": "Composition",
+            "type": "string"
+          },
+          "restrictions": {
+            "minLength": 1,
+            "title": "Restrictions",
+            "type": "string"
+          },
+          "source": {
+            "minLength": 1,
+            "title": "Source",
+            "type": "string"
+          },
+          "instruction_url": {
+            "minLength": 1,
+            "title": "Instruction Url",
+            "type": "string"
+          },
+          "checked_at": {
+            "format": "date",
+            "title": "Checked At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "product_id",
+          "title",
+          "form",
+          "composition",
+          "restrictions",
+          "source",
+          "instruction_url",
+          "checked_at"
+        ],
+        "title": "Product",
+        "type": "object"
+      },
+      "ReviewedAdvice": {
+        "additionalProperties": false,
+        "properties": {
+          "advice_id": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Advice Id"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Revision"
+          },
+          "status": {
+            "enum": [
+              "reviewed",
+              "unavailable",
+              "demo"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "available",
+              "no_signal",
+              "insufficient_data",
+              "not_reviewed",
+              "version_mismatch",
+              "unavailable"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "checks": {
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
+          "actions": {
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "title": "Actions",
+            "type": "array"
+          },
+          "active_substances": {
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "title": "Active Substances",
+            "type": "array"
+          },
+          "sources": {
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "products": {
+            "items": {
+              "$ref": "#/components/schemas/Product"
+            },
+            "title": "Products",
+            "type": "array"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "reason",
+          "checks",
+          "actions",
+          "active_substances",
+          "sources",
+          "products",
+          "note"
+        ],
+        "title": "ReviewedAdvice",
+        "type": "object"
+      },
+      "IssueDetails": {
+        "additionalProperties": false,
+        "properties": {
+          "issue_id": {
+            "pattern": "^[a-z][a-z0-9_]{0,62}$",
+            "title": "Issue Id",
+            "type": "string"
+          },
+          "title": {
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "disease",
+              "pest",
+              "disorder"
+            ],
+            "title": "Type",
+            "type": "string"
+          },
+          "condition": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Condition"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Summary"
+          },
+          "symptoms": {
+            "anyOf": [
+              {
+                "items": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Symptoms"
+          },
+          "sources": {
+            "anyOf": [
+              {
+                "items": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Sources"
+          },
+          "advice": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReviewedAdvice"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "issue_id",
+          "title",
+          "type"
+        ],
+        "title": "IssueDetails",
+        "type": "object"
+      },
+      "Inspection": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "prevention",
+            "title": "Kind",
+            "type": "string"
+          },
+          "title": {
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "start": {
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          },
+          "end": {
+            "format": "date",
+            "title": "End",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "title",
+          "start",
+          "end"
+        ],
+        "title": "Inspection",
+        "type": "object"
+      },
+      "Config": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "enum": [
+              "historical",
+              "demo"
+            ]
+          },
+          "metrika_enabled": {
+            "type": "boolean"
+          },
+          "metrika_id": {
+            "type": "string"
+          },
+          "webvisor_enabled": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "mode",
+          "metrika_enabled",
+          "metrika_id",
+          "webvisor_enabled"
         ]
       }
     }
