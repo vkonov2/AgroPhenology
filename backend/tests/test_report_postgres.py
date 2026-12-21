@@ -97,12 +97,10 @@ def test_filters_and_pending_receipt(ready):
 
 
 def test_closed_dashboard_and_export(ready, monkeypatch):
-    from app.dashboard import ENDPOINT, PAGE, PASSWORD_ENV, ReportSnapshot, router
-    from fastapi import FastAPI
+    from app.dashboard import ENDPOINT, PAGE, PASSWORD_ENV, ReportSnapshot
+    from app.main import app
     from fastapi.testclient import TestClient
 
-    app = FastAPI()
-    app.include_router(router)
     params = {"from_at": "2026-12-19T09:00", "to_at": "2026-12-19T21:00"}
     password = uuid4().hex
     monkeypatch.delenv(PASSWORD_ENV, raising=False)
