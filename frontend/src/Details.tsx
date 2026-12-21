@@ -18,7 +18,11 @@ import {
 import {
   api,
   reason,
-  track,
+  newRequestId,
+  calendarFields,
+  errorCode,
+  type Calendar,
+  ApiError,
   type Week,
   type Forecast,
   type Disease,
@@ -30,6 +34,8 @@ import {
 import { covers, levelText, pretty, range, seasonCount, signal } from './dates'
 import { Busy, Dialog, Failure, openDialogFrom } from './shared'
 import type { Layers } from './session'
+import { track, impression, type InterestContext } from './analytics'
+import { useExposure } from './visibility'
 
 function Sources({ links }: { links: string[] }) {
   return links.length ? (
@@ -46,7 +52,7 @@ function Sources({ links }: { links: string[] }) {
     </div>
   ) : null
 }
-function DiseaseInfo({ f }: { f: Forecast }) {
+function DiseaseInfo({ f, calendar, week }: { f: Forecast; calendar: Calendar; week?: Week }) {
   const [d, put] = useState<Disease>()
   const [open, show] = useState(false)
   const [busy, wait] = useState(false)
@@ -58,15 +64,34 @@ function DiseaseInfo({ f }: { f: Forecast }) {
       return
     }
     show(true)
-    if (!retry) track('disease_open', f.crop_id, f.forecast_id)
+    const opened = () =>
+      track(
+        'disease_open',
+        week
+          ? {
+              ...calendarFields(calendar),
+              issue_id: f.disease_id,
+              context: 'historical',
+              forecast_id: f.forecast_id,
+              week_start: week.start,
+            }
+          : { ...calendarFields(calendar), issue_id: f.disease_id, context: 'reference' },
+      )
+    if (d) opened()
     if (d) return
     wait(true)
     fail('')
     try {
       put(await api.disease(f.disease_id))
+      opened()
     } catch (e) {
       fail(reason(e))
-      track('error_view', f.crop_id, f.forecast_id)
+      track('error_view', {
+        ...calendarFields(calendar),
+        forecast_id: f.forecast_id,
+        stage: 'material',
+        error_code: errorCode(e),
+      })
     } finally {
       wait(false)
     }
@@ -147,6 +172,10 @@ export function useVisitInterest() {
   const [attempt, set] = useState<Choice>()
   const current = useRef<symbol | null>(null)
   const revision = useRef(0)
+  const version = useRef(0)
+  const operation = useRef<{ id: string; expected: number; context: InterestContext; value: Choice } | null>(
+    null,
+  )
   function onRecalculation() {
     const before = revision.current
     const pending = !!current.current
@@ -155,11 +184,14 @@ export function useVisitInterest() {
       // the older response, even if the write has already finished.
       if (pending || before !== revision.current) return
       const value = response.headers.get('X-Visit-Choice')
+      version.current = Number(response.headers.get('X-Choice-Version'))
       if (value === 'none') confirm(undefined)
       else if (value === 'interested' || value === 'later') confirm(value)
     }
   }
-  const reset = useCallback((value?: Choice) => {
+  const reset = useCallback((value?: Choice, initialVersion = 0) => {
+    version.current = initialVersion
+    operation.current = null
     revision.current++
     current.current = null
     setPending(undefined)
@@ -167,23 +199,45 @@ export function useVisitInterest() {
     set(undefined)
     confirm(value)
   }, [])
-  async function respond(f: Forecast, value: Choice, retry = false) {
+  async function respond(context: InterestContext, value: Choice, retry = false) {
     if (current.current) return
     const token = (current.current = Symbol())
     revision.current++
     set(value)
     setPending(value)
     fail('')
-    if (!retry) track('interest_click', f.crop_id, f.forecast_id)
+    if (!retry || !operation.current) {
+      operation.current = { id: newRequestId(), expected: version.current, context, value }
+      impression('interest_view', context)
+      track('interest_click', { ...context, answer_request_id: operation.current.id })
+    }
+    const op = operation.current
     try {
-      const receipt = await api.interest(f.forecast_id, value)
+      const receipt = await api.answer(op.context, op.value, op.id, op.expected)
       if (current.current !== token) return
       if (!receipt.saved) throw new Error()
+      version.current = receipt.version
       confirm(receipt.choice)
     } catch (e) {
       if (current.current !== token) return
+      track('error_view', {
+        flow_id: context.flow_id,
+        calendar_id: context.calendar_id,
+        crop_id: context.crop_id,
+        forecast_id: 'forecast_id' in context ? context.forecast_id : undefined,
+        stage: 'interest',
+        error_code: errorCode(e),
+      })
+      if (e instanceof ApiError && e.status === 409) {
+        try {
+          const fresh = await api.receipt()
+          if (current.current === token) reset(fresh.choice, fresh.version)
+          return
+        } catch {
+          /* Повтор не меняет ключ ответа. */
+        }
+      }
       fail(reason(e))
-      track('error_view', f.crop_id, f.forecast_id)
     } finally {
       if (current.current === token) {
         current.current = null
@@ -191,20 +245,39 @@ export function useVisitInterest() {
       }
     }
   }
-  return { choice, pending, error, attempt, respond, reset, onRecalculation }
+  return {
+    choice,
+    pending,
+    error,
+    attempt,
+    respond,
+    reset,
+    onRecalculation,
+    failedContext: operation.current?.context,
+  }
 }
 export type VisitInterest = ReturnType<typeof useVisitInterest>
-export function Interest({ f, state }: { f: Forecast; state: VisitInterest }) {
+export function Interest({ context, state }: { context: InterestContext; state: VisitInterest }) {
   const [editing, edit] = useState(false)
-  const { choice, pending, error, attempt } = state
+  const { choice, pending, attempt } = state
+  const same =
+    state.failedContext?.calendar_id === context.calendar_id &&
+    ('forecast_id' in state.failedContext ? state.failedContext.forecast_id : undefined) ===
+      ('forecast_id' in context ? context.forecast_id : undefined)
+  const error = same ? state.error : ''
+  const showReceipt = choice && !editing && !pending && !error
+  const questionRef = useExposure<HTMLDivElement>(
+    showReceipt || pending ? undefined : JSON.stringify(context),
+    () => impression('interest_view', context),
+  )
   const busy = !!pending
   function respond(value: Choice, retry = false) {
     edit(false)
-    void state.respond(f, value, retry)
+    void state.respond(context, value, retry)
   }
   return (
     <section className="interest card" aria-live="polite">
-      {choice && !editing && !busy && !error ? (
+      {showReceipt ? (
         <>
           <h3>
             <Check />
@@ -217,14 +290,16 @@ export function Interest({ f, state }: { f: Forecast; state: VisitInterest }) {
         </>
       ) : (
         <>
-          <h3>Хотите попробовать сервис в сезоне 2027 года?</h3>
-          <div className="interest-buttons">
-            <button disabled={busy} onClick={() => respond('interested')} className="secondary">
-              {busy && attempt === 'interested' ? <Busy /> : <Leaf size={17} />}Хочу попробовать в сезоне
-            </button>
-            <button disabled={busy} className="flat" onClick={() => respond('later')}>
-              {busy && attempt === 'later' && <Busy />}Пока нет
-            </button>
+          <div ref={questionRef}>
+            <h3>Хотите попробовать сервис в сезоне 2027 года?</h3>
+            <div className="interest-buttons">
+              <button disabled={busy} onClick={() => respond('interested')} className="secondary">
+                {busy && attempt === 'interested' ? <Busy /> : <Leaf size={17} />}Хочу попробовать в сезоне
+              </button>
+              <button disabled={busy} className="flat" onClick={() => respond('later')}>
+                {busy && attempt === 'later' && <Busy />}Пока нет
+              </button>
+            </div>
           </div>
           {error && attempt && <Failure message={error} retry={() => respond(attempt, true)} />}
         </>
@@ -368,6 +443,7 @@ function DemoSeasonHistory({ w }: { w: Week }) {
   )
 }
 type Props = {
+  calendar: Calendar
   date: string
   crop: Crop
   activities: Period[]
@@ -380,6 +456,7 @@ type Props = {
   ask: () => void
 }
 export function Details({
+  calendar,
   date,
   crop,
   activities,
@@ -392,6 +469,19 @@ export function Details({
   ask,
 }: Props) {
   const panel = useRef<HTMLElement>(null)
+  const offerRef = useExposure<HTMLButtonElement>(
+    f && w && signal(w) && !advice && !error && !loading ? f.forecast_id + w.start : undefined,
+    () => {
+      if (f && w)
+        impression('advice_available_view', {
+          ...calendarFields(calendar),
+          forecast_id: f.forecast_id,
+          week_start: w.start,
+          issue_id: f.disease_id,
+          context: 'historical',
+        })
+    },
+  )
   useLayoutEffect(() => {
     // Reset just the week panel. The month grid stays put even after a long description.
     const scroller = panel.current?.closest('aside')
@@ -459,7 +549,7 @@ export function Details({
       )}
       {f?.mode === 'demo' && (
         <div className="week-actions">
-          <DiseaseInfo f={f} />
+          <DiseaseInfo calendar={calendar} week={w} f={f} />
           {w &&
             signal(w) &&
             (advice ? (
@@ -467,7 +557,7 @@ export function Details({
             ) : error ? (
               <Failure message={error} retry={ask} />
             ) : (
-              <button className="primary prevent" disabled={loading} onClick={ask}>
+              <button ref={offerRef} className="primary prevent" disabled={loading} onClick={ask}>
                 {loading ? <Busy /> : <ShieldCheck size={19} />}Показать профилактику
                 <ChevronRight size={17} />
               </button>

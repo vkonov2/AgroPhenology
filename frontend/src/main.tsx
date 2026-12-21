@@ -8,7 +8,9 @@ import '@fontsource-variable/onest'
 import '@fontsource-variable/literata'
 import '@fontsource-variable/literata/wght-italic.css'
 import './styles.css'
-import { reason, track, type Pair, type Calendar } from './api'
+import './catalog.css'
+import { track, newRequestId } from './analytics'
+import { reason, calendarFields, errorCode, type Pair, type Calendar } from './api'
 import { bootstrap, fresh, type Saved } from './session'
 import { useVisitInterest } from './Details'
 import { Busy, DemoBadge, Failure, Help, PairForm, openDialogFrom } from './shared'
@@ -23,16 +25,16 @@ function App() {
   )
   const paused = motion === 'paused'
   const [evening, changeTime] = useState(() => history.state?.evening === true)
-  const visited = useRef(new Set<string>())
   const interest = useVisitInterest()
   async function boot() {
     fail('')
     try {
       const restored = await bootstrap()
-      interest.reset(restored.catalog.choice)
+      interest.reset(restored.catalog.choice, restored.catalog.version)
       set(restored)
     } catch (e) {
       fail(reason(e))
+      track('error_view', { flow_id: newRequestId(), stage: 'form', error_code: errorCode(e) })
     }
   }
   // Start the serial catalogue request before the first garden paint.
@@ -61,31 +63,18 @@ function App() {
     navigating.current = false
     document.querySelector<HTMLElement>('.planner h1')?.focus({ preventScroll: true })
   }, [view])
-  function noteCalendar(pair?: Pair) {
-    if (!pair) {
-      visited.current.clear()
-      return
-    }
-    const key = pair.crop_id + '/' + pair.cell_id
-    if (!visited.current.has(key)) {
-      visited.current.add(key)
-      track('calendar_view', pair.crop_id)
-    }
-  }
   function ready(pair: Pair, calendar: Calendar, prev?: Saved, renewed = false) {
     navigating.current = true
     if (pair.crop_id !== prev?.crop_id) rememberPlant()
     const next = fresh(pair, calendar, prev)
     if (renewed) {
       interest.reset()
-      visited.current.clear()
     }
     if (!prev) history.pushState(null, '', '/calendar')
     else history.replaceState(next.compare ? { compare: true } : null, '', '/calendar')
-    if (prev && prev.crop_id !== pair.crop_id) track('crop_change', pair.crop_id)
-    if (prev && prev.cell_id !== pair.cell_id) track('location_change', pair.crop_id)
+    if (prev && prev.crop_id !== pair.crop_id) track('crop_change', calendarFields(calendar))
+    if (prev && prev.cell_id !== pair.cell_id) track('location_change', calendarFields(calendar))
     set({ catalog: data!.catalog, view: next })
-    noteCalendar(pair)
     window.scrollTo(0, 0)
   }
   return (
@@ -133,19 +122,18 @@ function App() {
         </main>
       ) : view ? (
         <Planner
-          key={view.pair.crop_id + ':' + view.pair.cell_id + ':' + (view.pair.town ?? '')}
+          key={view.calendar.calendar_id}
           view={view}
           catalog={data.catalog}
           interest={interest}
-          noteCalendar={noteCalendar}
           change={ready}
         />
       ) : (
         <main className="hero">
           {!historical && <DemoBadge />}
           <h1>
-            {historical ? 'Когда осматривать' : 'Когда сажать и за чем'}
-            <br className="desktop-break" /> {historical ? 'растения' : 'следить'}{' '}
+            Когда сажать и за чем
+            <br className="desktop-break" /> следить{' '}
             <em>
               в 2027 году
               <svg viewBox="0 0 341 20" preserveAspectRatio="none" aria-hidden>

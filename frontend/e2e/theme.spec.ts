@@ -86,7 +86,11 @@ test('Оформление после F5 • пауза и вечер остаю
   await checkTheme(page, true)
   await expect(button(page, 'Включить анимацию')).toBeVisible()
   await expect(crop(page)).toBeEnabled()
-  expect(await page.evaluate(() => [localStorage.length, sessionStorage.length])).toEqual([0, 0])
+  expect(await page.evaluate(() => [localStorage.length, Object.keys(sessionStorage)])).toEqual([
+    0,
+    ['dacha-journal-v2'],
+  ])
+  expect(await page.evaluate(() => sessionStorage.getItem('dacha-journal-v2'))).not.toMatch(/paused|evening/)
   await choose(page, 'crop', 'Картофель')
   await choose(page, 'place', 'Истра')
   await submit(page).click()

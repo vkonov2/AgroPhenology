@@ -30,6 +30,7 @@ export type View = {
   compare: boolean
   forecast?: Forecast
   advice: Record<string, Advice>
+  restored?: boolean
   expired?: boolean
   missing?: string[]
 }
@@ -57,10 +58,13 @@ function read(): Saved | undefined {
 }
 export function fresh(pair: Pair, calendar: Calendar, last?: Saved): View {
   const compare = last?.crop_id === pair.crop_id && last.cell_id !== pair.cell_id
+  const firstStage = calendar.layers
+    .filter((l) => l.year_offset === 0 && (l.kind === 'planting' || l.kind === 'development'))
+    .map((l) => l.start)
+    .sort()[0]
   const first =
-    calendar.mode === 'historical'
-      ? stamp(4, 5)
-      : (calendar.events.find((e) => e.kind === 'planting')?.start ?? stamp(1))
+    (calendar.mode === 'demo' && calendar.events.find((e) => e.kind === 'planting')?.start) ||
+    (firstStage && firstStage < stamp(4, 5) ? firstStage : stamp(4, 5))
   const date = compare ? last.date : first
   const saved = {
     ...pair,
@@ -100,6 +104,7 @@ export async function bootstrap(): Promise<{ catalog: Catalog; view?: View }> {
     return { catalog, view: { ...fresh(pair, cal), expired: true } }
   }
   const view = fresh(pair, cal)
+  view.restored = !!restoreId
   const expired = () => ({ catalog, view: { ...view, expired: true } })
   if (catalog.renewed) return expired()
   if (

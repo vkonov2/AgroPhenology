@@ -112,18 +112,6 @@ export type Advice = Content &
     events: Period[]
   }
 export type Choice = 'interested' | 'later'
-type EventName =
-  | 'calendar_view'
-  | 'forecast_click'
-  | 'forecast_view'
-  | 'week_open'
-  | 'disease_open'
-  | 'advice_open'
-  | 'crop_change'
-  | 'location_change'
-  | 'interest_click'
-  | 'error_view'
-
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -218,7 +206,12 @@ async function request<T>(
     if (response.status === 404) {
       const source = path === 'events' ? (body as { forecast_id?: string }).forecast_id : undefined
       const current = !source || source === displayedForecast
-      const bound = !!source || path === 'interest' || path.startsWith('recommendations?')
+      const bound =
+        !!source ||
+        path === 'interest' ||
+        path.startsWith('recommendations?') ||
+        path === 'forecast' ||
+        path.startsWith('calendar/')
       // Another tab can renew the cookie. The current visit is valid,
       // but snapshots tied to the previous visit will then return NOT_FOUND.
       if (current && (data?.error?.code === 'VISIT_EXPIRED' || (bound && data?.error?.code === 'NOT_FOUND')))
@@ -249,16 +242,20 @@ async function request<T>(
   return response.status === 204 ? (undefined as T) : response.json()
 }
 export const api = {
-  async boot() {
+  async receipt(signal?: AbortSignal) {
     let renewed = false
     let choice: Choice | undefined
     let version = 0
-    const crops = await request<Crop[]>('crops', undefined, undefined, (r) => {
+    const crops = await request<Crop[]>('crops', undefined, signal, (r) => {
       renewed = r.headers.get('X-Visit-Renewed') === '1'
       version = Number(r.headers.get('X-Choice-Version'))
       const receipt = r.headers.get('X-Visit-Choice')
       if (receipt === 'interested' || receipt === 'later') choice = receipt
     })
+    return { crops, renewed, choice, version }
+  },
+  async boot() {
+    const { crops, renewed, choice, version } = await this.receipt()
     const [places, config] = await Promise.all([request<Place[]>('locations'), request<Config>('config')])
     return { crops, places, config, renewed, choice, version }
   },
@@ -308,8 +305,6 @@ export const api = {
   disease: (id: string) => request<Disease>('diseases/' + encodeURIComponent(id)),
   advice: (forecast_id: string, week_start: string) =>
     request<Advice>('recommendations?' + new URLSearchParams({ forecast_id, week_start })),
-  interest: (forecast_id: string, choice: Choice) =>
-    request<{ saved: boolean; choice: Choice }>('interest', { forecast_id, choice }),
 }
 
 type Counter = (id: number, action: string, arg: unknown) => void
@@ -364,10 +359,6 @@ function sendGoal(name: string) {
   } catch {
     /* optional */
   }
-}
-export function track(name: EventName, crop_id?: string, forecast_id?: string) {
-  void request('events', { event_id: newRequestId(), name, crop_id, forecast_id }).catch(() => {})
-  sendGoal(name)
 }
 export function errorCode(e: unknown) {
   if (e instanceof ApiError) {

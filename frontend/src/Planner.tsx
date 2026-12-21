@@ -17,7 +17,8 @@ import {
   ApiError,
   newRequestId,
   reason,
-  track,
+  calendarFields,
+  errorCode,
   visitEnded,
   noteInteraction,
   type Pair,
@@ -42,12 +43,13 @@ import { Grid, focusDay, SeasonOverview } from './Grid'
 import { SeasonArt } from './SeasonArt'
 import { Botanical } from './Botanical'
 import { siteTitle } from './geo'
+import { track, impression, visitKey } from './analytics'
+import { useExposure } from './visibility'
 
 type Props = {
   view: View
   catalog: Catalog
   interest: VisitInterest
-  noteCalendar: (pair?: Pair) => void
   change: (pair: Pair, calendar: Calendar, prev: Saved, renewed?: boolean) => void
 }
 const media = window.matchMedia('(max-width:959px)')
@@ -64,10 +66,17 @@ function useSmallScreen() {
   }, [])
   return small
 }
-export function Planner({ view, catalog, interest, change, noteCalendar }: Props) {
-  const { pair, calendar } = view
+export function Planner({ view, catalog, interest, change }: Props) {
+  const { pair } = view
+  const [calendar, setCalendar] = useState(view.calendar)
+  const fields = calendarFields(calendar)
   const historical = calendar.mode === 'historical'
   const crop = catalog.crops.find((c) => c.crop_id === pair.crop_id)!
+  const available = crop.forecast_available
+  useLayoutEffect(() => {
+    if (!view.restored || calendar !== view.calendar)
+      impression('calendar_view', { ...calendarFields(calendar), forecast_available: available })
+  }, [calendar, view, available])
   const place = siteTitle(pair) || catalog.places.find((p) => p.cell_id === pair.cell_id)?.title
   const small = useSmallScreen()
   const [s, set] = useState(view.saved)
@@ -77,6 +86,17 @@ export function Planner({ view, catalog, interest, change, noteCalendar }: Props
   }, [forecast?.forecast_id])
   const [advice, records] = useState(view.advice)
   const [busy, wait] = useState(false)
+  const [requested, requestForecast] = useState(false)
+  const offerSeen = () => impression('forecast_available_view', fields)
+  const absentSeen = () => impression('forecast_unavailable_view', fields)
+  const offerRef = useExposure<HTMLButtonElement>(
+    available && !forecast && !busy ? calendar.calendar_id : undefined,
+    offerSeen,
+  )
+  const absentRef = useExposure<HTMLParagraphElement>(
+    !available ? calendar.calendar_id : undefined,
+    absentSeen,
+  )
   const [savedLocally, markSaved] = useState(true)
   const [pending, setPending] = useState(new Set<string>())
   const [failures, setFailures] = useState<Record<string, string>>(
@@ -141,7 +161,11 @@ export function Planner({ view, catalog, interest, change, noteCalendar }: Props
   useLayoutEffect(() => {
     if (!forecast || forecast.forecast_id !== justCalculated.current) return
     justCalculated.current = ''
-    track('forecast_view', crop.crop_id, forecast.forecast_id)
+    impression('forecast_view', {
+      ...fields,
+      forecast_id: forecast.forecast_id,
+      request_id: requestKey.current,
+    })
     if (document.querySelector('dialog[open]')) return
     if (!top) {
       const message = wrap.current?.querySelector<HTMLElement>('.empty-season')
@@ -192,7 +216,12 @@ export function Planner({ view, catalog, interest, change, noteCalendar }: Props
     resuming.current = true
     setRenewal('waiting')
     try {
-      await api.boot()
+      const catalog = await api.boot()
+      const next = await api.calendar(pair, catalog.config.mode)
+      setCalendar(next)
+      set((prev) => ({ ...prev, calendar_id: next.calendar_id }))
+      requestForecast(false)
+      interest.reset(catalog.choice, catalog.version)
       setRenewal('ready')
     } catch {
       setRenewal('failed')
@@ -202,16 +231,15 @@ export function Planner({ view, catalog, interest, change, noteCalendar }: Props
   }
   useEffect(() => {
     document.title = crop.title + ' · Календарь 2027 — Цифровая дача'
-    function onExpired(e: Event) {
+    function onExpired() {
       current.current?.abort()
-      noteCalendar()
       interest.reset()
       reset()
       expire(true)
       open(false)
       fail('')
       say('')
-      if (!(e as CustomEvent).detail.renew) void renewVisit()
+      void renewVisit()
     }
     window.addEventListener(visitEnded, onExpired)
     return () => {
@@ -224,7 +252,9 @@ export function Planner({ view, catalog, interest, change, noteCalendar }: Props
     say('')
     set((prev) => ({ ...prev, month: monthOf(date), date }))
     if (!details || (historical && !forecast)) return
-    if (forecast?.weeks.some((w) => covers(w, date))) track('week_open', crop.crop_id, forecast.forecast_id)
+    const opened = forecast?.weeks.find((w) => covers(w, date))
+    if (forecast && opened)
+      track('week_open', { ...fields, forecast_id: forecast.forecast_id, week_start: opened.start })
     if (small) open(true)
   }
   function jump(date: string, details: boolean) {
@@ -253,20 +283,42 @@ export function Planner({ view, catalog, interest, change, noteCalendar }: Props
     }))
   }
   async function calculate(retry = false) {
-    if (current.current || renewal !== 'ready') return
+    if (!available || current.current || renewal !== 'ready') return
     const ctrl = (current.current = new AbortController())
-    if (!retry) {
-      if (expired) noteCalendar(pair)
-      requestKey.current = newRequestId()
-      track('forecast_click', crop.crop_id)
-    }
+    if (!retry) requestKey.current = newRequestId()
     wait(true)
     fail('')
     say('')
     try {
-      const f = await api.calculate(pair, requestKey.current, ctrl.signal, interest.onRecalculation())
+      let active = calendar
+      // При пересчёте другая вкладка уже могла начать новый визит.
+      if (forecast && !retry) {
+        const old = visitKey()
+        const fresh = await api.receipt(ctrl.signal)
+        if (ctrl.signal.aborted) return
+        if (visitKey() !== old) {
+          reset()
+          active = await api.calendar(pair, catalog.config.mode, ctrl.signal)
+          if (ctrl.signal.aborted) return
+          interest.reset(fresh.choice, fresh.version)
+          setCalendar(active)
+          set((prev) => ({ ...prev, calendar_id: active.calendar_id }))
+        }
+      }
+      if (!retry) {
+        const scope = calendarFields(active)
+        impression('forecast_available_view', scope)
+        track('forecast_click', { ...scope, request_id: requestKey.current })
+      }
+      const f = await api.calculate(
+        pair,
+        requestKey.current,
+        ctrl.signal,
+        interest.onRecalculation(),
+        active.calendar_id,
+      )
       if (ctrl.signal.aborted) return
-      if (!matchesForecast(f, pair, calendar, crop)) throw new ApiError(503, 'SOURCE_UNAVAILABLE')
+      if (!matchesForecast(f, pair, active, crop)) throw new ApiError(503, 'SOURCE_UNAVAILABLE')
       justCalculated.current = f.forecast_id
       reset(f)
       expire(false)
@@ -283,7 +335,7 @@ export function Planner({ view, catalog, interest, change, noteCalendar }: Props
       if (ctrl.signal.aborted) return
       if (!(e instanceof ApiError && e.code === 'VISIT_EXPIRED')) {
         fail(reason(e))
-        track('error_view', crop.crop_id)
+        track('error_view', { ...fields, stage: 'forecast', error_code: errorCode(e) })
       }
     } finally {
       current.current = null
@@ -293,12 +345,23 @@ export function Planner({ view, catalog, interest, change, noteCalendar }: Props
   async function ask(f: Forecast, start: string) {
     const id = f.forecast_id
     if (inFlight.current.has(start) || advice[start]) return
+    const material = {
+      ...fields,
+      forecast_id: id,
+      issue_id: f.disease_id,
+      week_start: start,
+      context: 'historical' as const,
+    }
+    impression('advice_available_view', material)
+    track('advice_click', material)
     inFlight.current.add(start)
     setPending(new Set(inFlight.current))
     setFailures((p) => ({ ...p, [start]: '' }))
     try {
       const item = await api.advice(id, start)
       if (activeId.current !== id) return
+      if (!item.actions.length && !item.checks?.length && !item.products?.length && item.status !== 'demo')
+        throw new ApiError(503, 'SOURCE_UNAVAILABLE')
       justOpened.current = start
       records((p) => ({ ...p, [start]: item }))
       set((prev) => ({
@@ -306,12 +369,12 @@ export function Planner({ view, catalog, interest, change, noteCalendar }: Props
         opened: Array.from(new Set([...prev.opened, start])),
         layers: { ...prev.layers, prevention: true },
       }))
-      if (!s.opened.includes(start)) track('advice_open', crop.crop_id, id)
+      if (!s.opened.includes(start)) track('advice_open', { ...material, advice_id: item.advice_id })
       say('Профилактика открыта на неделю с ' + pretty(start))
     } catch (e) {
       if (activeId.current !== id) return
       setFailures((p) => ({ ...p, [start]: reason(e) }))
-      track('error_view', crop.crop_id, id)
+      track('error_view', { ...fields, forecast_id: id, stage: 'material', error_code: errorCode(e) })
     } finally {
       if (activeId.current === id) {
         inFlight.current.delete(start)
@@ -319,41 +382,78 @@ export function Planner({ view, catalog, interest, change, noteCalendar }: Props
       }
     }
   }
-  const offer = !forecast && (
-    <section className="card get-risk">
-      <div className="garden-strip" aria-hidden />
-      <div className="cta">
-        <span className="eyebrow">{historical ? 'План осмотров на 2027 год' : 'Риск заболевания'}</span>
-        <h2>{crop.disease_title}</h2>
-        <p role="status">
-          {historical
-            ? busy
-              ? 'Составляем календарь. Первый расчёт может занять до минуты.'
-              : 'По прошлым сезонам подскажем, когда стоит осмотреть растения.'
-            : 'Посмотрим, в какие недели условия повторялись в прошлые годы'}
-        </p>
-        <button className="primary" disabled={busy || renewal !== 'ready'} onClick={() => calculate()}>
-          {busy ? (
-            <>
-              <Busy />
-              Считаем…
-            </>
-          ) : (
-            <>
-              {riskAction(crop.crop_id)}
-              <ArrowRight size={19} />
-            </>
-          )}
+  const question = renewal === 'ready' && (!available || forecast) && (
+    <Interest
+      context={
+        forecast
+          ? { ...fields, forecast_id: forecast.forecast_id, answer_context: 'result' }
+          : { ...fields, answer_context: 'calendar_only' }
+      }
+      state={interest}
+    />
+  )
+  const offer = !available ? (
+    <section className="card reference-offer">
+      <p ref={absentRef}>Для этой культуры пока доступен только справочный календарь.</p>
+      {requested ? (
+        <p role="status">Спасибо! Мы учтём ваш интерес.</p>
+      ) : (
+        <button
+          className="secondary"
+          disabled={renewal !== 'ready'}
+          onClick={() => {
+            absentSeen()
+            track('forecast_request_interest', fields)
+            requestForecast(true)
+          }}
+        >
+          Мне нужен расчёт для этой культуры
         </button>
-        {error && <Failure message={error} retry={() => calculate(true)} />}
-      </div>
+      )}
     </section>
+  ) : (
+    !forecast && (
+      <section className="card get-risk">
+        <div className="garden-strip" aria-hidden />
+        <div className="cta">
+          <span className="eyebrow">{historical ? 'План осмотров на 2027 год' : 'Риск заболевания'}</span>
+          <h2>{crop.disease_title}</h2>
+          <p role="status">
+            {historical
+              ? busy
+                ? 'Составляем календарь. Первый расчёт может занять до минуты.'
+                : 'По прошлым сезонам подскажем, когда стоит осмотреть растения.'
+              : 'Посмотрим, в какие недели условия повторялись в прошлые годы'}
+          </p>
+          <button
+            ref={offerRef}
+            className="primary"
+            disabled={busy || renewal !== 'ready'}
+            onClick={() => calculate()}
+          >
+            {busy ? (
+              <>
+                <Busy />
+                Считаем…
+              </>
+            ) : (
+              <>
+                {riskAction(crop.crop_id)}
+                <ArrowRight size={19} />
+              </>
+            )}
+          </button>
+          {error && <Failure message={error} retry={() => calculate(true)} />}
+        </div>
+      </section>
+    )
   )
   const details = (
     <>
       {(!historical || forecast) && (
         <Details
           key={forecast?.forecast_id}
+          calendar={calendar}
           date={s.date}
           crop={crop}
           activities={events}
@@ -368,7 +468,7 @@ export function Planner({ view, catalog, interest, change, noteCalendar }: Props
           }}
         />
       )}
-      {!small && forecast && <Interest f={forecast} state={interest} />}
+      {!small && question}
     </>
   )
   const weekAction = small && forecast && (
@@ -460,7 +560,8 @@ export function Planner({ view, catalog, interest, change, noteCalendar }: Props
           ) : renewal === 'failed' ? (
             <Failure message="Не удалось восстановить доступ к календарю." retry={renewVisit} />
           ) : (
-            'Время визита истекло. Культура и место сохранены. Рассчитайте риск ещё раз.'
+            'Время визита истекло. Культура и место сохранены.' +
+            (available ? ' Рассчитайте риск ещё раз.' : '')
           )}
         </div>
       )}
@@ -478,10 +579,10 @@ export function Planner({ view, catalog, interest, change, noteCalendar }: Props
             select={select}
             setLayer={(k) => set((p) => ({ ...p, layers: { ...p.layers, [k]: !p.layers[k] } }))}
           />
-          {small && forecast && (
+          {small && (
             <>
               {!historical && weekAction}
-              <Interest f={forecast} state={interest} />
+              {question}
             </>
           )}
           {forecast && (

@@ -1,0 +1,17 @@
+.reference-offer {
+  padding: 18px 22px;
+  line-height: 1.45;
+  display: grid;
+  gap: 12px;
+}
+.reference-offer .secondary {
+  font-size: 15px;
+}
+@media (max-width: 720px) {
+  .reference-offer {
+    font-size: 14px;
+    text-align: center;
+    padding: 12px;
+    gap: 8px;
+  }
+}
