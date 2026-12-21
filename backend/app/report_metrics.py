@@ -193,6 +193,21 @@ class Visit:
 
         # До выдачи calendar_id используем только явные ключи попыток.
         flows = {key(e, FLOW) for e in self.events if e.get("flow_id") and self.crop(e) and keep(e)}
+        # Форму показываем один раз за визит. После редактирования выбранной
+        # пары она остаётся началом пути, только если отправка была в той же
+        # вкладке. Остальные ранние действия между попытками не переносим.
+        form_tabs = {
+            form["tab_id"]
+            for form, _ in linked(
+                (e for e in self.events if e["name"] == "landing_view"),
+                (
+                    e
+                    for e in self.events
+                    if e["name"] == "calendar_click" and key(e, FLOW) in flows and match(e)
+                ),
+                TAB,
+            )
+        }
 
         def match_early(e):
             return not self.crop(e) or match(e)
@@ -200,7 +215,9 @@ class Visit:
         events = [
             e
             for e in self.events
-            if keep(e) or (key(e, FLOW) in flows and not e.get("calendar_id") and match_early(e))
+            if keep(e)
+            or (key(e, FLOW) in flows and not e.get("calendar_id") and match_early(e))
+            or (e["name"] == "landing_view" and e["tab_id"] in form_tabs)
         ]
         snaps = {k: v for k, v in self.forecasts.items() if keep(v)}
         answers = [a for a in self.answers if keep(a)]
@@ -208,7 +225,8 @@ class Visit:
 
 
 # Для цепочки до календаря обязателен ключ попытки, затем добавляется календарь.
-FLOW = ("tab_id", "flow_id")
+TAB = ("tab_id",)
+FLOW = (*TAB, "flow_id")
 CAL = (*FLOW, "calendar_id")
 RESULT = (*CAL, "forecast_id")
 REQUEST = (*CAL, "request_id")
@@ -336,15 +354,23 @@ class Totals:
             flags.add("request_without_view")
         if len(shown) < len(results) or len(following(supported, verified)) < len(results):
             flags.add("broken_link")
-        self.mark("calendar", forms, following(forms, calendars, FLOW))
+        # landing_view уникален за визит, flow_id у каждой правки новый.
+        # Для перехода между попытками нужен явный calendar_click после формы
+        # в той же вкладке и показ именно этой культуры в том же flow_id.
+        submitted = following(forms, ev["calendar_click"], TAB)
+        starts = following(forms, calendars, FLOW) + following(
+            submitted, calendars, (*FLOW, "crop_id")
+        )
+        opened = {key(c, CAL) for c in starts}
+        self.mark("calendar", forms, opened)
         self.mark("forecast_availability", supported, following(supported, available))
         self.mark("forecast_demand", available, following(available, clicks))
         self.mark("forecast_success", clicks, shown)
         self.mark("calendar_result", supported, following(supported, verified))
-        # Действия проходят в том же порядке и в одной и той же попытке.
-        form_calendars = following(forms, supported, FLOW)
+        # От показа календаря до результата попытка уже не может меняться.
+        form_calendars = [c for c in supported if key(c, CAL) in opened]
         triggered = following(form_calendars, clicks)
-        pairs = list(linked(forms, following(triggered, verified, REQUEST), FLOW))
+        pairs = list(linked(forms, following(triggered, verified, REQUEST), TAB))
         self.mark("activation", forms, pairs)
         if pairs:
             start, result = min(pairs, key=lambda pair: pair[1]["seq"])
@@ -358,7 +384,7 @@ class Totals:
             else:
                 self.counts["time_excluded"] += 1
                 flags.add("broken_link")
-        self.mark("calendar_only", forms, following(forms, unsupported, FLOW))
+        self.mark("calendar_only", forms, any(key(c, CAL) in opened for c in unsupported))
         unavailable = ev["forecast_unavailable_view"]
         self.mark(
             "forecast_requested",

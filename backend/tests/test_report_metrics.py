@@ -256,6 +256,49 @@ def test_attribution_never_moves_answer_or_early_exit_to_other_crop():
     assert not sample(1).subset(context="reference").answers
 
 
+def test_result_only_on_second_attempt_requires_a_real_submit_in_the_form_tab():
+    visit = sample(2)
+    first, second = [e for e in visit.events if e["name"] == "forecast_view"]
+    # Первая попытка закончилась без результата. После редактирования flow_id
+    # меняется. Форма по контракту показывается в журнале один раз за визит.
+    visit.events.remove(first)
+    del visit.forecasts[first["forecast_id"]]
+    visit.events.reverse()
+    for selected in (visit, visit.subset("potato"), visit.subset(model=True)):
+        data = measure(selected)
+        assert data["stages"]["landing_view"] == {"events": 1, "visits": 1}
+        assert data["metrics"]["path"]["activation"]["share"] == 1
+        assert data["timing"]["seconds_p50"] == second["seq"] - 1
+    assert measure(visit.subset("apple"))["metrics"]["path"]["activation"]["share"] == 0
+
+    submit = next(
+        e for e in visit.events
+        if e["name"] == "calendar_click" and e["flow_id"] == second["flow_id"]
+    )
+    submit["crop_id"] = "apple"
+    assert measure(visit)["metrics"]["path"]["activation"]["share"] == 0
+    submit["crop_id"] = "potato"
+    other_tab = uuid4()
+    for e in visit.events:
+        if e["flow_id"] == second["flow_id"]:
+            e["tab_id"] = other_tab
+    assert measure(visit)["metrics"]["path"]["activation"]["share"] == 0
+    assert measure(visit.subset("potato"))["stages"]["landing_view"]["visits"] == 0
+
+
+def test_calendar_only_after_an_attempt_with_a_model_and_no_new_form():
+    visit = sample(2)
+    _, cid = visit.calendars
+    visit.calendars[cid]["forecast_available"] = False
+    for event in visit.events:
+        if event.get("calendar_id") == cid and event["name"] == "calendar_view":
+            event["forecast_available"] = False
+            visit.events = visit.events[:event["seq"]]
+            break
+    assert measure(visit)["metrics"]["path"]["calendar_only"]["share"] == 1
+    assert measure(visit.subset(model=False))["metrics"]["path"]["calendar"]["share"] == 1
+
+
 def test_empty():
     assert measure()["metrics"]["path"]["activation"]["share"] is None
 

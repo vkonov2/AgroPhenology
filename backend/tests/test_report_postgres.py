@@ -29,6 +29,13 @@ def test_period_and_legacy(ready):
     assert pilot["counts"]["visits"] == 5
     assert pilot["counts"]["forecasts"] == 3
     assert pilot["by_crop"]["potato"]["forecast_view"] == 2
+    assert pilot["by_crop"]["potato"]["activation"]["count"] == 2
+    assert pilot["by_crop"]["potato"]["activation"]["base"] == 2
+    assert not pilot["diagnostics"]["no_form"]
+    potatoes = report.snapshot(report.ReportFilters(crop_id="potato"))
+    assert potatoes["metrics"]["path"]["activation"] == pilot["by_crop"]["potato"]["activation"]
+    assert potatoes["timing"]["included"] == 2
+    assert not potatoes["diagnostics"]["no_form"]
     assert pilot["by_crop"]["unknown"]["visits"] == 1
     assert pilot["by_source"]["forum"]["visits"] == 2
     assert pilot["by_source"]["garden"]["visits"] == 3
