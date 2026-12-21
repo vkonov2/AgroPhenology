@@ -40,6 +40,7 @@ import { persist, type Catalog, type Saved, type View } from './session'
 import { Dialog, DemoBadge, PairForm, Failure, Busy, LiveMessage, canAnimate, openDialogFrom } from './shared'
 import { Details, Interest, type VisitInterest } from './Details'
 import { Grid, focusDay, SeasonOverview } from './Grid'
+import { SeasonDates, ReferencePlan } from './Reference'
 import { SeasonArt } from './SeasonArt'
 import { Botanical } from './Botanical'
 import { siteTitle } from './geo'
@@ -152,7 +153,10 @@ export function Planner({ view, catalog, interest, change }: Props) {
   }, [error, historical])
   const week = forecast?.weeks.find((w) => covers(w, s.date))
   const top = forecast && firstSignal(forecast.weeks)
-  const events = historical ? [] : [...calendar.events, ...Object.values(advice).flatMap((a) => a.events)]
+  const events = [
+    ...(!historical && available ? calendar.events : []),
+    ...Object.values(advice).flatMap((a) => a.events ?? []),
+  ]
   useLayoutEffect(() => {
     markSaved(persist({ ...s, choice: interest.choice }))
   }, [s, interest.choice])
@@ -251,7 +255,7 @@ export function Planner({ view, catalog, interest, change }: Props) {
   function select(date: string, details: boolean) {
     say('')
     set((prev) => ({ ...prev, month: monthOf(date), date }))
-    if (!details || (historical && !forecast)) return
+    if (!details) return
     const opened = forecast?.weeks.find((w) => covers(w, date))
     if (forecast && opened)
       track('week_open', { ...fields, forecast_id: forecast.forecast_id, week_start: opened.start })
@@ -450,7 +454,7 @@ export function Planner({ view, catalog, interest, change }: Props) {
   )
   const details = (
     <>
-      {(!historical || forecast) && (
+      {((!historical && available) || forecast) && (
         <Details
           key={forecast?.forecast_id}
           calendar={calendar}
@@ -469,6 +473,9 @@ export function Planner({ view, catalog, interest, change }: Props) {
         />
       )}
       {!small && question}
+      {(historical || !available) && (
+        <ReferencePlan calendar={calendar} date={s.date} dayOnly={small} layers={s.layers} />
+      )}
     </>
   )
   const weekAction = small && forecast && (
@@ -532,7 +539,9 @@ export function Planner({ view, catalog, interest, change }: Props) {
           />
         </Dialog>
       )}
-      {!historical && (
+      {historical || !available ? (
+        <SeasonDates calendar={calendar} jump={(d) => jump(d, false)} />
+      ) : (
         <div className="season-summary">
           {calendar.events.map((e) => (
             <button key={e.kind} className={e.kind} onClick={() => jump(e.start, false)}>
@@ -570,6 +579,8 @@ export function Planner({ view, catalog, interest, change }: Props) {
         <div className="calendar-column" data-results={historical && forecast ? 'risk' : undefined}>
           <Grid
             historical={historical}
+            reference={calendar.layers}
+            available={available}
             weekAction={historical && weekAction}
             markDemo={small && calendar.mode === 'demo'}
             weeks={forecast?.weeks}
@@ -585,6 +596,10 @@ export function Planner({ view, catalog, interest, change }: Props) {
               {question}
             </>
           )}
+          {small && (historical || !available) && (
+            <ReferencePlan calendar={calendar} date={s.date} layers={s.layers} />
+          )}
+          {!historical && available && <ReferencePlan calendar={calendar} date={s.date} layers={s.layers} />}
           {forecast && (
             <section
               className="jump-list card"

@@ -15,3 +15,326 @@
     gap: 8px;
   }
 }
+.season-plan {
+  margin-bottom: 18px;
+  color: var(--muted);
+  font-size: 15px;
+}
+.season-plan p + p {
+  margin-top: 4px;
+  font-weight: 580;
+}
+.season-pairs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 14px;
+}
+.season-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: 20px;
+  border: 1px solid var(--line);
+  background: linear-gradient(115deg, #e7f2d2, #f4f8e9);
+  color: var(--ink);
+}
+.season-item.harvest {
+  background: linear-gradient(115deg, #f9edcd, #fff8eb);
+}
+.evening .season-item {
+  background: linear-gradient(115deg, #21463e, #1c3e45);
+}
+.evening .season-item.harvest {
+  background: linear-gradient(115deg, #484736, #3c4239);
+}
+.season-heading,
+.reference :is(h3, h4) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  line-height: 1.26;
+  color: var(--forest);
+  font-weight: 650;
+}
+.season-heading svg,
+.season-options svg,
+.reference svg {
+  flex: none;
+}
+.season-options {
+  display: grid;
+  flex: 1;
+  gap: 4px;
+}
+.season-options button {
+  justify-content: space-between;
+  padding: 7px 10px;
+  min-height: 37px;
+  border-radius: 11px;
+  font-weight: 470;
+  text-align: left;
+  line-height: 1.28;
+  background: color-mix(in srgb, var(--surface) 66%, transparent);
+}
+.season-options small {
+  font-size: 13px;
+}
+.season-options button:hover {
+  background: var(--surface);
+}
+.season-options strong {
+  font-weight: 635;
+}
+.reference {
+  padding: 20px;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.reference h3 {
+  font-size: 18px;
+  letter-spacing: -0.02em;
+}
+.reference :is(.reference-group, .care-info),
+.reference > p {
+  margin-top: 15px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.reference h4 {
+  font-size: 14px;
+}
+.reference .care-info {
+  padding-top: 6px;
+}
+.care-info .disclosure {
+  font-size: 15px;
+  min-height: 44px;
+  padding: 8px 0;
+}
+.care-info .disclosure + ul {
+  margin-top: 0;
+}
+.period-list {
+  list-style: none;
+  padding: 0;
+  margin: 9px 0 0;
+}
+.period-list li + li {
+  margin-top: 10px;
+}
+.period-list strong {
+  font-weight: 600;
+}
+.period-list small {
+  display: block;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.44;
+}
+.reference > p {
+  color: var(--muted);
+}
+.sheet .reference {
+  background: none;
+  border: none;
+  padding: 4px 0;
+  box-shadow: none;
+}
+.sheet .details + .reference {
+  margin-top: 14px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+}
+.detailed-calendar .layer-switch .layers {
+  display: none;
+}
+.layer-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.layer-list .layer span {
+  min-height: 38px;
+  font-size: 13px;
+  padding: 7px 9px;
+}
+.detailed-calendar .layer-list .layer input:checked + span {
+  color: var(--ink);
+  background: var(--tile);
+  border-color: var(--line);
+}
+.detailed-calendar {
+  --plant: #33854d;
+  --grow: #7657aa;
+  --pick: #b16b04;
+  --care: #186a9d;
+  --watch: #b93857;
+}
+.evening .detailed-calendar {
+  --plant: #98d795;
+  --grow: #d4adff;
+  --pick: #ffce6f;
+  --care: #7fc8ff;
+  --watch: #ff97ad;
+}
+.detailed-calendar .planting {
+  --shade: var(--plant);
+}
+.detailed-calendar .development {
+  --shade: var(--grow);
+}
+.detailed-calendar .harvest {
+  --shade: var(--pick);
+}
+.detailed-calendar .care {
+  --shade: var(--care);
+}
+.detailed-calendar .observation {
+  --shade: var(--watch);
+}
+.layer-list .layer input:checked + span svg:first-child {
+  color: var(--shade, var(--green));
+}
+.detailed-calendar .day {
+  padding-bottom: 7px;
+}
+.detailed-calendar .day-label {
+  height: 30px;
+  width: 33px;
+  border-radius: 10px;
+}
+.date-markers {
+  position: absolute;
+  bottom: 1px;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  gap: 3px;
+  pointer-events: none;
+}
+:is(.date-markers, .layer-list) i {
+  width: 6px;
+  height: 6px;
+  background: var(--shade);
+  border-radius: 50%;
+}
+:is(.date-markers, .layer-list) i.observation {
+  border: 1.5px solid var(--shade);
+  background: transparent;
+}
+:is(.date-markers, .layer-list) i.harvest {
+  border-radius: 1px;
+}
+:is(.date-markers, .layer-list) i.development {
+  border-radius: 1px;
+  transform: rotate(45deg) scale(0.8);
+}
+:is(.date-markers, .layer-list) i.care {
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+@media (min-width: 960px) {
+  .columns:has(.reference) aside {
+    padding-bottom: 12px;
+  }
+}
+@media (max-width: 1150px) {
+  .season-item {
+    display: grid;
+    grid-template-columns: 1fr;
+    align-content: start;
+  }
+}
+@media (max-width: 959px) {
+  .season-plan {
+    margin-bottom: 12px;
+    font-size: 14px;
+  }
+  .detailed-calendar .layer-switch .layers {
+    display: flex;
+    justify-content: space-between;
+    padding-block: 6px;
+  }
+  .layer-toggle {
+    min-height: 42px;
+    padding: 5px 12px;
+    gap: 5px;
+    font-size: 14px;
+  }
+  .layer-toggle[aria-expanded='true'] svg:last-child {
+    transform: rotate(180deg);
+  }
+  .layer-list[data-open='false'] {
+    display: none;
+  }
+  .detailed-calendar .layer-list .layer span svg:first-child {
+    display: block;
+  }
+  .detailed-calendar .layer-list .layer {
+    flex: 0 1 auto;
+  }
+  .detailed-calendar .layer-list .layer span {
+    min-height: 40px;
+  }
+  .layer-switch .layer-toggle {
+    margin-left: auto;
+  }
+}
+@media (max-width: 640px) {
+  .season-plan {
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  .season-pairs {
+    gap: 7px;
+    margin-top: 10px;
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .season-item {
+    flex: 1 1 148px;
+    padding: 10px 7px;
+    border-radius: 15px;
+    gap: 7px;
+    min-width: 0;
+  }
+  .season-heading {
+    gap: 5px;
+    font-size: 13px;
+    padding: 0 3px;
+  }
+  .season-heading svg {
+    width: 17px;
+  }
+  .season-options button {
+    font-size: 13px;
+    padding: 7px;
+    gap: 2px;
+    min-height: 42px;
+  }
+  .season-options svg {
+    width: 14px;
+  }
+  .season-options small {
+    font-size: 12px;
+  }
+  .reference {
+    padding: 16px;
+  }
+}
+
+.period-list li[data-selected] {
+  border-left: 3px solid var(--green);
+  padding-left: 9px;
+}
+.layer-list i {
+  flex: none;
+}
+.layer-list input:not(:checked) + span i {
+  opacity: 0.42;
+}

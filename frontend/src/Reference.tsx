@@ -1,0 +1,179 @@
+import { useState } from 'react'
+import {
+  CalendarDays,
+  ChevronDown,
+  ChevronRight,
+  Eye,
+  Flower2,
+  Leaf,
+  ShoppingBasket,
+  Sprout,
+} from 'lucide-react'
+import { type Calendar, calendarFields } from './api'
+import { type CalendarLayer, type LayerKind } from './catalog'
+import { track } from './analytics'
+import { dayOf, monthOf, months, pretty, range } from './dates'
+import type { Layers } from './session'
+
+export const groups = {
+  planting: { label: 'Посев и посадка', Icon: Sprout },
+  development: { label: 'Развитие', Icon: Flower2 },
+  harvest: { label: 'Сбор', Icon: ShoppingBasket },
+  care: { label: 'Уход', Icon: Leaf },
+  observation: { label: 'Периоды наблюдения', Icon: Eye },
+}
+const order = Object.keys(groups) as LayerKind[]
+const lowercase = (date: string) => months[monthOf(date) - 1].toLowerCase()
+const genitive = (date: string) => pretty(date).split(' ')[1]
+
+function periodText(row: CalendarLayer) {
+  const { start, end, precision } = row
+  if (precision === 'с указанной даты') return 'с ' + pretty(start)
+  if (precision === 'дни') return range(start, end)
+  const [a, b = a] = precision.split(' — ')
+  function boundary(date: string, label: string) {
+    if (label === 'месяц') return lowercase(date)
+    if (label === 'декада') return Math.min(3, Math.ceil(dayOf(date) / 10)) + '-я декада ' + genitive(date)
+    if (label.endsWith(' месяца')) return label.replace('месяца', genitive(date))
+    return pretty(date)
+  }
+  const left = boundary(start, a)
+  const right = boundary(end, b)
+  return left === right ? left : left + ' – ' + right
+}
+
+export function SeasonDates({ calendar, jump }: { calendar: Calendar; jump: (date: string) => void }) {
+  const earlier = calendar.layers.find((e) => e.year_offset === -1 && e.kind === 'planting')
+  return (
+    <section className="season-plan" aria-label="Основные сроки">
+      <p>{calendar.applicability}</p>
+      {earlier && <p>К урожаю 2027 года посадку планировали на {periodText(earlier)} 2026 года.</p>}
+      <div className="season-pairs">
+        {(['planting', 'harvest'] as const).map((kind) => {
+          const { Icon, label } = groups[kind]
+          const rows = calendar.layers
+            .filter((e) => e.year_offset === 0 && e.kind === kind)
+            .sort((a, b) => a.start.localeCompare(b.start))
+          return (
+            <div key={kind} className={'season-item ' + kind}>
+              <div className="season-heading">
+                <Icon size={20} />
+                {kind === 'harvest' ? 'Сбор урожая' : label}
+              </div>
+              <div className="season-options">
+                {rows.map((row, i) => (
+                  <button type="button" key={i} onClick={() => jump(row.start)}>
+                    <span>
+                      {row.variant && <small>{row.variant} · </small>}
+                      {kind === 'planting' && rows.length > 1 && row.phase_id !== 'tree_planting' && (
+                        <small>{row.title} · </small>
+                      )}
+                      <strong>{periodText(row)}</strong>
+                    </span>
+                    <ChevronRight size={17} />
+                  </button>
+                ))}
+              </div>
+            </div>
+          )
+        })}
+      </div>
+    </section>
+  )
+}
+
+function PeriodRows({ rows, selected }: { rows: CalendarLayer[]; selected?: string }) {
+  return (
+    <ul className="period-list">
+      {rows.map((l, i) => (
+        <li key={i} data-selected={(selected && l.start <= selected && selected <= l.end) || undefined}>
+          <strong>{l.title}</strong>
+          {l.variant && <span> · {l.variant}</span>}
+          <small>
+            {periodText(l)}
+            {l.condition && <> · {l.condition}</>}
+          </small>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function Care({ rows, calendar }: { rows: CalendarLayer[]; calendar: Calendar }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="care-info">
+      <button
+        className="disclosure"
+        aria-expanded={open}
+        onClick={() => {
+          if (!open) track('care_open', calendarFields(calendar))
+          setOpen(!open)
+        }}
+      >
+        <Leaf size={17} />
+        Уход и подкормки
+        <ChevronDown size={16} />
+      </button>
+      {open && <PeriodRows rows={rows} />}
+    </div>
+  )
+}
+
+export function ReferencePlan({
+  calendar,
+  date,
+  layers,
+  dayOnly = false,
+}: {
+  calendar: Calendar
+  date: string
+  layers: Layers
+  dayOnly?: boolean
+}) {
+  const month = monthOf(date)
+  const rows = calendar.layers.filter(
+    (l) =>
+      l.year_offset === 0 &&
+      (dayOnly ? l.start <= date && date <= l.end : monthOf(l.start) <= month && month <= monthOf(l.end)),
+  )
+  const active = rows.filter((l) => layers[l.kind])
+  const withoutDates = calendar.issues.filter(
+    (issue) => !calendar.layers.some((l) => l.issue_id === issue.issue_id),
+  )
+  return (
+    <section className="card reference" key={dayOnly ? date : month} aria-label="Справочный календарь">
+      <h3>
+        <CalendarDays size={20} />
+        {dayOnly ? pretty(date) : months[month - 1]} · {dayOnly ? 'работы на день' : 'план на месяц'}
+      </h3>
+      {!active.length && (
+        <p>
+          {rows.length
+            ? 'Метки этого периода скрыты. Включите слои календаря.'
+            : 'На этот период работ в календаре нет.'}
+        </p>
+      )}
+      {order.map((kind) => {
+        const entries = active.filter((l) => l.kind === kind)
+        if (!entries.length) return null
+        if (kind === 'care') return <Care key={kind} calendar={calendar} rows={entries} />
+        const { Icon, label } = groups[kind]
+        return (
+          <div key={kind} className={'reference-group ' + kind}>
+            <h4>
+              <Icon size={16} />
+              {label}
+            </h4>
+            <PeriodRows rows={entries} selected={dayOnly ? undefined : date} />
+          </div>
+        )
+      })}
+      {!!withoutDates.length && !dayOnly && layers.observation && (
+        <p className="no-dates">
+          Без привязки к датам · {withoutDates.map((issue) => issue.title).join(', ')}
+        </p>
+      )}
+    </section>
+  )
+}

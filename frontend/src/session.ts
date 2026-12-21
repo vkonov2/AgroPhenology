@@ -12,7 +12,15 @@ import {
 import { monthOf, stamp, dayOf, signal } from './dates'
 import { center, siteOf, siteKey } from './geo'
 
-export const defaultLayers = { planting: true, harvest: true, risk: true, prevention: true }
+export const defaultLayers = {
+  planting: true,
+  development: true,
+  harvest: true,
+  care: true,
+  observation: true,
+  risk: true,
+  prevention: true,
+}
 export type Layers = typeof defaultLayers
 export type Saved = Pair & {
   calendar_id: string

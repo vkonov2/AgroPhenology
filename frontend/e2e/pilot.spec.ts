@@ -87,3 +87,33 @@ test('Журнал повторяет 429 с тем же телом и не по
   expect(sent('crop_selected')[0]).toEqual(sent('crop_selected')[1])
   expect(log.events()).not.toContain('error_view')
 })
+for (const width of [360, 768, 1440]) {
+  test('Периоды через границу года, синонимы и клавиатура · ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto('/')
+    await choose(page, 'crop', 'Чеснок озимый', 'озимый   чеснок')
+    await choose(page, 'place', 'Москва')
+    await submit(page).press('Enter')
+    await expect(page.locator('.season-plan')).toContainText('2026 года')
+    await expect(page.locator('.season-plan')).toContainText('К урожаю 2028 года')
+    await page.locator('.season-item.planting button').press('Enter')
+    await expect(page.locator('[data-date="2027-09-25"]')).toBeFocused()
+    await expect(page.locator('[data-date="2027-09-25"] .date-markers .planting')).toHaveCount(1)
+    if (width < 960) await button(page, 'Слои').press('Enter')
+    const box = page.getByRole('checkbox', { name: 'Посев и посадка' })
+    await box.press('Space')
+    await expect(box).not.toBeChecked()
+    await expect(page.locator('.date-markers .planting')).toHaveCount(0)
+    await button(page, 'Изменить').click()
+    await choose(page, 'crop', 'Перец')
+    await submit(page).press('Enter')
+    await expect(page.locator('.season-plan')).toContainText('20 февраля – 10 марта')
+    await expect(page.locator('.pair')).toContainText('Москва')
+    await expect(page.getByLabel('Месяц', { exact: true })).toHaveValue('2')
+    await page.locator('[data-date="2027-02-20"]').press('Enter')
+    await expect(page.locator(width < 960 ? 'dialog .reference' : '.reference')).toContainText(
+      'Посев на рассаду',
+    )
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+  })
+}

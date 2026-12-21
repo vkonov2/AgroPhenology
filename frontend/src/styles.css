@@ -872,7 +872,7 @@ dialog .fields {
 .level,
 .interest h3,
 .added,
-.observation h4,
+.details .observation h4,
 .sources {
   display: flex;
   align-items: center;
@@ -1466,7 +1466,7 @@ figcaption {
   align-items: center;
   gap: 3px;
 }
-.observation {
+.details .observation {
   padding: 1px 16px 16px;
   background: #eff6e8;
   border-radius: 15px;
@@ -2749,7 +2749,7 @@ input::placeholder {
   color: #ffe0a2;
   background: #614726;
 }
-.evening .observation {
+.evening .details .observation {
   background: #174538;
 }
 .evening .links button {

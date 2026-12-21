@@ -11,8 +11,11 @@ import {
   Sprout,
   TriangleAlert,
   CircleDashed,
+  Layers3,
 } from 'lucide-react'
 import type { Week, Period } from './api'
+import type { CalendarLayer, LayerKind } from './catalog'
+import { groups } from './Reference'
 import type { Layers } from './session'
 import { DemoBadge, canAnimate } from './shared'
 import {
@@ -113,6 +116,8 @@ type Props = {
   date: string
   layers: Layers
   events: Period[]
+  reference: CalendarLayer[]
+  available: boolean
   weeks?: Week[]
   setLayer: (k: keyof Layers) => void
   select: (date: string, open: boolean) => void
@@ -135,6 +140,8 @@ export function Grid({
   date,
   layers,
   events,
+  available,
+  reference,
   weeks,
   setLayer,
   select,
@@ -143,6 +150,7 @@ export function Grid({
   weekAction,
 }: Props) {
   const month = monthOf(date)
+  const [showLayers, expand] = useState(false)
   const [direction, setDirection] = useState(1)
   const touch = useRef<{ x: number; y: number } | null>(null)
   const calendar = useRef<HTMLElement>(null)
@@ -167,7 +175,9 @@ export function Grid({
     return () => observer.disconnect()
   }, [])
   const rows = rowsFor(month)
-  const work = events.filter((e) => layers[e.kind])
+  const referenceMode = historical || !available
+  const markers = referenceMode ? reference.filter((e) => e.year_offset === 0) : []
+  const work = [...events, ...markers].filter((e) => layers[e.kind])
   const move = (where: number) => {
     if (where < 1 || where > 12 || where === month) return
     setDirection(where > month ? 1 : -1)
@@ -201,7 +211,7 @@ export function Grid({
   return (
     <section
       ref={calendar}
-      className="grid-card card"
+      className={'grid-card card' + (referenceMode ? ' detailed-calendar' : '')}
       aria-label={historical ? 'Календарь осмотров' : 'Календарь работ'}
     >
       <div className="month-control" ref={heading}>
@@ -229,7 +239,8 @@ export function Grid({
         <div className="year-rail" role="group" aria-label="Быстрый переход по году">
           {months.map((m, i) => {
             const num = i + 1
-            const inMonth = (p: Period | Week) => monthOf(p.start) <= num && monthOf(p.end) >= num
+            const inMonth = (p: Period | Week | CalendarLayer) =>
+              monthOf(p.start) <= num && monthOf(p.end) >= num
             const jobs = work.filter(inMonth).map((e) => e.title)
             const risk = layers.risk && weeks?.some((w) => signal(w) && inMonth(w))
             const title = [m + ' 2027', ...jobs, ...(risk ? ['Есть сигнал'] : [])].join(' · ')
@@ -274,15 +285,65 @@ export function Grid({
           </button>
         </div>
       </div>
-      {(!historical || weeks) && (
+      {referenceMode ? (
+        <div className="layer-switch">
+          <div className="layers">
+            {weekAction}
+            <button
+              className="secondary layer-toggle"
+              type="button"
+              aria-expanded={showLayers}
+              onClick={() => expand(!showLayers)}
+            >
+              <Layers3 size={17} />
+              Слои
+              <ChevronDown size={15} />
+            </button>
+          </div>
+          <div className="layer-list" data-open={showLayers} role="group" aria-label="Слои календаря">
+            {(Object.keys(groups) as LayerKind[]).map((k) => {
+              const { label } = groups[k]
+              return (
+                <label key={k} className={'layer ' + k}>
+                  <input type="checkbox" checked={layers[k]} onChange={() => setLayer(k)} />
+                  <span>
+                    <i aria-hidden className={k} />
+                    {label}
+                    <Check size={14} />
+                  </span>
+                </label>
+              )
+            })}
+            {weeks && (
+              <label className="layer risk">
+                <input type="checkbox" checked={layers.risk} onChange={() => setLayer('risk')} />
+                <span>
+                  <AlertCircle size={16} />
+                  По архиву погоды
+                  <Check size={14} />
+                </span>
+              </label>
+            )}
+            {events.some((e) => e.kind === 'prevention') && (
+              <label className="layer prevention">
+                <input type="checkbox" checked={layers.prevention} onChange={() => setLayer('prevention')} />
+                <span>
+                  <Eye size={16} />
+                  Осмотры
+                  <Check size={14} />
+                </span>
+              </label>
+            )}
+          </div>
+        </div>
+      ) : (
         <div
           className="layers"
           role="group"
           aria-label={weekAction ? 'Выбранная неделя и риск' : 'Слои календаря'}
         >
           {weekAction}
-          {(Object.keys(kinds) as (keyof Layers)[]).map((k) => {
-            if (historical && k !== 'risk') return null
+          {(Object.keys(kinds) as (keyof typeof kinds)[]).map((k) => {
             const Icon = kinds[k]
             const disabled =
               k === 'risk' ? !weeks : k === 'prevention' && !events.some((e) => e.kind === 'prevention')
@@ -306,7 +367,7 @@ export function Grid({
                 />
                 <span>
                   <Icon size={16} />
-                  {historical && !weekAction ? 'Недели риска' : labels[k]}
+                  {labels[k]}
                   <Check size={14} />
                 </span>
               </label>
@@ -347,9 +408,11 @@ export function Grid({
                   if (!day) return <span key={j} />
                   const scheduled = events.filter((e) => covers(e, day))
                   const tasks = scheduled.filter((e) => layers[e.kind])
+                  const referenceDay = markers.filter((e) => e.start <= day && day <= e.end && layers[e.kind])
                   const names = [
                     pretty(day) + ' 2027 года',
                     weekdays[j],
+                    ...referenceDay.map((e) => e.title),
                     ...scheduled.map((e) => e.title + (layers[e.kind] ? '' : ' (метка скрыта)')),
                   ]
                   if (week) names.push(levelText[week.level])
@@ -384,6 +447,13 @@ export function Grid({
                           </span>
                         )
                       })}
+                      {!!referenceDay.length && (
+                        <span className="date-markers" aria-hidden>
+                          {[...new Set(referenceDay.map((e) => e.kind))].map((kind) => (
+                            <i key={kind} className={kind} />
+                          ))}
+                        </span>
+                      )}
                       <span className="day-label">{dayOf(day)}</span>
                     </button>
                   )
@@ -437,12 +507,12 @@ export function Grid({
         !layers.risk ||
         !weeks.some((w) => monthOf(w.start) === month || monthOf(w.end) === month)) && (
         <p className="legend">
-          {historical
+          {referenceMode
             ? !weeks
-              ? 'После расчёта под неделями появятся цветные полосы.'
+              ? 'Выберите дату, чтобы посмотреть работы на день.'
               : !layers.risk
                 ? 'Включите показ риска, чтобы увидеть подсказки.'
-                : 'Для этого месяца нет оценки.'
+                : 'Вне периода расчёта.'
             : work.some((e) => monthOf(e.start) <= month && monthOf(e.end) >= month)
               ? 'Выберите дату, чтобы посмотреть работы на день.'
               : 'На этот месяц нет работ в выбранных слоях.'}

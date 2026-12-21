@@ -41,7 +41,7 @@ if (process.env.DACHA_HISTORICAL === '1') {
   })
   async function simpleCopy(p: Page) {
     await expect(p.locator('body')).not.toContainText(
-      /архив|модел|обучени|первая регистрация|Хаттон|ERA5|NASA POWER|Open-Meteo|DOWNCAST|Neufeld|Bulger|C5-P|202[2-6]|Яндекс Карт|DaData|Natural Earth|HTTPS/i,
+      /архив(?!у погоды)|модел|обучени|первая регистрация|Хаттон|ERA5|NASA POWER|Open-Meteo|DOWNCAST|Neufeld|Bulger|C5-P|202[2-6]|Яндекс Карт|DaData|Natural Earth|HTTPS/i,
     )
     await expect(p.locator('iframe')).toHaveCount(0)
   }
