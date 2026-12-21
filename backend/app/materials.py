@@ -241,11 +241,13 @@ def test_materials_allowed(conn):
 # Проверяем фразы целиком. «Тестовый контроль почвы» и «демонстрирует признаки»
 # не являются метками демонстрационного материала.
 TEST_MARKER = re.compile(
-    r"\b(?:демо(?:режим[а-я]*)?|demo|placeholder|lorem\s+ipsum)\b"
+    r"\b(?:демо(?:(?:режим|верси)[а-я]*)?|заглушка|demo|mock|fixture|placeholder|lorem\s+ipsum)\b"
+    r"|^\s*(?:тест|test|sample|example|dummy|демонстрация)\s*$"
     r"|\[\s*(?:тест|test)\s*\]"
+    r"|\b(?:пример\s+данных|данные\s+для\s+(?:примера|показа|теста|демонстрации))\b"
     r"|\b(?:демонстрационн|тестов|учебн|условн)[а-я]*\W+"
-    r"(?:данн|сведени|пример|материал|режим|набор|карточк|верси|расч[её]т|сигнал)[а-я]*\b"
-    r"|\b(?:test|mock|dummy|sample|fake)\W+(?:only|data|dataset|mode|content|example)\b"
+    r"(?:данн|сведени|пример|материал|режим|набор|карточк|верси|расч[её]т|сигнал|значени)[а-я]*\b"
+    r"|\b(?:test|dummy|sample|fake)\W+(?:only|data|dataset|mode|content|example)\b"
     r"|(?:\.invalid|\.test|\.example|\blocalhost|\bexample\.(?:com|net|org))(?=[:/?#\s]|$)"
 )
 
