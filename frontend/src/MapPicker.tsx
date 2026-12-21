@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Check, LocateFixed, MapPin } from 'lucide-react'
 import { center, locate, parsePoint, siteTitle, type Point, type Site } from './geo'
 import type { makeMap } from './PointMap'
+import { track, type Method } from './analytics'
 import './map.css'
 
 const outside = 'Точка вне зоны. Выберите место в средней полосе России.'
@@ -60,7 +61,15 @@ function AreaMap({
   )
 }
 
-export function MapPicker({ initial, onPick }: { initial: Site; onPick: (value: Site) => void }) {
+export function MapPicker({
+  initial,
+  onPick,
+  flow_id,
+}: {
+  initial: Site
+  onPick: (value: Site, method: Method) => void
+  flow_id: string
+}) {
   const [selection, setSelection] = useState<Selection>({ site: initial })
   const { site } = selection
   const [query, write] = useState(() => {
@@ -70,6 +79,13 @@ export function MapPicker({ initial, onPick }: { initial: Site; onPick: (value: 
   const [error, fail] = useState('')
   const [mapUnavailable, setMapUnavailable] = useState(false)
   const [pending, wait] = useState(false)
+  const method = useRef<Method>('map')
+  useEffect(() => {
+    if (error) track('error_view', { flow_id, stage: 'map', error_code: 'invalid' })
+  }, [error, flow_id])
+  useEffect(() => {
+    if (mapUnavailable) track('error_view', { flow_id, stage: 'map', error_code: 'unavailable' })
+  }, [mapUnavailable, flow_id])
   const generation = useRef(0)
   const confirm = useRef<HTMLButtonElement>(null)
   useEffect(
@@ -84,6 +100,7 @@ export function MapPicker({ initial, onPick }: { initial: Site; onPick: (value: 
   function update(p: Point | undefined, source: 'map' | 'input' | 'gps', raw?: string) {
     generation.current++
     wait(false)
+    method.current = source === 'input' ? 'manual' : source === 'gps' ? 'geolocation' : 'map'
     const next = p ? locate(p) : undefined
     const coarse = next && center(next)
     const pin = next && source !== 'gps' ? p : undefined
@@ -177,7 +194,7 @@ export function MapPicker({ initial, onPick }: { initial: Site; onPick: (value: 
           type="button"
           className="primary"
           disabled={!point || pending || !!error}
-          onClick={() => onPick(site)}
+          onClick={() => onPick(site, method.current)}
         >
           <Check size={18} />
           Выбрать место

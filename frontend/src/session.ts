@@ -15,6 +15,7 @@ import { center, siteOf, siteKey } from './geo'
 export const defaultLayers = { planting: true, harvest: true, risk: true, prevention: true }
 export type Layers = typeof defaultLayers
 export type Saved = Pair & {
+  calendar_id: string
   month: number
   date: string
   layers: Layers
@@ -63,6 +64,7 @@ export function fresh(pair: Pair, calendar: Calendar, last?: Saved): View {
   const date = compare ? last.date : first
   const saved = {
     ...pair,
+    calendar_id: calendar.calendar_id,
     month: monthOf(date),
     date,
     layers: { ...defaultLayers },
@@ -82,7 +84,21 @@ export async function bootstrap(): Promise<{ catalog: Catalog; view?: View }> {
     return { catalog }
   }
   const pair = { crop_id: prev.crop_id, ...siteOf(siteKey(prev)) }
-  const cal = await api.calendar(pair, catalog.config.mode)
+  const restoreId = !catalog.renewed && prev.calendar_id
+  let cal: Calendar
+  try {
+    cal = await api.calendar(
+      pair,
+      catalog.config.mode,
+      undefined,
+      undefined,
+      restoreId ? { calendar_id: restoreId } : undefined,
+    )
+  } catch (e) {
+    if (!restoreId || !(e instanceof ApiError) || ![404, 409, 422].includes(e.status)) throw e
+    cal = await api.calendar(pair, catalog.config.mode)
+    return { catalog, view: { ...fresh(pair, cal), expired: true } }
+  }
   const view = fresh(pair, cal)
   const expired = () => ({ catalog, view: { ...view, expired: true } })
   if (catalog.renewed) return expired()

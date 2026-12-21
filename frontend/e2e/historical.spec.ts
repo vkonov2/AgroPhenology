@@ -29,6 +29,14 @@ if (process.env.DACHA_HISTORICAL === '1') {
       'onion',
       'strawberry',
       'tomato',
+      'winter_garlic',
+      'zucchini',
+      'pumpkin',
+      'pepper',
+      'gooseberry',
+      'currant',
+      'plum',
+      'pear',
     ])
   })
   async function simpleCopy(p: Page) {

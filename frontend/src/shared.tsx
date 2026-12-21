@@ -17,7 +17,8 @@ import {
   Sprout,
   Search,
 } from 'lucide-react'
-import { api, reason, track, type Crop, type Place, type Pair, type Calendar, type Mode } from './api'
+import { track, impression, newRequestId } from './analytics'
+import { api, reason, errorCode, type Crop, type Place, type Pair, type Calendar, type Mode } from './api'
 import { Botanical } from './Botanical'
 import { cities, siteKey, siteOf, siteTitle } from './geo'
 import { MapPicker } from './MapPicker'
@@ -195,8 +196,8 @@ export function Help({ close, historical = false }: { close: () => void; histori
               ],
               [
                 <CalendarDays />,
-                'Рассчитайте риск',
-                'Посмотрите на полосы под неделями. «3 из 5» означает, что в эти даты риск отмечался в трёх из пяти прошлых сезонов.',
+                'Откройте календарь',
+                'Посмотрите сроки работ. Если доступен расчёт, нажмите на него. «3 из 5» означает, что условия повторялись в трёх из пяти сезонов.',
               ],
               [
                 <Search />,
@@ -255,9 +256,14 @@ export function Failure({ message, retry }: { message: string; retry: () => void
   )
 }
 
-type Option = { value: string; label: string; alias?: string; description?: string }
+type Option = { value: string; label: string; aliases?: string[]; description?: string }
 
-const normalize = (text: string) => text.trim().toLocaleLowerCase('ru').replaceAll('ё', 'е')
+const normalize = (text: string) =>
+  text
+    .trim()
+    .toLocaleLowerCase('ru')
+    .replaceAll('ё', 'е')
+    .replace(/[\s‐‑‒–—-]+/g, '')
 
 function Picker({
   label,
@@ -268,6 +274,7 @@ function Picker({
   onChange,
   disabled,
   mapButton,
+  flow_id,
 }: {
   label: string
   hint: string
@@ -277,6 +284,7 @@ function Picker({
   onChange: (id: string) => void
   disabled: boolean
   mapButton?: ReactNode
+  flow_id: string
 }) {
   const id = useId()
   const [open, show] = useState(false)
@@ -291,8 +299,12 @@ function Picker({
     ? items
     : place
       ? items.filter((i) => normalize(i.label).startsWith(search))
-      : items.filter((i) => normalize(i.label).includes(search) || normalize(i.alias ?? '').includes(search))
-  const choices = matches.length ? matches : items
+      : items.filter(
+          (i) =>
+            normalize(i.label).includes(search) ||
+            i.aliases?.some((alias) => normalize(alias).includes(search)),
+        )
+  const choices = matches.length || !place ? matches : items
   const active = open && cursor >= 0 ? choices[cursor] : undefined
 
   const close = useCallback(() => {
@@ -300,6 +312,22 @@ function Picker({
     setCursor(-1)
   }, [])
 
+  useEffect(() => {
+    if (open) track(place ? 'location_selector_open' : 'crop_selector_open', { flow_id })
+  }, [open, place, flow_id])
+  const empty = useRef(false)
+  useEffect(() => {
+    if (!open || place || matches.length || !search) {
+      empty.current = false
+      return
+    }
+    const timer = window.setTimeout(() => {
+      if (empty.current) return
+      empty.current = true
+      track('crop_search_empty', { flow_id })
+    }, 350)
+    return () => window.clearTimeout(timer)
+  }, [open, place, search, matches.length, flow_id])
   function navigate(e: React.KeyboardEvent<HTMLElement>) {
     if (
       e.currentTarget === menu.current &&
@@ -343,6 +371,8 @@ function Picker({
   }
   function select(o: Option) {
     if (document.activeElement === menu.current) input.current?.focus()
+    if (place) track('location_selected', { flow_id, method: 'list' })
+    else track('crop_selected', { flow_id, crop_id: o.value })
     onChange(o.value)
     write(o.label)
     close()
@@ -528,7 +558,9 @@ function Picker({
             )}
             {!matches.length && (
               <div className="notice" role="status">
-                {place ? 'Такого пункта нет. Выберите ближайший из списка.' : 'Выберите культуру из списка.'}
+                {place
+                  ? 'Такого пункта нет. Выберите ближайший из списка.'
+                  : 'Такой культуры пока нет. Измените запрос.'}
               </div>
             )}
             <ul id={id + 'list'} role="listbox" aria-label={label}>
@@ -582,6 +614,25 @@ export function PairForm({
   onReady: (pair: Pair, calendar: Calendar, renewed?: boolean) => void
   cancel?: () => void
 }) {
+  const [flow_id] = useState(newRequestId)
+  const form = useRef<HTMLFormElement>(null)
+  useLayoutEffect(() => {
+    if (initial) return
+    const node = form.current!
+    function shown() {
+      const area = node.getBoundingClientRect()
+      if (document.visibilityState === 'visible' && area.top < innerHeight && area.bottom > 0)
+        impression('landing_view', { flow_id })
+    }
+    shown()
+    const observer = new IntersectionObserver(shown)
+    observer.observe(node)
+    document.addEventListener('visibilitychange', shown)
+    return () => {
+      observer.disconnect()
+      document.removeEventListener('visibilitychange', shown)
+    }
+  }, [initial, flow_id])
   const [crop, chooseCrop] = useState(initial?.crop_id ?? '')
   const [place, choosePlace] = useState(initial ? siteKey(initial) : '')
   const [mapping, showMap] = useState(false)
@@ -602,20 +653,27 @@ export function PairForm({
       cancel()
       return
     }
+    track('calendar_click', { flow_id, crop_id: crop })
     const pair = { crop_id: crop, ...siteOf(place) }
     const ctrl = (pending.current = new AbortController())
     fail('')
     load(true)
     try {
       let renewed = false
-      const cal = await api.calendar(pair, config.mode, ctrl.signal, (r) => {
-        renewed = r.headers.get('X-Visit-Renewed') === '1'
-      })
+      const cal = await api.calendar(
+        pair,
+        config.mode,
+        ctrl.signal,
+        (r) => {
+          renewed = r.headers.get('X-Visit-Renewed') === '1'
+        },
+        { flow_id },
+      )
       if (!ctrl.signal.aborted) onReady(pair, cal, renewed)
     } catch (e) {
       if (!ctrl.signal.aborted) {
         fail(reason(e))
-        track('error_view', crop)
+        track('error_view', { flow_id, crop_id: crop, stage: 'calendar', error_code: errorCode(e) })
       }
     } finally {
       pending.current = null
@@ -624,6 +682,7 @@ export function PairForm({
   }
   return (
     <form
+      ref={form}
       aria-busy={loading}
       className="choice ym-hide-content"
       onSubmit={(e) => {
@@ -633,13 +692,14 @@ export function PairForm({
     >
       <div className="fields">
         <Picker
+          flow_id={flow_id}
           label="Что выращиваете?"
           hint="Выберите культуру"
           items={crops.map((c) => ({
             value: c.crop_id,
             label: c.title,
-            description: config.mode === 'historical' ? c.disease_title : undefined,
-            alias: c.crop_id === 'strawberry' ? 'клубника' : '',
+            description: c.forecast_available ? 'Календарь и расчёт по погоде' : 'Календарь',
+            aliases: c.aliases,
           }))}
           value={crop}
           disabled={loading}
@@ -649,6 +709,7 @@ export function PairForm({
           }}
         />
         <Picker
+          flow_id={flow_id}
           place
           label="Где находится участок?"
           hint="Населённый пункт"
@@ -659,7 +720,10 @@ export function PairForm({
               type="button"
               disabled={loading}
               aria-haspopup="dialog"
-              onClick={openDialogFrom(showMap)}
+              onClick={(event) => {
+                track('map_open', { flow_id })
+                openDialogFrom(showMap)(event)
+              }}
             >
               <MapIcon size={16} />
               На карте
@@ -691,10 +755,18 @@ export function PairForm({
         <span>Точный адрес не нужен. Достаточно выбрать ближайший город или район на карте.</span>
       </div>
       {mapping && (
-        <Dialog title="Место участка" onClose={() => showMap(false)}>
+        <Dialog
+          title="Место участка"
+          onClose={() => {
+            track('map_cancel', { flow_id })
+            showMap(false)
+          }}
+        >
           <MapPicker
+            flow_id={flow_id}
             initial={siteOf(place)}
-            onPick={(site) => {
+            onPick={(site, method) => {
+              track('location_selected', { flow_id, method })
               choosePlace(siteKey(site))
               fail('')
               showMap(false)

@@ -1,8 +1,28 @@
+import {
+  newRequestId,
+  startJournal,
+  endJournal,
+  firstTouch,
+  visitKey,
+  type InterestContext,
+} from './analytics'
+import type { Availability, CalendarLayer, Issue, IssueDetails, ReviewedAdvice } from './catalog'
+export { newRequestId }
 import { archives } from './archives'
 
 export type Mode = 'demo' | 'historical'
 export type Config = { mode: Mode; metrika_enabled: boolean; metrika_id: string; webvisor_enabled: boolean }
-export type Crop = { crop_id: string; title: string; disease_id: string; disease_title: string }
+export type Crop = {
+  crop_id: string
+  title: string
+  aliases: string[]
+  disease_id: string | null
+  disease_title: string | null
+  forecast_issue_ids: string[]
+  calendar_available: boolean
+  reference_available: boolean
+  forecast_available: boolean
+}
 export type Place = { cell_id: string; title: string; region: string }
 export type Pair = { crop_id: string; cell_id: string; town?: number }
 export type Period = {
@@ -11,7 +31,23 @@ export type Period = {
   start: string
   end: string
 }
-export type Calendar = { crop_id: string; region: string; year: number; mode: Mode; events: Period[] }
+export type Calendar = {
+  crop_id: string
+  region: string
+  year: number
+  mode: Mode
+  events: Period[]
+  calendar_id: string
+  flow_id: string
+  applicability: string
+  content_version: string
+  layers: CalendarLayer[]
+  issues: Issue[]
+  availability: Availability[]
+}
+export function calendarFields(c: Calendar) {
+  return { crop_id: c.crop_id, calendar_id: c.calendar_id, flow_id: c.flow_id }
+}
 export type Week = {
   start: string
   end: string
@@ -23,6 +59,8 @@ export type Week = {
 }
 export type Forecast = Pair & {
   forecast_id: string
+  calendar_id?: string
+  availability: Availability[]
   year: number
   disease_id: string
   mode: Mode
@@ -34,6 +72,8 @@ export type Forecast = Pair & {
 }
 export function matchesForecast(f: Forecast, pair: Pair, calendar: Calendar, crop: Crop) {
   if (
+    !crop.forecast_available ||
+    (f.calendar_id && f.calendar_id !== calendar.calendar_id) ||
     f.crop_id !== pair.crop_id ||
     f.disease_id !== crop.disease_id ||
     f.cell_id !== pair.cell_id ||
@@ -63,13 +103,14 @@ export type Disease = Content & {
   symptoms: string[]
   media: { src: string; alt: string; credit: string; license: string }[]
 }
-export type Advice = Content & {
-  forecast_id: string
-  week_start: string
-  actions: string[]
-  active_substances: string[]
-  events: Period[]
-}
+export type Advice = Content &
+  Partial<ReviewedAdvice> & {
+    forecast_id: string
+    week_start: string
+    actions: string[]
+    active_substances: string[]
+    events: Period[]
+  }
 export type Choice = 'interested' | 'later'
 type EventName =
   | 'calendar_view'
@@ -119,6 +160,7 @@ function notifyExpiry(generation: number, renew: boolean) {
   if (generation !== visitGeneration) return
   visitGeneration++
   window.clearTimeout(activityTimer)
+  endJournal()
   window.dispatchEvent(new CustomEvent(visitEnded, { detail: { renew } }))
 }
 
@@ -156,8 +198,18 @@ async function request<T>(
     credentials: 'same-origin',
     cache: 'no-store',
     keepalive: path === 'events',
+    headers: path === 'crops' ? firstTouch() : undefined,
     ...(body
-      ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
+      ? {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...((path === 'events' || path === 'interest') && visitKey()
+              ? { 'X-Visit-Key': visitKey()! }
+              : {}),
+          },
+          body: JSON.stringify(body),
+        }
       : {}),
     signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
   })
@@ -177,6 +229,22 @@ async function request<T>(
   if (path.startsWith('diseases/') && response.headers.get('X-Visit-Renewed') === '1') {
     notifyExpiry(generation, true)
   }
+  if (path === 'crops' || path.startsWith('calendar?')) {
+    const key = response.headers.get('X-Visit-Key')
+    if (key)
+      startJournal(
+        key,
+        async (item) => {
+          try {
+            await request('events', item)
+            return true
+          } catch (e) {
+            return e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 429
+          }
+        },
+        sendGoal,
+      )
+  }
   inspect?.(response)
   return response.status === 204 ? (undefined as T) : response.json()
 }
@@ -184,22 +252,25 @@ export const api = {
   async boot() {
     let renewed = false
     let choice: Choice | undefined
+    let version = 0
     const crops = await request<Crop[]>('crops', undefined, undefined, (r) => {
       renewed = r.headers.get('X-Visit-Renewed') === '1'
+      version = Number(r.headers.get('X-Choice-Version'))
       const receipt = r.headers.get('X-Visit-Choice')
       if (receipt === 'interested' || receipt === 'later') choice = receipt
     })
     const [places, config] = await Promise.all([request<Place[]>('locations'), request<Config>('config')])
-    return { crops, places, config, renewed, choice }
+    return { crops, places, config, renewed, choice, version }
   },
   async calendar(
     { crop_id, cell_id }: Pair,
     mode: Mode,
     signal?: AbortSignal,
     inspect?: (r: Response) => void,
+    context: { calendar_id: string } | { flow_id: string } = { flow_id: newRequestId() },
   ) {
     const cal = await request<Calendar>(
-      'calendar?' + new URLSearchParams({ crop_id, cell_id, year: '2027' }),
+      'calendar?' + new URLSearchParams({ crop_id, cell_id, year: '2027', ...context }),
       undefined,
       signal,
       inspect,
@@ -213,8 +284,27 @@ export const api = {
     request_id: string,
     signal: AbortSignal,
     inspect: (response: Response) => void,
-  ) => request<Forecast>('forecast', { crop_id, cell_id, year: 2027, request_id }, signal, inspect),
+    calendar_id?: string,
+  ) =>
+    request<Forecast>('forecast', { crop_id, cell_id, year: 2027, request_id, calendar_id }, signal, inspect),
   restore: (id: string) => request<Forecast>('forecast/' + encodeURIComponent(id)),
+  issue: (calendar_id: string, issue_id: string, advice = false) =>
+    request<IssueDetails>(
+      'calendar/' +
+        encodeURIComponent(calendar_id) +
+        '/issues/' +
+        encodeURIComponent(issue_id) +
+        (advice ? '?advice=true' : ''),
+    ),
+  answer: (context: InterestContext, choice: Choice, answer_request_id: string, expected_version: number) =>
+    request<{ saved: boolean; choice: Choice; version: number }>('interest', {
+      calendar_id: context.calendar_id,
+      forecast_id: 'forecast_id' in context ? context.forecast_id : undefined,
+      answer_context: context.answer_context,
+      choice,
+      answer_request_id,
+      expected_version,
+    }),
   disease: (id: string) => request<Disease>('diseases/' + encodeURIComponent(id)),
   advice: (forecast_id: string, week_start: string) =>
     request<Advice>('recommendations?' + new URLSearchParams({ forecast_id, week_start })),
@@ -251,21 +341,41 @@ export function configureMetrics(config: Config) {
     counterId = 0
   }
 }
-export function newRequestId(): string {
-  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID()
-  // Plain HTTP outside loopback exposes getRandomValues but not randomUUID.
-  const bytes = crypto.getRandomValues(new Uint8Array(16))
-  bytes[6] = (bytes[6] & 0x0f) | 0x40
-  bytes[8] = (bytes[8] & 0x3f) | 0x80
-  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
-  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-')
+function sendGoal(name: string) {
+  // Только прежние разрешённые цели без параметров визита.
+  if (
+    !counterId ||
+    ![
+      'calendar_view',
+      'forecast_click',
+      'forecast_view',
+      'week_open',
+      'disease_open',
+      'advice_open',
+      'crop_change',
+      'location_change',
+      'interest_click',
+      'error_view',
+    ].includes(name)
+  )
+    return
+  try {
+    window.ym?.(counterId, 'reachGoal', name)
+  } catch {
+    /* optional */
+  }
 }
 export function track(name: EventName, crop_id?: string, forecast_id?: string) {
   void request('events', { event_id: newRequestId(), name, crop_id, forecast_id }).catch(() => {})
-  if (counterId)
-    try {
-      window.ym?.(counterId, 'reachGoal', name)
-    } catch {
-      /* optional */
-    }
+  sendGoal(name)
+}
+export function errorCode(e: unknown) {
+  if (e instanceof ApiError) {
+    if (e.status === 503) return 'unavailable'
+    if (e.status === 409) return 'conflict'
+    if (e.status === 404) return 'expired'
+    if (e.status === 422) return 'invalid'
+    return 'unknown'
+  }
+  return e instanceof DOMException && e.name === 'TimeoutError' ? 'timeout' : 'network'
 }

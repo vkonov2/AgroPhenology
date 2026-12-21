@@ -72,7 +72,7 @@ test('A02 • поиск в локальном справочнике, подт�
   await expect(crop(page)).toHaveValue('')
   await expect(place(page)).toHaveValue('')
   await crop(page).click()
-  await expect(page.getByRole('option')).toHaveCount(6)
+  await expect(page.getByRole('option')).toHaveCount(14)
   await crop(page).fill('КЛубНика')
   await expect(option(page, 'Земляника садовая')).toBeVisible()
   await crop(page).press('Escape')
