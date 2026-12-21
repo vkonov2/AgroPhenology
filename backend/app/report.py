@@ -43,29 +43,9 @@ RATIOS = {
 }
 
 
-def summary(conn: sa.Connection, mode: str, *, ids=None, end=None, crop=None) -> dict:
-    """Старые потребители используют прежний расчёт без фильтров."""
+def summary(conn: sa.Connection, mode: str) -> dict:
+    """Прежний SQL-отчёт --legacy без фильтров работает и на исходной схеме."""
     visits, events, snapshots, interests = db.visits, db.events, db.forecasts, db.interests
-    if ids is not None:
-        selected = sa.any_(sa.bindparam("selected_visits", ids, type_=sa.ARRAY(sa.Uuid())))
-
-        def subset(table, time):
-            column = table.c.id if table is db.visits else table.c.visit_id
-            q = sa.select(table).where(column == selected, time < end)
-            if crop and "crop_id" in table.c:
-                q = q.where(table.c.crop_id == (None if crop == "unknown" else crop))
-            return q.subquery()
-
-        visits = subset(visits, visits.c.created_at)
-        events = subset(events, events.c.created_at)
-        snapshots = subset(snapshots, snapshots.c.created_at)
-        interests = subset(interests, interests.c.updated_at)
-        if crop:
-            interests = (
-                sa.select(interests)
-                .where(interests.c.forecast_id.in_(sa.select(snapshots.c.id)))
-                .subquery()
-            )
     v, e, f, i = visits.c, events.c, snapshots.c, interests.c
     # Сначала сворачиваем события и расчёты до одной строки на визит.
     stages = (
@@ -121,7 +101,10 @@ def summary(conn: sa.Connection, mode: str, *, ids=None, end=None, crop=None) ->
         .select_from(joined)
         .where(v.mode == mode)
     )
-    data = dict(conn.execute(query).mappings().one())
+    return legacy_result(dict(conn.execute(query).mappings().one()))
+
+
+def legacy_result(data):
     data["stages"] = {name: data.pop(name) for name in STAGES}
     data["diagnostics"] = {
         key: data.pop(key) for key in ("result_without_calendar", "answer_without_result")
@@ -272,10 +255,109 @@ def load_visits(conn, filters, end):
             if row["delivered_at"] and row["delivered_at"] >= end:
                 row["delivered_at"] = None
             visit.answers.append(row)
+        # До миграции у ответов не было истории. Не восстанавливаем значение,
+        # если последнее изменение произошло за пределами выбранного периода.
+        missing = [
+            vid for vid, v in batch.items() if v.meta["analytics_version"] == 1 and not v.answers
+        ]
+        if missing:
+            i = db.interests.c
+            fallback = sa.select(
+                i.visit_id, i.forecast_id, i.calendar_id, i.choice, i.version
+            ).where(i.visit_id.in_(missing), i.updated_at < end)
+            for row in conn.execute(fallback).mappings():
+                batch[row["visit_id"]].answers.append(dict(row))
         for visit in batch.values():
             if visit.answers:
                 max(visit.answers, key=lambda a: a["version"])["latest"] = True
             yield visit
+
+
+TREND_STAGES = ("calendar_view", "forecast_click", "forecast_view", "interest_click", "error_view")
+
+
+def indicators(visit):
+    """Факт действия хотя бы раз. Для конверсий по связанным цепочкам есть Totals."""
+    names = {
+        event["name"]
+        for event in visit.events
+        if event["analytics_version"] == visit.meta["analytics_version"]
+    }
+    answer = next((a for a in visit.answers if a.get("latest")), None)
+    return {
+        "visits": 1,
+        "forecasts": len(visit.forecasts),
+        "answered_visits": int(answer is not None),
+        "positive_visits": int(bool(answer and answer["choice"] == "interested")),
+        **{name: int(name in names) for name in STAGES},
+    }
+
+
+def trend(row):
+    return {
+        key: row[key]
+        for key in ("visits", "forecasts", "answered_visits", "positive_visits", *TREND_STAGES)
+    }
+
+
+def timeline(days):
+    # Пропуски не заполняем. Визит относится ко дню начала, даже если
+    # его результат показан после полуночи.
+    return [{"date": date, **trend(row)} for date, row in sorted(days.items())]
+
+
+class Archive:
+    """Та же семантика пересечений v1 для итогов, дат и культур в одном проходе."""
+
+    def __init__(self):
+        self.by_crop = defaultdict(Counter)
+        self.days = defaultdict(Counter)
+        self.counts = Counter()
+        self.crops = set()
+
+    def add(self, visit, date):
+        row = indicators(visit)
+        self.days[date].update(row)
+        crops = {snapshot["crop_id"] for snapshot in visit.forecasts.values()}
+        self.crops.update(crops)
+        multi = len(crops) > 1
+        viewed = row["forecast_view"]
+        self.counts.update(row)
+        self.counts.update(
+            multi_crop_visits=multi,
+            results_per_calendar=viewed and row["calendar_view"],
+            advice_per_result=viewed and row["advice_open"],
+            multi_crop_per_result=viewed and multi,
+            positive_per_result=viewed and row["positive_visits"],
+            result_without_calendar=viewed and not row["calendar_view"],
+            answer_without_result=row["answered_visits"] and not viewed,
+        )
+        for crop in visit.crops():
+            # Не относим действия без культуры сразу ко всем просмотренным.
+            self.by_crop[crop].update(indicators(visit.subset(crop)))
+
+    def build(self):
+        names = (
+            "visits",
+            "forecasts",
+            "multi_crop_visits",
+            "result_without_calendar",
+            "answer_without_result",
+            *STAGES,
+            *RATIOS,
+        )
+        return {
+            **legacy_result(
+                {
+                    **{name: self.counts[name] for name in names},
+                    "distinct_crops": len(self.crops),
+                    "interests": self.counts["answered_visits"],
+                    "positive_interests": self.counts["positive_visits"],
+                }
+            ),
+            "daily": timeline(self.days),
+            "by_crop": {k: trend(v) for k, v in sorted(self.by_crop.items())},
+        }
 
 
 def availability(conn, filters, end, totals):
@@ -331,25 +413,38 @@ def report(conn: sa.Connection, filters: ReportFilters):
     supported = set(conn.scalars(sa.select(db.forecast_support.c.crop_id)))
     all_visits = Totals()
     by_crop = defaultdict(Totals)
-    by_source = defaultdict(Totals)
+    segments = {
+        "by_source": "utm_source",
+        "by_device": "device",
+        "by_version": "app_version",
+    }
+    grouped = {name: defaultdict(Totals) for name in segments}
     traffic = Counter()
-    old = []
+    days = defaultdict(Counter)
+    old = {mode: Archive() for mode in ("demo", "historical")}
     model = {"yes": True, "no": False, None: None}[filters.has_forecast]
     for full in load_visits(conn, filters, end):
+        # В архивном журнале нет ни доступности модели, ни контекста.
+        if full.meta["analytics_version"] == 1 and (model is not None or filters.context):
+            continue
         visit = full.subset(filters.crop_id, model, filters.context)
         if visit is None:
             continue
         meta = visit.meta
         traffic[(meta["mode"], meta["traffic_type"], meta["analytics_version"])] += 1
-        if meta["analytics_version"] != 2:
-            old.append(meta["id"])
+        date = meta["created_at"].astimezone(MOSCOW).date().isoformat()
+        if meta["analytics_version"] == 1:
+            old[meta["mode"]].add(visit, date)
             continue
         all_visits.add(visit, end)
-        by_source[meta["utm_source"]].add(visit, end)
+        days[date].update(indicators(visit))
+        for name, field in segments.items():
+            grouped[name][meta[field]].add(visit, end)
         for crop in visit.crops():
             part = visit.subset(crop)
             if part:
                 by_crop[crop].add(part, end)
+
     def scope(crop):
         # Общая активация пилота остаётся долей от всех визитов с формой.
         # Возможности ограничены только при явном выборе ветки или культуры.
@@ -367,17 +462,19 @@ def report(conn: sa.Connection, filters: ReportFilters):
         "by_crop": {
             key: by_crop[key].compact(scope(key), filters.context) for key in sorted(by_crop)
         },
-        "by_source": {
-            key: by_source[key].compact(selected, filters.context) for key in sorted(by_source)
+        "daily": timeline(days),
+        **{
+            name: {
+                key: totals.compact(selected, filters.context)
+                for key, totals in sorted(rows.items())
+            }
+            for name, rows in grouped.items()
         },
         "traffic": [
             {"mode": k[0], "traffic_type": k[1], "analytics_version": k[2], "visits": n}
             for k, n in sorted(traffic.items())
         ],
-        "legacy": {
-            mode: summary(conn, mode, ids=old, end=end, crop=filters.crop_id)
-            for mode in ("demo", "historical")
-        },
+        "legacy": {mode: archive.build() for mode, archive in old.items()},
     }
 
 
@@ -403,7 +500,9 @@ def text_report(data):
         f"Визитов v2 — {n['visits']}, незавершённых — {n['unfinished']}, расчётов — {n['forecasts']}"
     )
     if n["fixture_visits"]:
-        lines.append(f"Включены тестовые визиты V1–V6 — {n['fixture_visits']}. Не оценивайте спрос по этому срезу.")
+        lines.append(
+            f"Включены тестовые визиты V1–V6 — {n['fixture_visits']}. Не оценивайте спрос по этому срезу."
+        )
     lines.append(f"Ответили — {n['answered_visits']}, положительно — {n['positive_visits']}")
     for section, (title, labels) in SECTIONS.items():
         lines.append("\n" + title)
@@ -432,7 +531,13 @@ def text_report(data):
         lines.append(
             f"  {r['mode']} · {r['traffic_type']} · v{r['analytics_version']} — {r['visits']}"
         )
-    for key in ("by_crop", "by_source"):
+    for key, label in (
+        ("by_crop", "Культура"),
+        ("by_source", "Источник"),
+        ("by_device", "Устройство"),
+        ("by_version", "Версия сайта"),
+    ):
+        lines.append("\n" + label)
         for name, row in data[key].items():
             lines.append(
                 f"  {data['catalog'].get(name, name) if key == 'by_crop' else name} · визитов {row['visits']} · активация {percent(row['activation'])}"

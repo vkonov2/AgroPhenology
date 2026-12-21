@@ -3825,6 +3825,39 @@
         ],
         "title": "ValidationError"
       },
+      "TrendCounts": {
+        "type": "object",
+        "description": "Снимки расчётов считаются по операциям. Остальные показатели считают визиты с действием хотя бы раз.",
+        "properties": {
+          "visits": { "type": "integer", "minimum": 0 },
+          "forecasts": { "type": "integer", "minimum": 0 },
+          "calendar_view": { "type": "integer", "minimum": 0 },
+          "forecast_click": { "type": "integer", "minimum": 0 },
+          "forecast_view": { "type": "integer", "minimum": 0 },
+          "interest_click": { "type": "integer", "minimum": 0 },
+          "error_view": { "type": "integer", "minimum": 0 },
+          "answered_visits": { "type": "integer", "minimum": 0 },
+          "positive_visits": { "type": "integer", "minimum": 0 }
+        },
+        "required": [
+          "visits", "forecasts", "calendar_view", "forecast_click", "forecast_view",
+          "interest_click", "error_view", "answered_visits", "positive_visits"
+        ]
+      },
+      "DailyTrend": {
+        "type": "array",
+        "description": "Дни начала визита по Москве. Только даты с визитами, от ранних к поздним.",
+        "items": {
+          "allOf": [
+            { "$ref": "#/components/schemas/TrendCounts" },
+            {
+              "type": "object",
+              "properties": { "date": { "type": "string", "format": "date" } },
+              "required": ["date"]
+            }
+          ]
+        }
+      },
       "ReportSnapshot": {
         "properties": {
           "as_of": {
@@ -3985,6 +4018,25 @@
             "type": "object",
             "title": "By Source"
           },
+          "by_device": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": {
+                "anyOf": [{ "type": "integer" }, { "$ref": "#/components/schemas/Rate" }]
+              }
+            }
+          },
+          "by_version": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": {
+                "anyOf": [{ "type": "integer" }, { "$ref": "#/components/schemas/Rate" }]
+              }
+            }
+          },
+          "daily": { "$ref": "#/components/schemas/DailyTrend" },
           "traffic": {
             "items": {
               "additionalProperties": {
@@ -4004,6 +4056,14 @@
           },
           "legacy": {
             "additionalProperties": {
+              "properties": {
+                "daily": { "$ref": "#/components/schemas/DailyTrend" },
+                "by_crop": {
+                  "type": "object",
+                  "additionalProperties": { "$ref": "#/components/schemas/TrendCounts" }
+                }
+              },
+              "required": ["daily", "by_crop"],
               "additionalProperties": true,
               "type": "object"
             },
@@ -4027,6 +4087,9 @@
           "products",
           "by_crop",
           "by_source",
+          "by_device",
+          "by_version",
+          "daily",
           "traffic",
           "legacy"
         ],

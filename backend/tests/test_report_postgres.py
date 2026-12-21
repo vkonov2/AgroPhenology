@@ -56,6 +56,8 @@ def test_period_and_legacy(ready):
     diagnostics = report.snapshot(report.ReportFilters(**report.ALL_GROUPS))
     assert diagnostics["counts"]["visits"] == 6
     assert diagnostics["legacy"]["historical"]["visits"] == 1
+    assert diagnostics["daily"][0]["visits"] == 6
+    assert diagnostics["legacy"]["historical"]["daily"][0]["visits"] == 1
     assert sum(r["visits"] for r in diagnostics["traffic"]) == 7
     assert "visit_id" not in json.dumps(diagnostics)
     assert "token_hash" not in json.dumps(diagnostics)
@@ -145,9 +147,7 @@ def test_closed_dashboard_and_export(ready, monkeypatch):
         assert "<li>Для выбранных культур нет погодного расчёта</li>" in page.text
         assert data.json()["counts"]["fixture_visits"] == 5
         assert "ТЕСТОВЫЕ ВИЗИТЫ V1–V6" in page.text
-        assert "ТЕСТОВЫЕ ВИЗИТЫ" not in c.get(
-            PAGE, params={"app_version": "0.5.0"}, auth=auth
-        ).text
+        assert "ТЕСТОВЫЕ ВИЗИТЫ" not in c.get(PAGE, params={"app_version": "0.5.0"}, auth=auth).text
         with db.engine.begin() as conn:
             conn.execute(
                 db.visits.update()
@@ -178,7 +178,9 @@ def test_unavailable_features_and_material_context(ready):
         {"from_at": "2026-12-19", "to_at": "2026-12-20"},
     ],
 )
-def test_exports_from_dashboard_links_also_work_for_an_empty_future_period(ready, monkeypatch, dates):
+def test_exports_from_dashboard_links_also_work_for_an_empty_future_period(
+    ready, monkeypatch, dates
+):
     from app.dashboard import PAGE, PASSWORD_ENV
     from app.main import app
     from fastapi.testclient import TestClient
@@ -222,3 +224,145 @@ def test_unavailable_paths_are_not_zero_conversion_or_empty_launches(ready):
     scoped = report.snapshot(report.ReportFilters(context="historical"))
     assert scoped["by_crop"]["potato"]["interest"]["unavailable"]
     assert scoped["by_source"]["garden"]["interest"]["unavailable"]
+
+
+def test_daily_and_device_version_counts(ready, monkeypatch):
+    from app.dashboard import ENDPOINT, PASSWORD_ENV
+    from app.main import app
+    from fastapi.testclient import TestClient
+    from test_api import check
+
+    data = report.snapshot(ready)
+    assert data["daily"] == [
+        {
+            "date": "2026-12-19",
+            "visits": 5,
+            "forecasts": 3,
+            "calendar_view": 4,
+            "forecast_click": 3,
+            "forecast_view": 2,
+            "interest_click": 2,
+            "error_view": 1,
+            "answered_visits": 2,
+            "positive_visits": 1,
+        }
+    ]
+    assert data["legacy"]["historical"]["daily"] == []
+    assert data["by_device"]["mobile"]["visits"] == 3
+    assert data["by_device"]["desktop"]["forecast_view"] == 1
+    assert data["by_version"]["fixture"]["activation"] == data["metrics"]["path"]["activation"]
+    assert report.snapshot(report.ReportFilters(app_version="other"))["daily"] == []
+    assert "daily;1;forecast_view;2;" in report.csv_report(data)
+    password = uuid4().hex
+    monkeypatch.setenv(PASSWORD_ENV, password)
+    with TestClient(app) as c:
+        result = check(c.get(ENDPOINT, auth=("team", password)), "ReportSnapshot")
+    assert result["daily"] == data["daily"]
+    assert result["by_version"] == data["by_version"]
+
+
+def test_archive_cohorts_cross_midnight_crop_attribution_and_export():
+    from datetime import UTC, datetime, timedelta
+
+    # Оба визита начались вечером одного дня UTC, но в разные дни МСК.
+    start = datetime(2026, 12, 19, 20, 59, tzinfo=UTC)
+    midnight = start + timedelta(minutes=1)
+    after = midnight + timedelta(minutes=3)
+    v1, empty, demo = (uuid4() for _ in range(3))
+    with db.engine.begin() as conn:
+        for vid, mode, when in (
+            (v1, "historical", start),
+            (empty, "historical", midnight),
+            (demo, "demo", midnight),
+        ):
+            conn.execute(
+                db.visits.insert().values(
+                    id=vid,
+                    token_hash=uuid4().hex,
+                    mode=mode,
+                    created_at=when,
+                    expires_at=when + timedelta(minutes=30),
+                )
+            )
+
+        def event(name, **kwargs):
+            conn.execute(
+                db.events.insert().values(
+                    visit_id=v1, name=name, event_id=uuid4(), created_at=after, **kwargs
+                )
+            )
+
+        crops = dict(conn.execute(sa.select(db.crops.c.crop_id, db.crops.c.disease_id)).all())
+        for crop in ("potato", "apple", "apple"):
+            fid = uuid4()
+            event("calendar_view", crop_id=crop)
+            event("forecast_click", crop_id=crop)
+            conn.execute(
+                db.forecasts.insert().values(
+                    id=fid,
+                    visit_id=v1,
+                    request_id=uuid4(),
+                    crop_id=crop,
+                    cell_id="mo_01",
+                    disease_id=crops[crop],
+                    year=2027,
+                    mode="historical",
+                    created_at=after,
+                    model_version="test",
+                    data_version="test",
+                    result={"test_only": True},
+                )
+            )
+            if crop == "apple":
+                # У старого события бывает только ссылка на снимок, без crop_id.
+                event("forecast_view", forecast_id=fid)
+        event("interest_click", forecast_id=fid)
+        event("error_view")  # Без связи с культурой не относится к обеим строкам.
+        updated = after + timedelta(seconds=1)
+        conn.execute(
+            db.interests.insert().values(
+                visit_id=v1,
+                forecast_id=fid,
+                choice="interested",
+                created_at=after,
+                updated_at=updated,
+            )
+        )
+        expected = report.summary(conn, "historical")
+
+    filters = {**report.ALL_GROUPS, "from_at": start}
+    data = report.snapshot(report.ReportFilters(**filters))
+    assert data["daily"] == [] and data["by_version"] == data["by_device"] == {}
+    arch = data["legacy"]["historical"]
+    assert [r["date"] for r in arch["daily"]] == ["2026-12-19", "2026-12-20"]
+    assert [r["visits"] for r in arch["daily"]] == [1, 1]
+    assert data["legacy"]["demo"]["daily"][0]["visits"] == 1
+    assert arch["daily"][0]["forecasts"] == 3
+    assert arch["daily"][0]["forecast_click"] == arch["daily"][0]["forecast_view"] == 1
+    assert arch["daily"][0]["error_view"] == arch["daily"][0]["positive_visits"] == 1
+    assert arch["daily"][1]["forecasts"] == 0
+    assert arch["distinct_crops"] == 2 and arch["multi_crop_visits"] == 1
+    assert arch["ratios"]["positive_per_result"] == {"base": 1, "count": 1, "share": 1.0}
+    assert arch["by_crop"]["unknown"]["visits"] == 1
+    assert arch["by_crop"]["potato"]["forecast_view"] == 0
+    assert arch["by_crop"]["potato"]["answered_visits"] == 0
+    assert arch["by_crop"]["apple"]["answered_visits"] == 1
+    assert arch["by_crop"]["apple"]["forecasts"] == 2
+    assert arch["by_crop"]["apple"]["error_view"] == 0
+    assert "legacy;historical · by_crop · apple;forecasts;2;" in report.csv_report(data)
+    for raw_id in (v1, empty, demo, fid):
+        assert str(raw_id) not in json.dumps(data) and str(raw_id) not in report.csv_report(data)
+    for crop, row in arch["by_crop"].items():
+        group = report.snapshot(report.ReportFilters(**filters, crop_id=crop))["legacy"][
+            "historical"
+        ]
+        assert group["visits"] == row["visits"] and group["by_crop"] == {crop: row}
+        assert group["stages"]["forecast_view"] == row["forecast_view"]
+    for options in ({"context": "result"}, {"has_forecast": "yes"}, {"has_forecast": "no"}):
+        scoped = report.snapshot(report.ReportFilters(**filters, **options))
+        assert not scoped["traffic"] and not scoped["legacy"]["historical"]["daily"]
+    before = report.snapshot(report.ReportFilters(**filters, to_at=updated))["legacy"]["historical"]
+    assert before["interests"] == 0 and before["stages"]["interest_click"] == 1
+    assert before["daily"][0]["answered_visits"] == 0
+    # Заново сверяем все старые показатели по независимому SQL-отчёту.
+    assert {key: arch[key] for key in expected} == expected
