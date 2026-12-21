@@ -47,10 +47,10 @@ QUALITY = {
     "answer_without_click": "Сохранение без связанного клика",
     "answer_without_view": "Сохранение без показа вопроса",
     "click_without_answer": "Клик без подтверждения ответа",
-    "location_change_missing": "Разные районы без отметки смены",
+    "location_change_missing": "Другой район в той же вкладке без отметки смены",
     "broken_link": "Нарушена связь или последовательность действий",
     "delivery_pending": "Ожидает доставки подтверждение ответа",
-    "missing_sequence": "Повтор номера действия во вкладке",
+    "missing_sequence": "Повтор или пропуск номера действия во вкладке",
 }
 
 PATHS = {
@@ -106,37 +106,50 @@ STAGE_NAMES = {
 
 
 @dataclass
+class Gaps:
+    choices: set = field(default_factory=set)
+    locations: set = field(default_factory=set)
+    sequence: set = field(default_factory=set)
+
+
+@dataclass
 class Visit:
     meta: dict
     events: list[dict] = field(default_factory=list)
     calendars: dict = field(default_factory=dict)
     forecasts: dict = field(default_factory=dict)
     answers: list[dict] = field(default_factory=list)
-    choice_gaps: set | None = None
+    before_filter: Gaps | None = None
 
-    def missing_choices(self):
+    def gaps(self):
         """На редактировании повторный выбор неизменного поля не нужен.
 
         Сравнение делаем до фильтрации, чтобы не потерять предыдущий календарь
-        другой культуры. Это только диагностика, события выбора не достраиваем.
+        другой культуры и не принять отфильтрованные шаги за разрыв в журнале.
         """
-        if self.choice_gaps is not None:
-            return self.choice_gaps
-        gaps, chosen_crops, chosen_places = set(), set(), set()
-        previous = {}
-        actions = (
+        if self.before_filter is not None:
+            return self.before_filter
+        gaps = Gaps()
+        chosen_crops, chosen_places = set(), set()
+        previous, last_seq = {}, {}
+        actions = [
             row for row in self.events
-            if row["analytics_version"] == 2
-            and row["name"] in ("calendar_view", "crop_selected", "location_selected")
-        )
+            if row["analytics_version"] == 2 and row["name"] != "interest_saved"
+        ]
+        changes = {key(e, CAL) for e in actions if e["name"] == "location_change"}
         for row in sorted(actions, key=lambda e: e["seq"]):
+            tab, seq = row["tab_id"], row["seq"]
+            if tab in last_seq and seq != last_seq[tab] + 1:
+                # Пропуск относим к следующей известной записи, не угадывая,
+                # что произошло до первого и после последнего действия вкладки.
+                gaps.sequence.add((tab, seq))
+            last_seq[tab] = seq
             flow = key(row, FLOW)
             if row["name"] == "crop_selected":
                 chosen_crops.add((flow, row["crop_id"]))
             elif row["name"] == "location_selected":
                 chosen_places.add(flow)
-            else:
-                tab = row["tab_id"]
+            elif row["name"] == "calendar_view":
                 cid = row["calendar_id"]
                 cell = self.calendars.get(cid, {}).get("cell_id")
                 crop = self.crop(row)
@@ -146,7 +159,9 @@ class Visit:
                     or (crop != old_crop and (flow, crop) not in chosen_crops)
                     or (cell != old_cell and flow not in chosen_places)
                 ):
-                    gaps.add(cid)
+                    gaps.choices.add(cid)
+                if old_cell and cell and cell != old_cell and key(row, CAL) not in changes:
+                    gaps.locations.add(cid)
                 previous[tab] = crop, cell
         return gaps
 
@@ -221,7 +236,7 @@ class Visit:
         ]
         snaps = {k: v for k, v in self.forecasts.items() if keep(v)}
         answers = [a for a in self.answers if keep(a)]
-        return Visit(self.meta, events, calendars, snaps, answers, self.missing_choices())
+        return Visit(self.meta, events, calendars, snaps, answers, self.gaps())
 
 
 # Для цепочки до календаря обязателен ключ попытки, затем добавляется календарь.
@@ -306,18 +321,16 @@ class Totals:
             self.counts["positive_visits"] += latest["choice"] == "interested"
         flags = set()
         ev = defaultdict(list)
-        tabs = defaultdict(list)
+        gaps = visit.gaps()
         for event in visit.events:
             if event["analytics_version"] != 2:
                 continue
             name = event["name"]
             ev[name].append(event)
-            if name != "interest_saved":
-                tabs[event["tab_id"]].append(event["seq"])
+            if name != "interest_saved" and (event["tab_id"], event["seq"]) in gaps.sequence:
+                flags.add("missing_sequence")
         self.stages.update(ev.keys())
         self.events.update({name: len(rows) for name, rows in ev.items()})
-        if any(len(set(nums)) != len(nums) for nums in tabs.values()):
-            flags.add("missing_sequence")
 
         forms = ev["landing_view"]
         if not forms:
@@ -327,10 +340,10 @@ class Totals:
         unsupported = [e for e in calendars if e.get("forecast_available") is False]
         self.counts["with_model"] += bool(supported)
         self.counts["without_model"] += bool(unsupported)
-        if not visit.missing_choices().isdisjoint(e["calendar_id"] for e in calendars):
+        visible_ids = {e["calendar_id"] for e in calendars}
+        if not gaps.choices.isdisjoint(visible_ids):
             flags.add("calendar_without_choice")
-        cells = {c["cell_id"] for c in [*visit.forecasts.values(), *visit.calendars.values()]}
-        if len(cells) > 1 and not ev["location_change"]:
+        if not gaps.locations.isdisjoint(visible_ids):
             flags.add("location_change_missing")
         available, clicks, results = (
             ev["forecast_available_view"],

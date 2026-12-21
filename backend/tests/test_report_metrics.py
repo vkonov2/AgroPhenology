@@ -31,8 +31,9 @@ def sample(i):
     common = {"tab_id": uuid4(), "flow_id": uuid4(), "analytics_version": 2}
 
     def log(name, **attrs):
-        seq = len(visit.events) + 1
-        instant = start + timedelta(seconds=seq)
+        # Подтверждение пишет сервер. Оно не занимает номер во вкладке.
+        seq = 1 + sum(e["name"] != "interest_saved" for e in visit.events)
+        instant = start + timedelta(seconds=len(visit.events) + 1)
         visit.events.append(
             dict(
                 name=name,
@@ -44,6 +45,8 @@ def sample(i):
                 **attrs,
             )
         )
+        if name == "interest_saved":
+            visit.events[-1].update(tab_id=None, seq=None)
         return instant
 
     log("landing_view")
@@ -230,6 +233,36 @@ def test_reused_place_is_not_a_lost_event_even_when_filtering_the_second_crop():
     visit.calendars[second["calendar_id"]]["cell_id"] = "mo_01"
     first["tab_id"] = uuid4()
     assert measure(visit.subset("potato"))["diagnostics"]["calendar_without_choice"] == 1
+
+
+def test_missing_sequence_uses_full_client_stream_before_filtering():
+    visit = sample(2)
+    visit.events.reverse()
+    assert measure(visit)["diagnostics"]["missing_sequence"] == 0
+    assert measure(visit.subset("potato"))["diagnostics"]["missing_sequence"] == 0
+    visit.events = [
+        e for e in visit.events if not (e["name"] == "forecast_available_view" and e["crop_id"] == "potato")
+    ]
+    assert measure(visit)["diagnostics"]["missing_sequence"] == 1
+    assert measure(visit.subset("potato"))["diagnostics"]["missing_sequence"] == 1
+    assert measure(visit.subset("apple"))["diagnostics"]["missing_sequence"] == 0
+
+
+def test_location_change_must_match_the_actual_transition_in_one_tab():
+    visit = sample(2)
+    first, second = [e for e in visit.events if e["name"] == "calendar_view"]
+    visit.calendars[second["calendar_id"]]["cell_id"] = "mo_02"
+    visit.forecasts[next(reversed(visit.forecasts))]["cell_id"] = "mo_02"
+    assert measure(visit.subset("potato"))["diagnostics"]["location_change_missing"] == 1
+    assert measure(visit.subset("apple"))["diagnostics"]["location_change_missing"] == 0
+    # Отметка с другого календаря не подтверждает смену района.
+    visit.events.append(dict(first, name="location_change"))
+    assert measure(visit)["diagnostics"]["location_change_missing"] == 1
+    visit.events[-1] = dict(second, name="location_change")
+    assert measure(visit)["diagnostics"]["location_change_missing"] == 0
+    visit.events.pop()
+    second["tab_id"] = uuid4()
+    assert measure(visit)["diagnostics"]["location_change_missing"] == 0
 
 
 def test_wrong_sequence_clock_and_product_visibility():
