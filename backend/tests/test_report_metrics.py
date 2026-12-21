@@ -240,3 +240,68 @@ def test_attribution_never_moves_answer_or_early_exit_to_other_crop():
 
 def test_empty():
     assert measure()["metrics"]["path"]["activation"]["share"] is None
+
+
+def load_samples(conn):
+    """Только в чистом *_test. Не выдаём тестовые препараты или расчёты через общий каталог."""
+    import sqlalchemy as sa
+    from app import db
+
+    if not (conn.engine.url.database or "").endswith("_test") or conn.scalar(
+        sa.select(sa.func.count()).select_from(db.visits)
+    ):
+        raise ValueError("Нужна новая пустая схема в отдельной БД *_test")
+    crops = dict(conn.execute(sa.select(db.crops.c.crop_id, db.crops.c.disease_id)).all())
+    if not {"pepper", "onion", "apple", "potato"} <= crops.keys():
+        raise ValueError("Сначала загрузите все 14 культур")
+    for number in range(1, 7):
+        sample_visit = sample(number)
+        vid = sample_visit.meta["id"]
+        conn.execute(
+            db.visits.insert().values(
+                **sample_visit.meta,
+                last_seen_at=sample_visit.meta["created_at"] + timedelta(seconds=30),
+                token_hash=uuid4().hex,
+            )
+        )
+        for row in sample_visit.calendars.values():
+            conn.execute(db.calendars.insert().values(**row, visit_id=vid))
+        for row in sample_visit.forecasts.values():
+            conn.execute(
+                db.forecasts.insert().values(
+                    **row,
+                    visit_id=vid,
+                    year=2027,
+                    mode="historical",
+                    model_version="test",
+                    data_version="test",
+                    result={"test_only": True},
+                    disease_id=crops[row["crop_id"]],
+                )
+            )
+        for event in sample_visit.events:
+            values = {k: v for k, v in event.items() if k in db.events.c}
+            props = {k: v for k, v in event.items() if k not in values}
+            conn.execute(db.events.insert().values(**values, visit_id=vid, props=props))
+        for answer in sample_visit.answers:
+            values = {k: v for k, v in answer.items() if k in db.answer_history.c}
+            conn.execute(db.answer_history.insert().values(**values, visit_id=vid))
+            if answer["latest"]:
+                values.pop("delivered_at")
+                conn.execute(
+                    db.interests.insert().values(
+                        **values, visit_id=vid, updated_at=values["created_at"]
+                    )
+                )
+
+
+if __name__ == "__main__":
+    import argparse
+
+    from app import db
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--seed", action="store_true", required=True)
+    parser.parse_args()
+    with db.engine.begin() as conn:
+        load_samples(conn)

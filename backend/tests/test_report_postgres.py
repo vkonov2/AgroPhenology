@@ -1,0 +1,96 @@
+"""Чтение через CLI и API проверяется на временной схеме из test_api."""
+
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+from uuid import uuid4
+
+import pytest
+import sqlalchemy as sa
+
+if not os.environ.get("TEST_DATABASE_URL"):
+    pytest.skip("Требуется PostgreSQL *_test", allow_module_level=True)
+
+from test_api import database, db, report  # noqa: F401 — изолированное окружение до app.db
+from test_report_metrics import END, START, load_samples
+
+
+@pytest.fixture
+def ready():
+    with db.engine.begin() as conn:
+        load_samples(conn)
+    return report.ReportFilters(from_at=START, to_at=END)
+
+
+def test_period_and_legacy(ready):
+    pilot = report.snapshot(ready)
+    assert pilot["counts"]["visits"] == 5
+    assert pilot["counts"]["forecasts"] == 3
+    assert pilot["by_crop"]["potato"]["forecast_view"] == 2
+    assert pilot["by_crop"]["unknown"]["visits"] == 1
+    assert pilot["by_source"]["forum"]["visits"] == 2
+    assert pilot["by_source"]["garden"]["visits"] == 3
+    assert pilot["metrics"]["path"]["activation"]["share"] == 0.4
+    assert pilot["metrics"]["result"]["interest"]["share"] == 0.5
+    with db.engine.begin() as conn:
+        conn.execute(
+            db.visits.insert().values(
+                id=uuid4(),
+                token_hash=uuid4().hex,
+                mode="historical",
+                created_at=START,
+                expires_at=END,
+            )
+        )
+    diagnostics = report.snapshot(report.ReportFilters(**report.ALL_GROUPS))
+    assert diagnostics["counts"]["visits"] == 6
+    assert diagnostics["legacy"]["historical"]["visits"] == 1
+    assert sum(r["visits"] for r in diagnostics["traffic"]) == 7
+    assert "visit_id" not in json.dumps(diagnostics)
+    assert "token_hash" not in json.dumps(diagnostics)
+    assert "metrics;path;activation;;2;5;0.4;" in report.csv_report(pilot)
+    assert "2 из 5 (40,0%)" in report.text_report(pilot)
+
+
+def test_cutoff_and_empty(ready):
+    with db.engine.connect() as conn:
+        cutoff = conn.scalar(
+            sa.select(db.answer_history.c.created_at).where(db.answer_history.c.version == 2)
+        )
+    subset = report.snapshot(report.ReportFilters(to_at=cutoff))
+    assert subset["counts"]["positive_visits"] == 2
+    assert subset["counts"]["unfinished"] == 2
+    empty = report.snapshot(report.ReportFilters(to_at=START))
+    assert empty["metrics"]["path"]["activation"]["share"] is None
+    assert "Нет данных" in report.text_report(empty)
+    no_model = report.snapshot(report.ReportFilters(crop_id="pepper"))
+    assert no_model["metrics"]["path"]["forecast_success"]["unavailable"]
+    assert no_model["metrics"]["path"]["forecast_requested"]["share"] == 1
+
+
+def test_cli(ready):
+    args = ["--from-at", "2026-12-19T09:00", "--to-at", "2026-12-19T21:00"]
+    raw = subprocess.check_output(
+        [sys.executable, "-m", "app.report", "--json", *args],
+        cwd=Path(__file__).resolve().parents[1],
+        env={**os.environ, "DATABASE_URL": db.engine.url.render_as_string(hide_password=False)},
+    )
+    assert json.loads(raw) == report.snapshot(ready)
+
+
+def test_filters_and_pending_receipt(ready):
+    by_device = report.snapshot(report.ReportFilters(device="mobile", utm_source="forum"))
+    assert not by_device["counts"]["visits"]
+    internal = report.snapshot(report.ReportFilters(traffic_type="internal"))
+    assert internal["counts"]["visits"] == 1
+    assert report.snapshot(report.ReportFilters(has_forecast="no"))["counts"]["visits"] == 1
+    assert report.snapshot(report.ReportFilters(crop_id="apple"))["counts"]["answered_visits"] == 0
+    with db.engine.begin() as conn:
+        conn.execute(db.answer_history.update().values(delivered_at=None))
+        conn.execute(db.events.delete().where(db.events.c.name == "interest_saved"))
+    lost = report.snapshot(ready)
+    assert lost["diagnostics"]["delivery_pending"] == 2
+    assert lost["counts"]["positive_visits"] == 1
+    assert lost["metrics"]["result"]["interest"]["share"] == 0.5
