@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Вход в аналитику · Цифровая дача</title>
+  <style>
+    *{box-sizing:border-box}
+    :root{--ink:#163c32;--sub:#4c655d;--paper:#fffefa;--line:#c8d6ca;--green:#146149;--focus:#ce7415;--bad:#9d341c}
+    body{margin:0;min-height:100vh;min-height:100svh;display:grid;place-items:center;
+      padding:clamp(16px,5vw,68px);font:16px/1.45 system-ui,sans-serif;color:var(--ink);
+      background:radial-gradient(ellipse at 2% 110%,#c9ddbd,transparent 58%),radial-gradient(ellipse at 94% 0%,#fff0c9,transparent 58%),#edf2e8}
+    main{isolation:isolate;width:min(940px,100%);display:grid;grid-template-columns:1fr 1.08fr;
+      background:var(--paper);border:1px solid #24452c1a;border-radius:32px;overflow:hidden;
+      box-shadow:0 24px 70px -32px #19412e45,0 2px 6px #123c2910}
+    header{position:relative;isolation:isolate;overflow:hidden;color:#f9fff1;min-height:530px;
+      padding:clamp(28px,4.2vw,56px);background:radial-gradient(circle at 95% 85%,#397d59,transparent 70%),#123e32}
+    .brand{display:flex;align-items:center;gap:11px;font:bold 24px/1.2 Georgia,serif;letter-spacing:-.7px}
+    .garden{position:absolute;bottom:0;left:0;width:100%;height:auto;z-index:-1}
+    .kicker{color:#c6e7c4;font-size:12px;letter-spacing:1.55px;font-weight:650;margin:76px 0 14px;text-transform:uppercase}
+    .title,h1{font:600 clamp(33px,3.8vw,46px)/1.08 Georgia,serif;letter-spacing:-1.25px;text-wrap:balance;margin:0}
+    .title{max-width:10em}
+    form{display:flex;flex-direction:column;justify-content:center;padding:clamp(32px,5.5vw,68px);min-width:0}
+    h1{font-size:clamp(29px,3.1vw,38px)}
+    label{display:block;font-weight:600;font-size:15px;margin-top:22px}
+    input,button{display:block;width:100%;font:inherit;border:1px solid var(--line);border-radius:14px;min-height:52px;padding:12px 15px}
+    input{color:inherit;background:var(--paper);margin-top:7px;min-width:0}
+    button{display:flex;justify-content:center;align-items:center;gap:12px;background:var(--green);border-color:transparent;
+      font-weight:650;color:white;margin-top:28px;cursor:pointer;transition:background .18s}
+    button:hover{background:#104936}
+    :focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+    .error{color:var(--bad);margin:18px 0 0;font-weight:550}
+    .note{font-size:14px;margin:12px 0 4px;color:var(--sub)}
+    @media(max-width:740px){
+      main{grid-template-columns:1fr;max-width:440px;border-radius:24px}
+      header{min-height:0;padding:24px}
+      .kicker,.title{display:none}
+      .brand{font-size:21px}
+      .garden{left:auto;right:-20px;bottom:-3px;width:42%;opacity:.55}
+      form{padding:30px 24px}
+    }
+    @media(prefers-color-scheme:dark){
+      :root{--paper:#142e28;--ink:#eff8ef;--sub:#bfd3c9;--line:#4d7366;--green:#176d52;--focus:#ffb752;--bad:#ffbaa8}
+      body{background:#091e18}
+      main{border-color:var(--line)}
+    }
+    @media(prefers-reduced-motion:reduce){button{transition:none}}
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="brand">
+      <svg aria-hidden="true" width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="#dcf6c4" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2">
+        <circle cx="7" cy="7" r="4" fill="#ffbe57" stroke="none"/>
+        <path d="M6 27h20M16 27c0-8-4-12-8-12H4c0 5 4 9 10 8M16 27c0-10 3-15 7-17M17 18c-2-9 3-14 11-14 1 11-4 14-11 14Z"/>
+      </svg>Цифровая дача
+    </div>
+    <p class="kicker">Кабинет команды</p><p class="title">Аналитика<br>календаря</p>
+    <svg aria-hidden="true" class="garden" viewBox="0 0 440 225" fill="none">
+      <circle cx="328" cy="103" r="42" fill="#ffcc6c"/>
+      <path d="M0 164Q90 57 257 141T440 140V225H0" fill="#83ad70"/>
+      <path d="M0 166Q170 222 268 158T440 114V225H0" fill="#528d60"/>
+      <path d="M0 138Q126 136 199 180T440 212V225H0" fill="#29674e"/>
+      <g stroke="#c7e186" stroke-width="1.5" opacity=".7">
+        <path d="M203 225Q310 102 440 133M243 225Q311 130 440 148M289 225Q341 150 440 163M334 225Q386 167 440 181M383 225Q410 197 440 198"/>
+      </g>
+      <path d="M0 168Q110 122 267 225H0" fill="#164b3c"/>
+      <g stroke="#8ab66e" opacity=".55"><path d="M0 183Q86 151 228 225M0 200Q93 167 180 225M0 216Q79 195 130 225"/></g>
+      <path d="M89 149Q83 98 105 60M90 128Q72 100 48 94" stroke="#cedc95" stroke-width="4" stroke-linecap="round"/>
+      <path d="M94 94Q89 46 149 37Q146 89 94 94Z" fill="#bdd989"/>
+      <path d="M82 116Q36 121 29 76Q75 75 82 116Z" fill="#89ba79"/>
+      <path d="M143 43L97 91M37 82L78 111" stroke="#37734f" stroke-width="2"/>
+    </svg>
+  </header>
+  <form method="post" action="/login">
+    <h1>Вход в аналитику</h1>
+    <p class="note">Визиты, расчёты и ответы о сезоне</p>
+    <!-- error -->
+    <label for="username">Логин</label>
+    <input id="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="64" required>
+    <label for="password">Пароль</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" maxlength="128" required>
+    <button type="submit">Войти <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+  </form>
+</main>
+</body>
+</html>

@@ -30,3 +30,5 @@ frontend/playwright-report/
 !/frontend/index.html
 !/docs/dacha-mvp/**/*.json
 !/backend/app/providers/weights.json
+
+!/backend/app/login.html
