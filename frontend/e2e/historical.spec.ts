@@ -48,6 +48,19 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await expect(p.locator('iframe')).toHaveCount(0)
   }
 
+  test('Неполные настройки не открывают демонстрацию, повтор восстанавливает форму', async ({ page }) => {
+    const replies = [{}, { mode: 'unknown' }]
+    await page.route('**/api/v1/config', (r) => r.fulfill({ json: replies.shift() }), { times: 2 })
+    await page.goto('/')
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await expect(page.getByRole('alert')).toContainText('Сервис временно недоступен.')
+      await simpleCopy(page)
+      await button(page, 'Повторить').click()
+    }
+    await expect(page.getByRole('combobox', { name: /Что выращиваете/ })).toBeVisible()
+    await simpleCopy(page)
+  })
+
   test('Короткая справка и одна карта на телефоне', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 667 })
     await page.addInitScript(() => Object.defineProperty(window, 'isSecureContext', { value: false }))

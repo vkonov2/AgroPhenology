@@ -130,7 +130,7 @@ function App() {
         />
       ) : (
         <main className="hero">
-          {!historical && <DemoBadge />}
+          {data.catalog.config.mode === 'demo' && <DemoBadge />}
           <h1>
             Когда сажать и за чем
             <br className="desktop-break" /> следить{' '}

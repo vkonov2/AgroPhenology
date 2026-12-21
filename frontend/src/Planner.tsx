@@ -569,7 +569,7 @@ export function Planner({ view, catalog, interest, change }: Props) {
             Изменить
           </button>
         </div>
-        {!historical && <DemoBadge />}
+        {calendar.mode === 'demo' && <DemoBadge />}
       </div>
       {calendar.mode === 'demo' && pair.cell_id.startsWith('ru_') && (
         <p className="regional-demo">

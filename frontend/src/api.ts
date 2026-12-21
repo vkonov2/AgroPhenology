@@ -256,6 +256,8 @@ export const api = {
   async boot() {
     const { crops, renewed, choice, version } = await this.receipt()
     const [places, config] = await Promise.all([request<Place[]>('locations'), request<Config>('config')])
+    if (config?.mode !== 'historical' && config?.mode !== 'demo')
+      throw new ApiError(503, 'CONFIG_UNAVAILABLE')
     return { crops, places, config, renewed, choice, version }
   },
   async calendar(
@@ -292,7 +294,12 @@ export const api = {
         encodeURIComponent(issue_id) +
         (advice ? '?advice=true' : ''),
     ),
-  async answer(context: InterestContext, choice: Choice, answer_request_id: string, expected_version: number) {
+  async answer(
+    context: InterestContext,
+    choice: Choice,
+    answer_request_id: string,
+    expected_version: number,
+  ) {
     let latest: { choice: Choice; version: number } | undefined
     const receipt = await request<{ saved: boolean; choice: Choice; version: number }>(
       'interest',
