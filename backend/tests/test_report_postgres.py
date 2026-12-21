@@ -94,3 +94,43 @@ def test_filters_and_pending_receipt(ready):
     assert lost["diagnostics"]["delivery_pending"] == 2
     assert lost["counts"]["positive_visits"] == 1
     assert lost["metrics"]["result"]["interest"]["share"] == 0.5
+
+
+def test_closed_dashboard_and_export(ready, monkeypatch):
+    from app.dashboard import ENDPOINT, PAGE, PASSWORD_ENV, ReportSnapshot, router
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    app = FastAPI()
+    app.include_router(router)
+    params = {"from_at": "2026-12-19T09:00", "to_at": "2026-12-19T21:00"}
+    password = uuid4().hex
+    monkeypatch.delenv(PASSWORD_ENV, raising=False)
+    with TestClient(app) as c:
+        for path in (ENDPOINT, PAGE):
+            assert c.get(path).status_code == 404
+        monkeypatch.setenv(PASSWORD_ENV, password)
+        for path in (ENDPOINT, PAGE):
+            response = c.get(path)
+            assert response.status_code == 401 and response.headers["WWW-Authenticate"].startswith(
+                "Basic"
+            )
+            assert c.get(path, auth=("team", "bad")).status_code == 401
+        auth = ("team", password)
+        assert c.get(ENDPOINT + "?foo=bar", auth=auth).status_code == 422
+        assert c.get(ENDPOINT + "?mode=all&mode=demo", auth=auth).status_code == 422
+        assert (
+            c.get(ENDPOINT + "?from_at=2027-01-01&to_at=2026-12-01", auth=auth).status_code == 422
+        )
+        expected = report.snapshot(ready)
+        data = c.get(ENDPOINT, params=params, auth=auth)
+        assert data.status_code == 200, data.text
+        assert data.json() == expected
+        ReportSnapshot.model_validate(data.json())
+        table = c.get(ENDPOINT, params={**params, "format": "csv"}, auth=auth)
+        assert table.text.lstrip("\ufeff") == report.csv_report(expected)
+        page = c.get(PAGE, params={**params, "crop_id": "", "device": ""}, auth=auth)
+        assert page.status_code == 200, page.text
+        assert "no-store" in page.headers["cache-control"]
+        assert "2 из 5" in page.text and "40,0%" in page.text
+        assert password not in page.text and "visit_id" not in page.text
