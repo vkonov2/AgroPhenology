@@ -47,6 +47,14 @@ visits = sa.Table(
     sa.Column("id", sa.Uuid, primary_key=True),
     sa.Column("token_hash", sa.String(64), unique=True, nullable=False),
     text("mode"),
+    sa.Column("traffic_type", sa.Text, nullable=False, server_default="unknown"),
+    sa.Column("analytics_version", sa.Integer, nullable=False, server_default="1"),
+    sa.Column("app_version", sa.Text, nullable=False, server_default="legacy"),
+    sa.Column("device", sa.Text, nullable=False, server_default="unknown"),
+    *[
+        sa.Column(f"utm_{key}", sa.Text, nullable=False, server_default="unattributed")
+        for key in ("source", "medium", "campaign", "content")
+    ],
     timestamp("created_at"),
     timestamp("last_seen_at"),
     sa.Column("expires_at", sa.DateTime(timezone=True), nullable=False, index=True),
@@ -107,12 +115,38 @@ calendar_events = sa.Table(
     sa.CheckConstraint("kind IN ('planting','harvest')"),
     sa.UniqueConstraint("crop_id", "region", "year", "kind", "start", "version"),
 )
+calendars = sa.Table(
+    "calendar_contexts",
+    metadata,
+    sa.Column("id", sa.Uuid, primary_key=True),
+    reference("visit_id", "visits.id"),
+    sa.Column("flow_id", sa.Uuid, nullable=False),
+    reference("crop_id", "crops.crop_id"),
+    text("cell_id"),
+    text("content_version"),
+    sa.Column("forecast_available", sa.Boolean, nullable=False),
+    timestamp("created_at"),
+    sa.UniqueConstraint("visit_id", "flow_id"),
+    sa.UniqueConstraint("visit_id", "id"),
+)
+
+
+def calendar_link(table: str):
+    return sa.ForeignKeyConstraint(
+        ["visit_id", "calendar_id"],
+        ["calendar_contexts.visit_id", "calendar_contexts.id"],
+        name=f"fk_{table}_calendar",
+    )
+
+
 forecasts = sa.Table(
     "forecasts",
     metadata,
     sa.Column("id", sa.Uuid, primary_key=True),
     reference("visit_id", "visits.id"),
     sa.Column("request_id", sa.Uuid, nullable=False),
+    sa.Column("calendar_id", sa.Uuid),
+    calendar_link("forecasts"),
     reference("crop_id", "crops.crop_id"),
     reference("disease_id", "diseases.disease_id"),
     reference("cell_id", "cells.cell_id"),
@@ -148,6 +182,25 @@ events = sa.Table(
     sa.Column("event_id", sa.Uuid, primary_key=True),
     reference("visit_id", "visits.id"),
     text("name"),
+    sa.Column("analytics_version", sa.Integer, nullable=False, server_default="1"),
+    sa.Column("occurred_at", sa.DateTime(timezone=True)),
+    sa.Column("tab_id", sa.Uuid),
+    sa.Column("seq", sa.Integer),
+    sa.Column("flow_id", sa.Uuid),
+    sa.Column("calendar_id", sa.Uuid),
+    sa.Column("request_id", sa.Uuid),
+    sa.Column("answer_request_id", sa.Uuid),
+    sa.Column("props", JSONB, nullable=False, server_default=sa.text("'{}'::jsonb")),
+    sa.Column("dedup_key", sa.String(64)),
+    sa.Column("payload_hash", sa.String(64)),
+    calendar_link("events"),
+    sa.Index(
+        "ix_event_view_key",
+        "visit_id",
+        "dedup_key",
+        unique=True,
+        postgresql_where=sa.text("dedup_key IS NOT NULL"),
+    ),
     reference("crop_id", "crops.crop_id", optional=True),
     sa.Column("forecast_id", sa.Uuid),
     timestamp("created_at"),
@@ -164,7 +217,16 @@ interests = sa.Table(
     "interests",
     metadata,
     sa.Column("visit_id", sa.ForeignKey("visits.id"), primary_key=True),
-    sa.Column("forecast_id", sa.Uuid, nullable=False),
+    sa.Column("forecast_id", sa.Uuid),
+    sa.Column("calendar_id", sa.Uuid),
+    sa.Column("answer_context", sa.Text, nullable=False, server_default="legacy"),
+    sa.Column("answer_request_id", sa.Uuid),
+    sa.Column("version", sa.Integer, nullable=False, server_default="0"),
+    calendar_link("interests"),
+    sa.CheckConstraint(
+        "(answer_context='calendar_only' AND calendar_id IS NOT NULL AND forecast_id IS NULL) OR (answer_context IN ('result','legacy') AND forecast_id IS NOT NULL)",
+        name="ck_answer_context",
+    ),
     text("choice"),
     timestamp("created_at"),
     timestamp("updated_at"),
@@ -178,4 +240,30 @@ forecast_support = sa.Table(
     reference("crop_id", "crops.crop_id"),
     reference("disease_id", "diseases.disease_id"),
     sa.PrimaryKeyConstraint("crop_id", "disease_id"),
+)
+
+# Сама неизменяемая версия ответа служит и записью для доставки interest_saved.
+answer_history = sa.Table(
+    "answer_history",
+    metadata,
+    reference("visit_id", "visits.id"),
+    sa.Column("version", sa.Integer, nullable=False),
+    sa.Column("answer_request_id", sa.Uuid, nullable=False),
+    sa.Column("forecast_id", sa.Uuid),
+    sa.Column("calendar_id", sa.Uuid),
+    text("choice"),
+    text("answer_context"),
+    timestamp("created_at"),
+    sa.Column("delivered_at", sa.DateTime(timezone=True)),
+    calendar_link("answer_history"),
+    sa.PrimaryKeyConstraint("visit_id", "version"),
+    sa.UniqueConstraint("visit_id", "answer_request_id"),
+    sa.ForeignKeyConstraint(["visit_id", "forecast_id"], ["forecasts.visit_id", "forecasts.id"]),
+    sa.CheckConstraint("choice IN ('interested','later')"),
+    sa.CheckConstraint("answer_context IN ('calendar_only','result','legacy')"),
+    sa.Index(
+        "ix_pending_answers",
+        "created_at",
+        postgresql_where=sa.text("delivered_at IS NULL AND answer_context <> 'legacy'"),
+    ),
 )
