@@ -214,6 +214,24 @@ def test_order_uses_tab_flow_action_and_actual_operation():
     assert result["metrics"]["result"]["response"]["count"] == 0
 
 
+def test_reused_place_is_not_a_lost_event_even_when_filtering_the_second_crop():
+    visit = sample(2)
+    first, second = [e for e in visit.events if e["name"] == "calendar_view"]
+    visit.events = [
+        e for e in visit.events
+        if not (e["name"] == "location_selected" and e["flow_id"] == second["flow_id"])
+    ]
+    visit.events.reverse()
+    assert measure(visit)["diagnostics"]["calendar_without_choice"] == 0
+    assert measure(visit.subset("potato"))["diagnostics"]["calendar_without_choice"] == 0
+    assert measure(visit)["stages"]["location_selected"]["events"] == 1
+    visit.calendars[second["calendar_id"]]["cell_id"] = "mo_02"
+    assert measure(visit)["diagnostics"]["calendar_without_choice"] == 1
+    visit.calendars[second["calendar_id"]]["cell_id"] = "mo_01"
+    first["tab_id"] = uuid4()
+    assert measure(visit.subset("potato"))["diagnostics"]["calendar_without_choice"] == 1
+
+
 def test_wrong_sequence_clock_and_product_visibility():
     visit = sample(1)
     rows = {r["name"]: r for r in visit.events}

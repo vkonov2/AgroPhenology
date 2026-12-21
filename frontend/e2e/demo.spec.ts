@@ -161,5 +161,6 @@ test('@clean A11 • показ Валерия, воронка в чистой �
         forecast_view: { events: 3, visits: 1 },
         interest_saved: { events: 2, visits: 1 },
       },
+      diagnostics: { calendar_without_choice: 0, location_change_missing: 0 },
     })
 })

@@ -112,6 +112,43 @@ class Visit:
     calendars: dict = field(default_factory=dict)
     forecasts: dict = field(default_factory=dict)
     answers: list[dict] = field(default_factory=list)
+    choice_gaps: set | None = None
+
+    def missing_choices(self):
+        """На редактировании повторный выбор неизменного поля не нужен.
+
+        Сравнение делаем до фильтрации, чтобы не потерять предыдущий календарь
+        другой культуры. Это только диагностика, события выбора не достраиваем.
+        """
+        if self.choice_gaps is not None:
+            return self.choice_gaps
+        gaps, chosen_crops, chosen_places = set(), set(), set()
+        previous = {}
+        actions = (
+            row for row in self.events
+            if row["analytics_version"] == 2
+            and row["name"] in ("calendar_view", "crop_selected", "location_selected")
+        )
+        for row in sorted(actions, key=lambda e: e["seq"]):
+            flow = key(row, FLOW)
+            if row["name"] == "crop_selected":
+                chosen_crops.add((flow, row["crop_id"]))
+            elif row["name"] == "location_selected":
+                chosen_places.add(flow)
+            else:
+                tab = row["tab_id"]
+                cid = row["calendar_id"]
+                cell = self.calendars.get(cid, {}).get("cell_id")
+                crop = self.crop(row)
+                old_crop, old_cell = previous.get(tab, (None, None))
+                if (
+                    not crop or not cell
+                    or (crop != old_crop and (flow, crop) not in chosen_crops)
+                    or (cell != old_cell and flow not in chosen_places)
+                ):
+                    gaps.add(cid)
+                previous[tab] = crop, cell
+        return gaps
 
     def crop(self, row):
         return (
@@ -167,7 +204,7 @@ class Visit:
         ]
         snaps = {k: v for k, v in self.forecasts.items() if keep(v)}
         answers = [a for a in self.answers if keep(a)]
-        return Visit(self.meta, events, calendars, snaps, answers)
+        return Visit(self.meta, events, calendars, snaps, answers, self.missing_choices())
 
 
 # Для цепочки до календаря обязателен ключ попытки, затем добавляется календарь.
@@ -272,9 +309,8 @@ class Totals:
         unsupported = [e for e in calendars if e.get("forecast_available") is False]
         self.counts["with_model"] += bool(supported)
         self.counts["without_model"] += bool(unsupported)
-        for action in ("crop_selected", "location_selected"):
-            if len(following(ev[action], calendars, FLOW)) < len(calendars):
-                flags.add("calendar_without_choice")
+        if not visit.missing_choices().isdisjoint(e["calendar_id"] for e in calendars):
+            flags.add("calendar_without_choice")
         cells = {c["cell_id"] for c in [*visit.forecasts.values(), *visit.calendars.values()]}
         if len(cells) > 1 and not ev["location_change"]:
             flags.add("location_change_missing")
