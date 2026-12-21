@@ -302,9 +302,7 @@ def availability(conn, filters, end, totals):
             continue
         for key, metric in rates.items():
             reason = None
-            if filters.context and filters.context != group:
-                reason = "Исключено фильтром контекста"
-            elif group in ("reference", "historical") and filters.mode == "historical":
+            if group in ("reference", "historical") and filters.mode == "historical":
                 if (
                     key in ("products", "instructions")
                     and not metric["base"]
@@ -352,8 +350,13 @@ def report(conn: sa.Connection, filters: ReportFilters):
             part = visit.subset(crop)
             if part:
                 by_crop[crop].add(part, end)
-    no_model = model is False or (filters.crop_id in catalog and filters.crop_id not in supported)
-    totals = all_visits.build(no_model)
+    def scope(crop):
+        # Общая активация пилота остаётся долей от всех визитов с формой.
+        # Возможности ограничены только при явном выборе ветки или культуры.
+        return crop in supported if crop in catalog else model
+
+    selected = scope(filters.crop_id)
+    totals = all_visits.build(selected, filters.context)
     availability(conn, filters, end, totals)
     return {
         "as_of": end.isoformat(),
@@ -361,8 +364,12 @@ def report(conn: sa.Connection, filters: ReportFilters):
         "filters": filters.model_dump(mode="json", exclude_none=True),
         "catalog": catalog,
         **totals,
-        "by_crop": {key: by_crop[key].compact() for key in sorted(by_crop)},
-        "by_source": {key: by_source[key].compact() for key in sorted(by_source)},
+        "by_crop": {
+            key: by_crop[key].compact(scope(key), filters.context) for key in sorted(by_crop)
+        },
+        "by_source": {
+            key: by_source[key].compact(selected, filters.context) for key in sorted(by_source)
+        },
         "traffic": [
             {"mode": k[0], "traffic_type": k[1], "analytics_version": k[2], "visits": n}
             for k, n in sorted(traffic.items())

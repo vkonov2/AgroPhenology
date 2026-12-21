@@ -149,3 +149,26 @@ def test_unavailable_features_and_material_context(ready):
     assert scoped["metrics"]["result"]["reach"]["share"] is None
     assert scoped["stages"]["advice_open"]["events"] == 0
     assert scoped["counts"]["answered_visits"] == 0
+
+
+def test_unavailable_paths_are_not_zero_conversion_or_empty_launches(ready):
+    pilot = report.snapshot(ready)
+    pepper = report.snapshot(report.ReportFilters(crop_id="pepper"))
+    for data in (pepper, report.snapshot(report.ReportFilters(has_forecast="no"))):
+        activation = data["metrics"]["path"]["activation"]
+        assert activation["base"] == 1
+        assert activation["share"] is None and activation["unavailable"]
+        assert data["by_source"]["garden"]["activation"] == activation
+        assert data["by_crop"]["pepper"]["activation"] == activation
+        assert pilot["by_crop"]["pepper"]["activation"] == activation
+        assert data["metrics"]["path"]["forecast_requested"]["share"] == 1
+        assert data["metrics"]["calendar_only"]["interest"]["share"] == 0
+    with_model = report.snapshot(report.ReportFilters(has_forecast="yes"))
+    assert with_model["metrics"]["path"]["calendar_only"]["unavailable"]
+    assert with_model["by_source"]["garden"]["forecast_requested"]["unavailable"]
+    assert pilot["by_crop"]["onion"]["success"]["share"] == 0
+    assert pilot["by_crop"]["potato"]["calendar_interest"]["unavailable"]
+    assert pilot["metrics"]["path"]["activation"]["share"] == 2 / 5
+    scoped = report.snapshot(report.ReportFilters(context="historical"))
+    assert scoped["by_crop"]["potato"]["interest"]["unavailable"]
+    assert scoped["by_source"]["garden"]["interest"]["unavailable"]

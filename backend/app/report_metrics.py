@@ -503,7 +503,30 @@ class Totals:
     def rate(self, key, reason=None):
         return ratio(self.hits[key], self.bases[key], reason)
 
-    def compact(self):
+    def scoped_rate(self, group, name, model, context):
+        """Для недоступного пути сохраняем число наблюдений без ложных 0%."""
+        metric = self.rate(name if group == "path" else (group, name))
+        reason = None
+        if context and group not in ("path", context):
+            reason = "Исключено фильтром контекста"
+        elif model is False and (
+            group in ("result", "historical")
+            or (
+                group == "path"
+                and name not in ("calendar", "calendar_only", "forecast_requested", "multi_calendar")
+            )
+        ):
+            reason = "Для выбранных культур нет погодного расчёта"
+        elif model is True and (
+            group == "calendar_only"
+            or (group == "path" and name in ("calendar_only", "forecast_requested"))
+        ):
+            reason = "Расчёт уже доступен для выбранных культур"
+        if reason:
+            metric.update(unavailable=reason, share=None)
+        return metric
+
+    def compact(self, model=None, context=None):
         return {
             "visits": self.counts["visits"],
             **{
@@ -512,31 +535,20 @@ class Totals:
             },
             "with_model": self.counts["with_model"],
             "without_model": self.counts["without_model"],
-            "forecast_requested": self.rate("forecast_requested"),
-            "success": self.rate("forecast_success"),
-            "activation": self.rate("activation"),
-            "interest": self.rate(("result", "interest")),
-            "calendar_interest": self.rate(("calendar_only", "interest")),
+            "forecast_requested": self.scoped_rate("path", "forecast_requested", model, context),
+            "success": self.scoped_rate("path", "forecast_success", model, context),
+            "activation": self.scoped_rate("path", "activation", model, context),
+            "interest": self.scoped_rate("result", "interest", model, context),
+            "calendar_interest": self.scoped_rate("calendar_only", "interest", model, context),
         }
 
-    def build(self, no_model=False):
+    def build(self, model=None, context=None):
         times = sorted(self.seconds)
         metrics = {}
         for group, (_, names) in SECTIONS.items():
             metrics[group] = {}
             for name in names:
-                disabled = no_model and (
-                    group in ("result", "historical")
-                    or (
-                        group == "path"
-                        and name
-                        not in ("calendar", "calendar_only", "forecast_requested", "multi_calendar")
-                    )
-                )
-                metrics[group][name] = self.rate(
-                    name if group == "path" else (group, name),
-                    "Для выбранных культур нет погодного расчёта" if disabled else None,
-                )
+                metrics[group][name] = self.scoped_rate(group, name, model, context)
         return {
             "counts": {
                 k: self.counts[k]
