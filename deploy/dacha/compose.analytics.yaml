@@ -1,0 +1,52 @@
+# Опциональная надстройка. Команда запуска и подготовка закрытых файлов в README.
+services:
+  api:
+    image: ${DACHA_IMAGE:-tsifrovaya-dacha-api:latest}
+  analytics:
+    image: ${DACHA_IMAGE:-tsifrovaya-dacha-api:latest}
+    command:
+      - uvicorn
+      - app.portal:app
+      - --host=0.0.0.0
+      - --port=8443
+      - --ssl-keyfile=/run/portal/key.pem
+      - --ssl-certfile=/run/portal/cert.pem
+      - --no-access-log
+      - --no-proxy-headers
+      - --limit-concurrency=16
+    restart: unless-stopped
+    mem_limit: 320m
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp:size=8m,noexec,nosuid,nodev
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [default, private]
+    environment:
+      DATABASE_URL: postgresql+psycopg://dacha_reader:${DACHA_READER_PASSWORD:?Set a reader password}@db:5432/dacha
+      DACHA_ANALYTICS_STANDALONE: "1"
+      DACHA_LOGIN_FILE: /run/portal/login.hash
+    volumes:
+      - type: bind
+        source: ${DACHA_PORTAL_DIR:?Set the path to the portal secrets}
+        target: /run/portal
+        read_only: true
+        bind:
+          create_host_path: false
+    ports:
+      - "${DACHA_ANALYTICS_BIND:-127.0.0.1}:${DACHA_ANALYTICS_PORT:-8443}:8443"
+    logging:
+      driver: json-file
+      options:
+        max-size: "2m"
+        max-file: "2"
+    healthcheck:
+      test: ["CMD", "python", "-c", "from app.watch_portal import verify; verify()"]
+      interval: 30s
+      timeout: 6s
+      start_period: 12s
+      retries: 3

@@ -12,7 +12,13 @@ ROOT = HERE.parents[1]
 
 
 def files():
-    for name in ("Dockerfile", "compose.yaml", "README.md"):
+    for name in (
+        "Dockerfile",
+        "compose.yaml",
+        "compose.analytics.yaml",
+        "analytics-reader.sql",
+        "README.md",
+    ):
         yield name, (HERE / name).read_bytes()
     yield ".dockerignore", b"**\n!backend/**\n!frontend/dist/**\n!docs/dacha-mvp/**\n"
     paths = [
@@ -22,6 +28,8 @@ def files():
         "backend/alembic/versions/*.py",
         "backend/app/**/*.py",
         "backend/app/dashboard.css",
+        "backend/app/dashboard.js",
+        "backend/app/login.html",
         "backend/app/content/v05/sources.json",
         "backend/app/providers/weights.json",
         "backend/app/content/media/*.svg",
