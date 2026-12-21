@@ -138,6 +138,9 @@ def test_closed_dashboard_and_export(ready, monkeypatch):
         assert page.status_code == 200, page.text
         assert "no-store" in page.headers["cache-control"]
         assert "2 из 5" in page.text and "40,0%" in page.text
+        assert "Активация</th>" in page.text
+        assert "100,0%</strong><small>2 из 2</small>" in page.text
+        assert "<li>Для выбранных культур нет погодного расчёта</li>" in page.text
         assert data.json()["counts"]["fixture_visits"] == 5
         assert "ТЕСТОВЫЕ ВИЗИТЫ V1–V6" in page.text
         assert "ТЕСТОВЫЕ ВИЗИТЫ" not in c.get(

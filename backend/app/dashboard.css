@@ -165,7 +165,7 @@ small {
 }
 .hero .fixture {
   display: inline-block;
-  margin: 0.6rem 0 0;
+  margin: 0.6rem 0;
   background: #fff3cc;
   color: #533c0b;
   padding: 0.48rem 0.8rem;
@@ -348,6 +348,52 @@ th:first-child {
 }
 td {
   white-space: nowrap;
+}
+.notes {
+  margin: 0.3rem 0 1.3rem;
+  padding-left: 1.3rem;
+  color: var(--subtle);
+  font-size: 0.89rem;
+}
+#segments th,
+#segments td {
+  padding: 0.62rem 0.4rem;
+}
+#segments th:first-child {
+  position: sticky;
+  left: 0;
+  max-width: min(9rem, 38vw);
+  min-width: 7rem;
+  overflow-wrap: anywhere;
+  box-shadow: 1px 0 var(--line);
+}
+#segments tbody th {
+  background: var(--paper);
+}
+#segments tr:hover th[scope="row"] {
+  background: var(--bg);
+}
+.metric {
+  font-size: 0.83rem;
+  color: var(--subtle);
+}
+.metric strong {
+  font-size: 0.95rem;
+  color: var(--ink);
+}
+.metric small {
+  font-size: 0.82rem;
+  display: block;
+}
+.scroll-hint {
+  display: none;
+}
+@media (max-width: 1100px) {
+  .scroll-hint {
+    display: block;
+    color: var(--subtle);
+    font-size: 0.87rem;
+  }
 }
 thead th {
   background: var(--tint);

@@ -214,18 +214,43 @@ def form(data):
 
 
 def table(heads, rows):
+    notes = {}
+
+    def cell(value):
+        if not isinstance(value, dict):
+            return f"<td>{escape(str(value))}</td>"
+        reason = value.get("unavailable")
+        if reason:
+            number = notes.setdefault(reason, len(notes) + 1)
+            return (
+                f'<td class="metric" title="{escape(reason)}">'
+                f'Недоступно<sup>{number}</sup></td>'
+            )
+        if not value["base"]:
+            return '<td class="metric">Нет данных</td>'
+        return (
+            f'<td class="metric"><strong>{share(value)}</strong>'
+            f'<small>{fraction(value)}</small></td>'
+        )
+
     headers = "".join(f'<th scope="col">{escape(h)}</th>' for h in heads)
     body = "".join(
         '<tr><th scope="row">'
         + escape(str(name))
         + "</th>"
-        + "".join(f"<td>{escape(str(v))}</td>" for v in values)
+        + "".join(cell(v) for v in values)
         + "</tr>"
         for name, *values in rows
     )
     if not body:
         return "<p>Нет данных</p>"
-    return f'<div class="wide" role="region" aria-label="{escape(heads[0])}" tabindex="0"><table><thead><tr>{headers}</tr></thead><tbody>{body}</tbody></table></div>'
+    legend = "".join(f"<li>{escape(reason)}</li>" for reason in notes)
+    if legend:
+        legend = f'<ol class="notes">{legend}</ol>'
+    return (
+        f'<div class="wide" role="region" aria-label="{escape(heads[0])}" tabindex="0">'
+        f"<table><thead><tr>{headers}</tr></thead><tbody>{body}</tbody></table></div>{legend}"
+    )
 
 
 def share(metric):
@@ -272,8 +297,9 @@ def segments(data, kind):
         "Календарь",
         "Запрос",
         "Результат",
+        "Активация",
         "Успех запроса",
-        "Хотят расчёт",
+        "Просят модель",
         "Интерес после расчёта",
         "Интерес без модели",
     ]
@@ -293,10 +319,11 @@ def segments(data, kind):
                 r["calendar_view"],
                 r["forecast_click"],
                 r["forecast_view"],
-                *(
-                    report.percent(r[f])
-                    for f in ("success", "forecast_requested", "interest", "calendar_interest")
-                ),
+                r["activation"],
+                r["success"],
+                r["forecast_requested"],
+                r["interest"],
+                r["calendar_interest"],
             ]
             for k, r in data[kind].items()
         ),
@@ -416,8 +443,11 @@ def page(data):
 <div class="pair" id="interest">{groups(data, "result")}{groups(data, "calendar_only")}</div>
 <section><h2>Что сохранено</h2>
 <p>Подтверждённых операций — {counts["answers"]}. Ответили в {counts["answered_visits"]} визитах, из них положительно — в {counts["positive_visits"]}. Учитываем последний выбор. При потере показа или клика ответ остаётся здесь и исключается из конверсии.</p></section>
-<section id="segments"><h2>По культурам</h2>{segments(data, "by_crop")}
-<p>Уход до выбора культуры учитывается отдельно. Сегменты пересекаются, их суммы могут превышать число визитов.</p>
+<section id="segments"><h2>По культурам</h2>
+<p>Активация считается от показа формы, успех запроса — от запуска расчёта. Интерес к сезону считаем среди увидевших вопрос.</p>
+<p class="scroll-hint">Прокрутите таблицу вправо, чтобы увидеть доли. Названия останутся на месте.</p>
+{segments(data, "by_crop")}
+<p>Уход до выбора культуры учитывается отдельно. Визит с несколькими культурами встречается в нескольких строках.</p>
 <h2>По источникам</h2>{segments(data, "by_source")}</section>
 <div class="pair" id="quality"><section><h2>Качество данных</h2>{gaps}
 <p>Это поводы для проверки. Например, запрос мог закончиться ошибкой, а выбор — восстановиться после обновления страницы.</p></section>
