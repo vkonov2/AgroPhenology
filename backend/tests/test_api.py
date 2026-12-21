@@ -517,3 +517,120 @@ def test_calendar_bound_to_visit_crop_and_location(client):
     error(open_calendar(client, calendar_id=key), 404)
     error(client.get(issue), 404)
     error(client.post("forecast", json=request(calendar_id=key)), 404)
+
+
+def action(name, seq=1, **values):
+    return dict(dict(name=name, seq=seq, tab_id=str(uuid4()), event_id=str(uuid4()), flow_id=str(uuid4()),
+                     occurred_at=datetime.now(UTC).isoformat(), analytics_version=2), **values)
+
+
+def pilot(client, crop="potato"):
+    key = client.get("crops", headers={"X-Analytics-Version": "2"}).headers["x-visit-key"]
+    client.headers["X-Visit-Key"] = key
+    cal = open_calendar(client, crop, flow_id=str(uuid4())).json()
+    return {k: cal[k] for k in ("calendar_id", "flow_id", "crop_id")}
+
+
+def test_first_touch_and_retries(client, monkeypatch):
+    monkeypatch.setenv("DACHA_UTM_SOURCE", "promo,partner")
+    monkeypatch.setenv("DACHA_TRAFFIC_TYPE", "test")
+    headers={"X-Utm-Source":"promo","X-Utm-Campaign":"raw-contact", "X-Device":"mobile",
+             "X-Traffic-Type":"internal","X-Analytics-Version":"2"}
+    first = client.get("crops",headers=headers)
+    assert first.headers["x-visit-key"] != client.cookies["visit"]
+    assert client.get("crops",headers={"X-Utm-Source":"other"}).headers["x-visit-key"] == first.headers["x-visit-key"]
+    payload = action("landing_view")
+    for event in (payload,payload,action("landing_view")):
+        assert client.post("events",json=event).status_code == 204
+    assert error(client.post("events",json=dict(payload,name="map_open")),409) == "EVENT_CONFLICT"
+    for extra in ({"name":"interest_saved"},{"note":"tag"},{"crop_id":"potato"},{"forecast_id":None},
+                  {"seq":0},{"analytics_version":1},{"occurred_at":"2026-12-11T00:00:00"},
+                  {"name":"map_open","error_code":"unavailable"},{"name":"location_selected","method":"gps"},
+                  {"name":"error_view","stage":"calendar","error_code":"private_message"}):
+        error(client.post("events",json=dict(payload,**extra)),422)
+    with db.engine.connect() as conn:
+        v=conn.execute(sa.select(db.visits)).one()
+        assert (v.traffic_type,v.analytics_version,v.device,v.utm_source,v.utm_medium,v.utm_campaign) == (
+            "test",2,"mobile","promo","unattributed","other")
+        assert conn.scalar(sa.select(sa.func.count()).select_from(db.events)) == 1
+    client.cookies.clear()
+    client.get("crops")
+    r=client.post("events", json=action("map_open"),headers={"X-Visit-Key":first.headers["x-visit-key"]})
+    assert error(r,404)=="VISIT_EXPIRED"
+
+
+def test_reordered_events_validate_facts_not_arrival_order(client):
+    cal = pilot(client)
+    req = request(calendar_id=cal["calendar_id"])
+    result = client.post("forecast",json=req).json()
+    f = dict(cal,forecast_id=result["forecast_id"])
+    tab = str(uuid4())
+    events = [
+        action("calendar_view",1,tab_id=tab,**cal,forecast_available=True),
+        action("forecast_available_view",2,tab_id=tab,**cal),
+        action("forecast_click",3,tab_id=tab,**cal,request_id=req["request_id"]),
+        action("forecast_view",4,tab_id=tab,**f,request_id=req["request_id"]),
+        action("week_open",5,tab_id=tab,**f,week_start="2027-07-12"),
+        action("advice_open",6,tab_id=tab,**f,context="historical",issue_id="potato_blight",week_start="2027-07-12"),
+    ]
+    for item in reversed(events):
+        assert client.post("events",json=item).status_code==204
+    for pos,changes in [(0,{"forecast_available":False}), (0,{"flow_id":str(uuid4())}),
+                        (1,{"name":"forecast_unavailable_view"}), (3,{"request_id":str(uuid4())}),
+                        (4,{"week_start":"2027-07-13"}), (5,{"issue_id":"apple_scab"}),
+                        (5,{"name":"product_open","advice_id":"demo","product_id":"unpublished"})]:
+        error(client.post("events",json=dict(events[pos],event_id=str(uuid4()),**changes)),422)
+    with db.engine.connect() as conn:
+        assert conn.scalar(sa.select(sa.func.count()).select_from(db.events)) == len(events)
+        assert not conn.scalar(sa.select(sa.func.count()).select_from(db.events).where(
+            db.events.c.props.has_key("cell_id")))
+
+
+def test_answer_outbox_version_and_late_retry(client, monkeypatch):
+    from app import answers
+
+    cal = pilot(client,"pepper")
+    ctx = dict(calendar_id=cal["calendar_id"], answer_context="calendar_only",choice="interested",
+               answer_request_id=str(uuid4()),expected_version=0)
+    error(client.post("interest",json=dict(ctx,answer_context="result")),422)
+    with monkeypatch.context() as patch:
+        def down():
+            raise sa.exc.TimeoutError("test")
+        patch.setattr(answers,"deliver",down)
+        for _ in range(2):
+            assert client.post("interest",json=ctx).json()=={"saved":True,"version":1,"choice":"interested"}
+        error(client.post("interest",json=dict(ctx,choice="later")),409)
+        error(client.post("interest",json=dict(ctx,answer_request_id=str(uuid4()))),409)
+        second=dict(ctx,answer_request_id=str(uuid4()),expected_version=1,choice="later")
+        assert client.post("interest",json=second).json()["version"]==2
+        assert client.post("interest",json=ctx).json()["version"]==1
+    receipt = client.get("crops").headers
+    assert receipt["x-choice-version"]=="2" and receipt["x-visit-choice"]=="later"
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        assert sum(pool.map(lambda _: answers.deliver(), range(2)))==2
+    assert answers.deliver()==0
+    with db.engine.connect() as conn:
+        assert conn.execute(sa.select(db.interests.c.choice)).scalar_one()=="later"
+        assert conn.scalar(sa.select(sa.func.count()).select_from(db.answer_history))==2
+        rows=conn.execute(sa.select(db.events)).all()
+        assert len(rows)==2 and all(r.name=="interest_saved" and r.crop_id=="pepper" for r in rows)
+
+
+def test_answers_are_owned_and_only_supported_in_the_right_branch(client):
+    cal = pilot(client)
+    body = dict(calendar_id=cal["calendar_id"],answer_context="calendar_only",expected_version=0,
+                choice="later",answer_request_id=str(uuid4()))
+    error(client.post("interest",json=body),422)
+    other=pilot(client)
+    forecast=calculate(client,calendar_id=other["calendar_id"])
+    body.update(forecast_id=forecast["forecast_id"],answer_context="result")
+    error(client.post("interest",json=body),422)
+    body.update(calendar_id=other["calendar_id"])
+    assert client.post("interest",json=body).json()["version"]==1
+    assert client.post("interest",json=body).json()["version"]==1
+    with db.engine.connect() as conn:
+        assert conn.scalar(sa.select(sa.func.count()).select_from(db.events))==1
+    client.headers.pop("X-Visit-Key")
+    client.cookies.clear()
+    client.get("crops")
+    error(client.post("interest",json=body),404)

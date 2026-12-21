@@ -10,7 +10,15 @@ from typing import Annotated
 from uuid import UUID, uuid4
 
 import sqlalchemy as sa
-from fastapi import APIRouter, Depends, FastAPI, Query, Request, Response
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    FastAPI,
+    Query,
+    Request,
+    Response,
+)
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -19,12 +27,14 @@ from starlette.datastructures import Headers
 from starlette.exceptions import HTTPException
 from starlette.types import Scope
 
-from . import contexts, db, public, service, settings
+from . import answers, contexts, db, journal, public, service, settings
+from .attribution import visit_key
 from .content import MEDIA_DIR
 from .providers import SourceUnavailable, get_provider
 from .schemas import ApiUUID, EventInput, ForecastInput, InterestInput, Slug
 from .seed import normalize, ready
 from .service import ApiError
+from .telemetry import Answer, UserEvent
 
 SPEC = json.loads((settings.KIT / "openapi.json").read_text(encoding="utf-8"))
 PREFIX = "/api/v1"
@@ -33,6 +43,7 @@ PREFIX = "/api/v1"
 @asynccontextmanager
 async def lifetime(_app):
     get_provider(settings.MODE)
+    await run_in_threadpool(answers.flush)
     yield
     db.engine.dispose()
 
@@ -134,10 +145,11 @@ def config():
 def attach_choice(response: Response, conn: sa.Connection, visit_id: UUID) -> None:
     # A tab can outlive the visit. Reflect the choice belonging to this
     # request's cookie without returning a cross-tab or visit identifier.
-    response.headers["X-Visit-Choice"] = (
-        conn.scalar(sa.select(db.interests.c.choice).where(db.interests.c.visit_id == visit_id))
-        or "none"
-    )
+    i = db.interests.c
+    latest = conn.execute(sa.select(i.choice, i.version).where(i.visit_id == visit_id)).first()
+    response.headers["X-Visit-Choice"] = latest.choice if latest else "none"
+    response.headers["X-Choice-Version"] = str(latest.version if latest else 0)
+    response.headers["X-Visit-Key"] = visit_key(visit_id)
 
 
 @api.get("/crops", response_model=list[public.PublicCrop])
@@ -209,13 +221,16 @@ def recommendations(request: Request, conn: Conn, forecast_id: ApiUUID, week_sta
 
 
 @api.post("/interest")
-def interest(request: Request, conn: Conn, data: InterestInput):
-    return service.save_interest(conn, service.visit(conn, request), data)
+def interest(request: Request, conn: Conn, data: Answer | InterestInput, tasks: BackgroundTasks):
+    receipt = answers.save(conn, service.visit(conn, request), data)
+    if isinstance(data, Answer):
+        tasks.add_task(answers.flush)
+    return receipt
 
 
 @api.post("/events", status_code=204)
-def events(request: Request, conn: Conn, data: EventInput):
-    service.log_event(conn, service.visit(conn, request), data)
+def events(request: Request, conn: Conn, data: UserEvent | EventInput):
+    journal.record(conn, service.visit(conn, request), data)
     return Response(status_code=204)
 
 

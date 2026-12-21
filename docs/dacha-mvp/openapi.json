@@ -53,6 +53,28 @@
                   }
                 }
               }
+            },
+            "headers": {
+              "X-Visit-Choice": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Visit-Key": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Choice-Version": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Visit-Renewed": {
+                "schema": {
+                  "type": "string"
+                }
+              }
             }
           },
           "default": {
@@ -65,7 +87,51 @@
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "X-Analytics-Version",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Device",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Utm-Source",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Utm-Medium",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Utm-Campaign",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Utm-Content",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
       }
     },
     "/locations": {
@@ -120,6 +186,28 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Calendar"
+                }
+              }
+            },
+            "headers": {
+              "X-Visit-Choice": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Visit-Key": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Choice-Version": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Visit-Renewed": {
+                "schema": {
+                  "type": "string"
                 }
               }
             }
@@ -196,6 +284,28 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Forecast"
+                }
+              }
+            },
+            "headers": {
+              "X-Visit-Choice": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Visit-Key": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Choice-Version": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Visit-Renewed": {
+                "schema": {
+                  "type": "string"
                 }
               }
             }
@@ -369,6 +479,9 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "Конфликт ключа операции или версии"
           }
         },
         "requestBody": {
@@ -380,7 +493,18 @@
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "X-Visit-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Маркер визита для проверки очереди вкладки"
+          }
+        ]
       }
     },
     "/events": {
@@ -399,6 +523,9 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "Конфликт ключа операции или версии"
           }
         },
         "requestBody": {
@@ -410,7 +537,18 @@
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "X-Visit-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Маркер визита для проверки очереди вкладки"
+          }
+        ]
       }
     },
     "/config": {
@@ -1175,24 +1313,13 @@
         "type": "object"
       },
       "InterestInput": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "forecast_id": {
-            "type": "string",
-            "format": "uuid"
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/InterestInputV1"
           },
-          "choice": {
-            "type": "string",
-            "enum": [
-              "interested",
-              "later"
-            ]
+          {
+            "$ref": "#/components/schemas/InterestInputV2"
           }
-        },
-        "required": [
-          "forecast_id",
-          "choice"
         ]
       },
       "Receipt": {
@@ -1208,6 +1335,10 @@
               "interested",
               "later"
             ]
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
           }
         },
         "required": [
@@ -1216,40 +1347,13 @@
         ]
       },
       "EventInput": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "event_id": {
-            "type": "string",
-            "format": "uuid"
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/EventInputV1"
           },
-          "name": {
-            "type": "string",
-            "enum": [
-              "calendar_view",
-              "forecast_click",
-              "forecast_view",
-              "week_open",
-              "disease_open",
-              "advice_open",
-              "interest_click",
-              "crop_change",
-              "location_change",
-              "error_view"
-            ]
-          },
-          "crop_id": {
-            "type": "string",
-            "pattern": "^[a-z][a-z0-9_]{0,62}$"
-          },
-          "forecast_id": {
-            "type": "string",
-            "format": "uuid"
+          {
+            "$ref": "#/components/schemas/EventInputV2"
           }
-        },
-        "required": [
-          "event_id",
-          "name"
         ]
       },
       "Health": {
@@ -1825,6 +1929,1531 @@
           "metrika_id",
           "webvisor_enabled"
         ]
+      },
+      "EventInputV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "enum": [
+              "calendar_view",
+              "forecast_click",
+              "forecast_view",
+              "week_open",
+              "disease_open",
+              "advice_open",
+              "interest_click",
+              "crop_change",
+              "location_change",
+              "error_view"
+            ]
+          },
+          "crop_id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,62}$"
+          },
+          "forecast_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "event_id",
+          "name"
+        ]
+      },
+      "EventInputV2": {
+        "additionalProperties": false,
+        "properties": {
+          "event_id": {
+            "format": "uuid",
+            "title": "Event Id",
+            "type": "string"
+          },
+          "name": {
+            "enum": [
+              "landing_view",
+              "crop_selector_open",
+              "crop_search_empty",
+              "location_selector_open",
+              "map_open",
+              "map_cancel",
+              "crop_selected",
+              "location_selected",
+              "calendar_click",
+              "calendar_view",
+              "location_change",
+              "crop_change",
+              "forecast_available_view",
+              "forecast_unavailable_view",
+              "forecast_request_interest",
+              "care_open",
+              "forecast_click",
+              "forecast_view",
+              "week_open",
+              "disease_open",
+              "issue_open",
+              "advice_available_view",
+              "advice_click",
+              "advice_open",
+              "product_list_view",
+              "product_item_view",
+              "product_open",
+              "instruction_click",
+              "interest_view",
+              "interest_click",
+              "error_view"
+            ],
+            "title": "Name",
+            "type": "string"
+          },
+          "analytics_version": {
+            "const": 2,
+            "title": "Analytics Version",
+            "type": "integer"
+          },
+          "occurred_at": {
+            "format": "date-time",
+            "title": "Occurred At",
+            "type": "string"
+          },
+          "tab_id": {
+            "format": "uuid",
+            "title": "Tab Id",
+            "type": "string"
+          },
+          "seq": {
+            "maximum": 2147483647,
+            "minimum": 1,
+            "title": "Seq",
+            "type": "integer"
+          },
+          "flow_id": {
+            "format": "uuid",
+            "title": "Flow Id",
+            "type": "string"
+          },
+          "crop_id": {
+            "pattern": "^[a-z][a-z0-9_]{0,62}$",
+            "type": "string"
+          },
+          "calendar_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "forecast_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "request_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "answer_request_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "forecast_available": {
+            "type": "boolean"
+          },
+          "week_start": {
+            "pattern": "^2027-\\d\\d-\\d\\d$",
+            "type": "string"
+          },
+          "context": {
+            "enum": [
+              "reference",
+              "historical"
+            ],
+            "type": "string"
+          },
+          "answer_context": {
+            "enum": [
+              "calendar_only",
+              "result"
+            ],
+            "type": "string"
+          },
+          "issue_id": {
+            "pattern": "^[a-z][a-z0-9_]{0,62}$",
+            "type": "string"
+          },
+          "advice_id": {
+            "pattern": "^[a-z0-9][a-z0-9_:.\\-]{0,95}$",
+            "type": "string"
+          },
+          "product_id": {
+            "pattern": "^[a-z0-9][a-z0-9_:.\\-]{0,95}$",
+            "type": "string"
+          },
+          "method": {
+            "enum": [
+              "list",
+              "map",
+              "manual",
+              "geolocation"
+            ],
+            "type": "string"
+          },
+          "stage": {
+            "enum": [
+              "form",
+              "map",
+              "calendar",
+              "forecast",
+              "material",
+              "interest"
+            ],
+            "type": "string"
+          },
+          "error_code": {
+            "enum": [
+              "unavailable",
+              "network",
+              "timeout",
+              "invalid",
+              "expired",
+              "conflict",
+              "unknown"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "name",
+          "analytics_version",
+          "occurred_at",
+          "tab_id",
+          "seq",
+          "flow_id"
+        ],
+        "title": "UserEvent",
+        "type": "object",
+        "oneOf": [
+          {
+            "properties": {
+              "name": {
+                "const": "landing_view"
+              }
+            },
+            "required": [],
+            "propertyNames": {
+              "enum": [
+                "analytics_version",
+                "event_id",
+                "flow_id",
+                "name",
+                "occurred_at",
+                "seq",
+                "tab_id"
+              ]
+            }
+          },
+          {
+            "properties": {
+              "name": {
+                "const": "crop_selector_open"
+              }
+            },
+            "required": [],
+            "propertyNames": {
+              "enum": [
+                "analytics_version",
+                "event_id",
+                "flow_id",
+                "name",
+                "occurred_at",
+                "seq",
+                "tab_id"
+              ]
+            }
+          },
+          {
+            "properties": {
+              "name": {
+                "const": "crop_search_empty"
+              }
+            },
+            "required": [],
+            "propertyNames": {
+              "enum": [
+                "analytics_version",
+                "event_id",
+                "flow_id",
+                "name",
+                "occurred_at",
+                "seq",
+                "tab_id"
+              ]
+            }
+          },
+          {
+            "properties": {
+              "name": {
+                "const": "location_selector_open"
+              }
+            },
+            "required": [],
+            "propertyNames": {
+              "enum": [
+                "analytics_version",
+                "event_id",
+                "flow_id",
+                "name",
+                "occurred_at",
+                "seq",
+                "tab_id"
+              ]
+            }
+          },
+          {
+            "properties": {
+              "name": {
+                "const": "map_open"
+              }
+            },
+            "required": [],
+            "propertyNames": {
+              "enum": [
+                "analytics_version",
+                "event_id",
+                "flow_id",
+                "name",
+                "occurred_at",
+                "seq",
+                "tab_id"
+              ]
+            }
+          },
+          {
+            "properties": {
+              "name": {
+                "const": "map_cancel"
+              }
+            },
+            "required": [],
+            "propertyNames": {
+              "enum": [
+                "analytics_version",
+                "event_id",
+                "flow_id",
+                "name",
+                "occurred_at",
+                "seq",
+                "tab_id"
+              ]
+            }
+          },
+          {
+            "properties": {
+              "name": {
+                "const": "crop_selected"
+              }
+            },
+            "required": [
+              "crop_id"
+            ],
+            "propertyNames": {
+              "enum": [
+                "analytics_version",
+                "crop_id",
+                "event_id",
+                "flow_id",
+                "name",
+                "occurred_at",
+                "seq",
+                "tab_id"
+              ]
+            }
+          },
+          {
+            "properties": {
+              "name": {
+                "const": "location_selected"
+              }
+            },
+            "required": [
+              "method"
+            ],
+            "propertyNames": {
+              "enum": [
+                "analytics_version",
+                "event_id",
+                "flow_id",
+                "method",
+                "name",
+                "occurred_at",
+                "seq",
+                "tab_id"
+              ]
+            }
+          },
+          {
+            "properties": {
+              "name": {
+                "const": "calendar_click"
+              }
+            },
+            "required": [
+              "crop_id"
+            ],
+            "propertyNames": {
+              "enum": [
+                "analytics_version",
+                "crop_id",
+                "event_id",
+                "flow_id",
+                "name",
+                "occurred_at",
+                "seq",
+                "tab_id"
+              ]
+            }
+          },
+          {
+            "properties": {
+              "name": {
+                "const": "calendar_view"
+              }
+            },
+            "required": [
+              "calendar_id",
+              "crop_id",
+              "forecast_available"
+            ],
+            "propertyNames": {
+              "enum": [
+                "analytics_version",
+                "calendar_id",
+                "crop_id",
+                "event_id",
+                "flow_id",
+                "forecast_available",
+                "name",
+                "occurred_at",
+                "seq",
+                "tab_id"
+              ]
+            }
+          },
+          {
+            "properties": {
+              "name": {
+                "const": "location_change"
+              }
+            },
+            "required": [
+              "calendar_id",
+              "crop_id"
+            ],
+            "propertyNames": {
+              "enum": [
+                "analytics_version",
+                "calendar_id",
+                "crop_id",
+                "event_id",
+                "flow_id",
+                "name",
+                "occurred_at",
+                "seq",
+                "tab_id"
+              ]
+            }
+          },
+          {
+            "properties": {
+              "name": {
+                "const": "crop_change"
+              }
+            },
+            "required": [
+              "calendar_id",
+              "crop_id"
+            ],
+            "propertyNames": {
+              "enum": [
+                "analytics_version",
+                "calendar_id",
+                "crop_id",
+                "event_id",
+                "flow_id",
+                "name",
+                "occurred_at",
+                "seq",
+                "tab_id"
+              ]
+            }
+          },
+          {
+            "properties": {
+              "name": {
+                "const": "forecast_available_view"
+              }
+            },
+            "required": [
+              "calendar_id",
+              "crop_id"
+            ],
+            "propertyNames": {
+              "enum": [
+                "analytics_version",
+                "calendar_id",
+                "crop_id",
+                "event_id",
+                "flow_id",
+                "name",
+                "occurred_at",
+                "seq",
+                "tab_id"
+              ]
+            }
+          },
+          {
+            "properties": {
+              "name": {
+                "const": "forecast_unavailable_view"
+              }
+            },
+            "required": [
+              "calendar_id",
+              "crop_id"
+            ],
+            "propertyNames": {
+              "enum": [
+                "analytics_version",
+                "calendar_id",
+                "crop_id",
+                "event_id",
+                "flow_id",
+                "name",
+                "occurred_at",
+                "seq",
+                "tab_id"
+              ]
+            }
+          },
+          {
+            "properties": {
+              "name": {
+                "const": "forecast_request_interest"
+              }
+            },
+            "required": [
+              "calendar_id",
+              "crop_id"
+            ],
+            "propertyNames": {
+              "enum": [
+                "analytics_version",
+                "calendar_id",
+                "crop_id",
+                "event_id",
+                "flow_id",
+                "name",
+                "occurred_at",
+                "seq",
+                "tab_id"
+              ]
+            }
+          },
+          {
+            "properties": {
+              "name": {
+                "const": "care_open"
+              }
+            },
+            "required": [
+              "calendar_id",
+              "crop_id"
+            ],
+            "propertyNames": {
+              "enum": [
+                "analytics_version",
+                "calendar_id",
+                "crop_id",
+                "event_id",
+                "flow_id",
+                "name",
+                "occurred_at",
+                "seq",
+                "tab_id"
+              ]
+            }
+          },
+          {
+            "properties": {
+              "name": {
+                "const": "forecast_click"
+              }
+            },
+            "required": [
+              "calendar_id",
+              "crop_id",
+              "request_id"
+            ],
+            "propertyNames": {
+              "enum": [
+                "analytics_version",
+                "calendar_id",
+                "crop_id",
+                "event_id",
+                "flow_id",
+                "name",
+                "occurred_at",
+                "request_id",
+                "seq",
+                "tab_id"
+              ]
+            }
+          },
+          {
+            "properties": {
+              "name": {
+                "const": "forecast_view"
+              }
+            },
+            "required": [
+              "calendar_id",
+              "crop_id",
+              "forecast_id",
+              "request_id"
+            ],
+            "propertyNames": {
+              "enum": [
+                "analytics_version",
+                "calendar_id",
+                "crop_id",
+                "event_id",
+                "flow_id",
+                "forecast_id",
+                "name",
+                "occurred_at",
+                "request_id",
+                "seq",
+                "tab_id"
+              ]
+            }
+          },
+          {
+            "properties": {
+              "name": {
+                "const": "week_open"
+              }
+            },
+            "required": [
+              "calendar_id",
+              "crop_id",
+              "forecast_id",
+              "week_start"
+            ],
+            "propertyNames": {
+              "enum": [
+                "analytics_version",
+                "calendar_id",
+                "crop_id",
+                "event_id",
+                "flow_id",
+                "forecast_id",
+                "name",
+                "occurred_at",
+                "seq",
+                "tab_id",
+                "week_start"
+              ]
+            }
+          },
+          {
+            "properties": {
+              "name": {
+                "const": "disease_open"
+              },
+              "context": {
+                "const": "reference"
+              }
+            },
+            "required": [
+              "calendar_id",
+              "context",
+              "crop_id",
+              "issue_id"
+            ],
+            "propertyNames": {
+              "enum": [
+                "analytics_version",
+                "calendar_id",
+                "context",
+                "crop_id",
+                "event_id",
+                "flow_id",
+                "issue_id",
+                "name",
+                "occurred_at",
+                "seq",
+                "tab_id"
+              ]
+            }
+          },
+          {
+            "properties": {
+              "name": {
+                "const": "disease_open"
+              },
+              "context": {
+                "const": "historical"
+              }
+            },
+            "required": [
+              "calendar_id",
+              "context",
+              "crop_id",
+              "forecast_id",
+              "issue_id",
+              "week_start"
+            ],
+            "propertyNames": {
+              "enum": [
+                "analytics_version",
+                "calendar_id",
+                "context",
+                "crop_id",
+                "event_id",
+                "flow_id",
+                "forecast_id",
+                "issue_id",
+                "name",
+                "occurred_at",
+                "seq",
+                "tab_id",
+                "week_start"
+              ]
+            }
+          },
+          {
+            "properties": {
+              "name": {
+                "const": "issue_open"
+              },
+              "context": {
+                "const": "reference"
+              }
+            },
+            "required": [
+              "calendar_id",
+              "context",
+              "crop_id",
+              "issue_id"
+            ],
+            "propertyNames": {
+              "enum": [
+                "analytics_version",
+                "calendar_id",
+                "context",
+                "crop_id",
+                "event_id",
+                "flow_id",
+                "issue_id",
+                "name",
+                "occurred_at",
+                "seq",
+                "tab_id"
+              ]
+            }
+          },
+          {
+            "properties": {
+              "name": {
+                "const": "issue_open"
+              },
+              "context": {
+                "const": "historical"
+              }
+            },
+            "required": [
+              "calendar_id",
+              "context",
+              "crop_id",
+              "forecast_id",
+              "issue_id",
+              "week_start"
+            ],
+            "propertyNames": {
+              "enum": [
+                "analytics_version",
+                "calendar_id",
+                "context",
+                "crop_id",
+                "event_id",
+                "flow_id",
+                "forecast_id",
+                "issue_id",
+                "name",
+                "occurred_at",
+                "seq",
+                "tab_id",
+                "week_start"
+              ]
+            }
+          },
+          {
+            "properties": {
+              "name": {
+                "const": "advice_available_view"
+              },
+              "context": {
+                "const": "reference"
+              }
+            },
+            "required": [
+              "calendar_id",
+              "context",
+              "crop_id",
+              "issue_id"
+            ],
+            "propertyNames": {
+              "enum": [
+                "advice_id",
+                "analytics_version",
+                "calendar_id",
+                "context",
+                "crop_id",
+                "event_id",
+                "flow_id",
+                "issue_id",
+                "name",
+                "occurred_at",
+                "seq",
+                "tab_id"
+              ]
+            }
+          },
+          {
+            "properties": {
+              "name": {
+                "const": "advice_available_view"
+              },
+              "context": {
+                "const": "historical"
+              }
+            },
+            "required": [
+              "calendar_id",
+              "context",
+              "crop_id",
+              "forecast_id",
+              "issue_id",
+              "week_start"
+            ],
+            "propertyNames": {
+              "enum": [
+                "advice_id",
+                "analytics_version",
+                "calendar_id",
+                "context",
+                "crop_id",
+                "event_id",
+                "flow_id",
+                "forecast_id",
+                "issue_id",
+                "name",
+                "occurred_at",
+                "seq",
+                "tab_id",
+                "week_start"
+              ]
+            }
+          },
+          {
+            "properties": {
+              "name": {
+                "const": "advice_click"
+              },
+              "context": {
+                "const": "reference"
+              }
+            },
+            "required": [
+              "calendar_id",
+              "context",
+              "crop_id",
+              "issue_id"
+            ],
+            "propertyNames": {
+              "enum": [
+                "advice_id",
+                "analytics_version",
+                "calendar_id",
+                "context",
+                "crop_id",
+                "event_id",
+                "flow_id",
+                "issue_id",
+                "name",
+                "occurred_at",
+                "seq",
+                "tab_id"
+              ]
+            }
+          },
+          {
+            "properties": {
+              "name": {
+                "const": "advice_click"
+              },
+              "context": {
+                "const": "historical"
+              }
+            },
+            "required": [
+              "calendar_id",
+              "context",
+              "crop_id",
+              "forecast_id",
+              "issue_id",
+              "week_start"
+            ],
+            "propertyNames": {
+              "enum": [
+                "advice_id",
+                "analytics_version",
+                "calendar_id",
+                "context",
+                "crop_id",
+                "event_id",
+                "flow_id",
+                "forecast_id",
+                "issue_id",
+                "name",
+                "occurred_at",
+                "seq",
+                "tab_id",
+                "week_start"
+              ]
+            }
+          },
+          {
+            "properties": {
+              "name": {
+                "const": "advice_open"
+              },
+              "context": {
+                "const": "reference"
+              }
+            },
+            "required": [
+              "calendar_id",
+              "context",
+              "crop_id",
+              "issue_id"
+            ],
+            "propertyNames": {
+              "enum": [
+                "advice_id",
+                "analytics_version",
+                "calendar_id",
+                "context",
+                "crop_id",
+                "event_id",
+                "flow_id",
+                "issue_id",
+                "name",
+                "occurred_at",
+                "seq",
+                "tab_id"
+              ]
+            }
+          },
+          {
+            "properties": {
+              "name": {
+                "const": "advice_open"
+              },
+              "context": {
+                "const": "historical"
+              }
+            },
+            "required": [
+              "calendar_id",
+              "context",
+              "crop_id",
+              "forecast_id",
+              "issue_id",
+              "week_start"
+            ],
+            "propertyNames": {
+              "enum": [
+                "advice_id",
+                "analytics_version",
+                "calendar_id",
+                "context",
+                "crop_id",
+                "event_id",
+                "flow_id",
+                "forecast_id",
+                "issue_id",
+                "name",
+                "occurred_at",
+                "seq",
+                "tab_id",
+                "week_start"
+              ]
+            }
+          },
+          {
+            "properties": {
+              "name": {
+                "const": "product_list_view"
+              },
+              "context": {
+                "const": "reference"
+              }
+            },
+            "required": [
+              "advice_id",
+              "calendar_id",
+              "context",
+              "crop_id",
+              "issue_id"
+            ],
+            "propertyNames": {
+              "enum": [
+                "advice_id",
+                "analytics_version",
+                "calendar_id",
+                "context",
+                "crop_id",
+                "event_id",
+                "flow_id",
+                "issue_id",
+                "name",
+                "occurred_at",
+                "seq",
+                "tab_id"
+              ]
+            }
+          },
+          {
+            "properties": {
+              "name": {
+                "const": "product_list_view"
+              },
+              "context": {
+                "const": "historical"
+              }
+            },
+            "required": [
+              "advice_id",
+              "calendar_id",
+              "context",
+              "crop_id",
+              "forecast_id",
+              "issue_id",
+              "week_start"
+            ],
+            "propertyNames": {
+              "enum": [
+                "advice_id",
+                "analytics_version",
+                "calendar_id",
+                "context",
+                "crop_id",
+                "event_id",
+                "flow_id",
+                "forecast_id",
+                "issue_id",
+                "name",
+                "occurred_at",
+                "seq",
+                "tab_id",
+                "week_start"
+              ]
+            }
+          },
+          {
+            "properties": {
+              "name": {
+                "const": "product_item_view"
+              },
+              "context": {
+                "const": "reference"
+              }
+            },
+            "required": [
+              "advice_id",
+              "calendar_id",
+              "context",
+              "crop_id",
+              "issue_id",
+              "product_id"
+            ],
+            "propertyNames": {
+              "enum": [
+                "advice_id",
+                "analytics_version",
+                "calendar_id",
+                "context",
+                "crop_id",
+                "event_id",
+                "flow_id",
+                "issue_id",
+                "name",
+                "occurred_at",
+                "product_id",
+                "seq",
+                "tab_id"
+              ]
+            }
+          },
+          {
+            "properties": {
+              "name": {
+                "const": "product_item_view"
+              },
+              "context": {
+                "const": "historical"
+              }
+            },
+            "required": [
+              "advice_id",
+              "calendar_id",
+              "context",
+              "crop_id",
+              "forecast_id",
+              "issue_id",
+              "product_id",
+              "week_start"
+            ],
+            "propertyNames": {
+              "enum": [
+                "advice_id",
+                "analytics_version",
+                "calendar_id",
+                "context",
+                "crop_id",
+                "event_id",
+                "flow_id",
+                "forecast_id",
+                "issue_id",
+                "name",
+                "occurred_at",
+                "product_id",
+                "seq",
+                "tab_id",
+                "week_start"
+              ]
+            }
+          },
+          {
+            "properties": {
+              "name": {
+                "const": "product_open"
+              },
+              "context": {
+                "const": "reference"
+              }
+            },
+            "required": [
+              "advice_id",
+              "calendar_id",
+              "context",
+              "crop_id",
+              "issue_id",
+              "product_id"
+            ],
+            "propertyNames": {
+              "enum": [
+                "advice_id",
+                "analytics_version",
+                "calendar_id",
+                "context",
+                "crop_id",
+                "event_id",
+                "flow_id",
+                "issue_id",
+                "name",
+                "occurred_at",
+                "product_id",
+                "seq",
+                "tab_id"
+              ]
+            }
+          },
+          {
+            "properties": {
+              "name": {
+                "const": "product_open"
+              },
+              "context": {
+                "const": "historical"
+              }
+            },
+            "required": [
+              "advice_id",
+              "calendar_id",
+              "context",
+              "crop_id",
+              "forecast_id",
+              "issue_id",
+              "product_id",
+              "week_start"
+            ],
+            "propertyNames": {
+              "enum": [
+                "advice_id",
+                "analytics_version",
+                "calendar_id",
+                "context",
+                "crop_id",
+                "event_id",
+                "flow_id",
+                "forecast_id",
+                "issue_id",
+                "name",
+                "occurred_at",
+                "product_id",
+                "seq",
+                "tab_id",
+                "week_start"
+              ]
+            }
+          },
+          {
+            "properties": {
+              "name": {
+                "const": "instruction_click"
+              },
+              "context": {
+                "const": "reference"
+              }
+            },
+            "required": [
+              "advice_id",
+              "calendar_id",
+              "context",
+              "crop_id",
+              "issue_id",
+              "product_id"
+            ],
+            "propertyNames": {
+              "enum": [
+                "advice_id",
+                "analytics_version",
+                "calendar_id",
+                "context",
+                "crop_id",
+                "event_id",
+                "flow_id",
+                "issue_id",
+                "name",
+                "occurred_at",
+                "product_id",
+                "seq",
+                "tab_id"
+              ]
+            }
+          },
+          {
+            "properties": {
+              "name": {
+                "const": "instruction_click"
+              },
+              "context": {
+                "const": "historical"
+              }
+            },
+            "required": [
+              "advice_id",
+              "calendar_id",
+              "context",
+              "crop_id",
+              "forecast_id",
+              "issue_id",
+              "product_id",
+              "week_start"
+            ],
+            "propertyNames": {
+              "enum": [
+                "advice_id",
+                "analytics_version",
+                "calendar_id",
+                "context",
+                "crop_id",
+                "event_id",
+                "flow_id",
+                "forecast_id",
+                "issue_id",
+                "name",
+                "occurred_at",
+                "product_id",
+                "seq",
+                "tab_id",
+                "week_start"
+              ]
+            }
+          },
+          {
+            "properties": {
+              "name": {
+                "const": "interest_view"
+              },
+              "answer_context": {
+                "const": "calendar_only"
+              }
+            },
+            "required": [
+              "answer_context",
+              "calendar_id",
+              "crop_id"
+            ],
+            "propertyNames": {
+              "enum": [
+                "analytics_version",
+                "answer_context",
+                "calendar_id",
+                "crop_id",
+                "event_id",
+                "flow_id",
+                "name",
+                "occurred_at",
+                "seq",
+                "tab_id"
+              ]
+            }
+          },
+          {
+            "properties": {
+              "name": {
+                "const": "interest_view"
+              },
+              "answer_context": {
+                "const": "result"
+              }
+            },
+            "required": [
+              "answer_context",
+              "calendar_id",
+              "crop_id",
+              "forecast_id"
+            ],
+            "propertyNames": {
+              "enum": [
+                "analytics_version",
+                "answer_context",
+                "calendar_id",
+                "crop_id",
+                "event_id",
+                "flow_id",
+                "forecast_id",
+                "name",
+                "occurred_at",
+                "seq",
+                "tab_id"
+              ]
+            }
+          },
+          {
+            "properties": {
+              "name": {
+                "const": "interest_click"
+              },
+              "answer_context": {
+                "const": "calendar_only"
+              }
+            },
+            "required": [
+              "answer_context",
+              "answer_request_id",
+              "calendar_id",
+              "crop_id"
+            ],
+            "propertyNames": {
+              "enum": [
+                "analytics_version",
+                "answer_context",
+                "answer_request_id",
+                "calendar_id",
+                "crop_id",
+                "event_id",
+                "flow_id",
+                "name",
+                "occurred_at",
+                "seq",
+                "tab_id"
+              ]
+            }
+          },
+          {
+            "properties": {
+              "name": {
+                "const": "interest_click"
+              },
+              "answer_context": {
+                "const": "result"
+              }
+            },
+            "required": [
+              "answer_context",
+              "answer_request_id",
+              "calendar_id",
+              "crop_id",
+              "forecast_id"
+            ],
+            "propertyNames": {
+              "enum": [
+                "analytics_version",
+                "answer_context",
+                "answer_request_id",
+                "calendar_id",
+                "crop_id",
+                "event_id",
+                "flow_id",
+                "forecast_id",
+                "name",
+                "occurred_at",
+                "seq",
+                "tab_id"
+              ]
+            }
+          },
+          {
+            "properties": {
+              "name": {
+                "const": "error_view"
+              }
+            },
+            "required": [
+              "error_code",
+              "stage"
+            ],
+            "propertyNames": {
+              "enum": [
+                "analytics_version",
+                "answer_request_id",
+                "calendar_id",
+                "crop_id",
+                "error_code",
+                "event_id",
+                "flow_id",
+                "forecast_id",
+                "name",
+                "occurred_at",
+                "request_id",
+                "seq",
+                "stage",
+                "tab_id"
+              ]
+            }
+          }
+        ]
+      },
+      "InterestInputV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "forecast_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "choice": {
+            "type": "string",
+            "enum": [
+              "interested",
+              "later"
+            ]
+          }
+        },
+        "required": [
+          "forecast_id",
+          "choice"
+        ]
+      },
+      "InterestInputV2": {
+        "additionalProperties": false,
+        "properties": {
+          "calendar_id": {
+            "format": "uuid",
+            "title": "Calendar Id",
+            "type": "string"
+          },
+          "forecast_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Forecast Id"
+          },
+          "choice": {
+            "enum": [
+              "interested",
+              "later"
+            ],
+            "title": "Choice",
+            "type": "string"
+          },
+          "answer_context": {
+            "enum": [
+              "calendar_only",
+              "result"
+            ],
+            "title": "Answer Context",
+            "type": "string"
+          },
+          "answer_request_id": {
+            "format": "uuid",
+            "title": "Answer Request Id",
+            "type": "string"
+          },
+          "expected_version": {
+            "maximum": 2147483646,
+            "minimum": 0,
+            "title": "Expected Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "calendar_id",
+          "choice",
+          "answer_context",
+          "answer_request_id",
+          "expected_version"
+        ],
+        "title": "Answer",
+        "type": "object",
+        "if": {
+          "properties": {
+            "answer_context": {
+              "const": "result"
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "forecast_id"
+          ],
+          "properties": {
+            "forecast_id": {
+              "type": "string"
+            }
+          }
+        },
+        "else": {
+          "properties": {
+            "forecast_id": {
+              "type": "null"
+            }
+          }
+        }
       }
     }
   }

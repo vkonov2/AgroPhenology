@@ -10,11 +10,12 @@ from fastapi import Request, Response
 from sqlalchemy.dialects.postgresql import insert
 
 from . import catalog, contexts, db, settings
+from .attribution import first_touch, visit_key
 from .grid import valid_grid_cell
 from .providers import SourceUnavailable, aggregate, get_provider
 from .providers.archive import coverage
 from .providers.weather import PRODUCTS, node
-from .schemas import EventInput, ForecastInput, InterestInput
+from .schemas import ForecastInput
 from .seed import POSITIVE, VERSION
 
 
@@ -51,6 +52,9 @@ def visit(conn: sa.Connection, request: Request, response: Response | None = Non
             .returning(db.visits.c.id)
         )
         if current:
+            key = request.headers.get("x-visit-key")
+            if key is not None and visit_key(current) != key:
+                raise ApiError(404, "VISIT_EXPIRED", "Очередь принадлежит другому визиту")
             return current
     if response is None:
         raise ApiError(404, "VISIT_EXPIRED", "Визит завершён. Обновите страницу и повторите расчёт")
@@ -59,6 +63,7 @@ def visit(conn: sa.Connection, request: Request, response: Response | None = Non
     conn.execute(
         db.visits.insert().values(
             id=visit_id,
+            **first_touch(request.headers),
             token_hash=token_hash(token),
             created_at=now,
             mode=settings.MODE,
@@ -260,36 +265,3 @@ def disease(conn: sa.Connection, disease_id: str) -> dict:
     if row["status"] == "pending" or (settings.MODE != "demo" and row["status"] != "reviewed"):
         raise SourceUnavailable()
     return dict(row)
-
-
-def save_interest(conn: sa.Connection, visit_id: UUID, data: InterestInput) -> dict:
-    lookup(conn, visit_id, data.forecast_id)
-    fields = data.model_dump()
-    conn.execute(
-        insert(db.interests)
-        .values(visit_id=visit_id, **fields)
-        .on_conflict_do_update(
-            index_elements=["visit_id"],
-            set_=dict(**fields, updated_at=sa.func.now()),
-        )
-    )
-    return {"saved": True, "choice": data.choice}
-
-
-def log_event(conn: sa.Connection, visit_id: UUID, data: EventInput) -> None:
-    if data.forecast_id:
-        result = lookup(conn, visit_id, data.forecast_id)
-        if data.crop_id and data.crop_id != result["crop_id"]:
-            raise ApiError(422, "INVALID_CROP", "Культура не совпадает с расчётом")
-    elif data.crop_id and not conn.scalar(
-        sa.select(db.crops.c.crop_id).where(db.crops.c.crop_id == data.crop_id)
-    ):
-        raise unknown()
-    conn.execute(
-        insert(db.events)
-        .values(
-            visit_id=visit_id,
-            **data.model_dump(),
-        )
-        .on_conflict_do_nothing()
-    )
