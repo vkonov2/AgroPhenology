@@ -21,6 +21,8 @@ def files():
         "backend/alembic/env.py",
         "backend/alembic/versions/*.py",
         "backend/app/**/*.py",
+        "backend/app/dashboard.css",
+        "backend/app/content/v05/sources.json",
         "backend/app/providers/weights.json",
         "backend/app/content/media/*.svg",
         "docs/dacha-mvp/openapi.json",
