@@ -333,8 +333,14 @@ def segments(data, kind):
 def page(data):
     m = data["metrics"]
     counts = data["counts"]
-    end = datetime.fromisoformat(data["as_of"]).strftime("%d.%m.%Y в %H:%M")
-    query = escape(urlencode({**data["filters"], "to_at": data["as_of"]}))
+    cutoff = datetime.fromisoformat(data["as_of"])
+    end = cutoff.strftime("%d.%m.%Y в %H:%M")
+    export = dict(data["filters"])
+    # До начала выбранного периода срез пустой. Подстановка текущего времени
+    # вместо верхней границы перевернула бы интервал и сломала обе ссылки.
+    if "from_at" not in export or datetime.fromisoformat(export["from_at"]) < cutoff:
+        export["to_at"] = data["as_of"]
+    query = escape(urlencode(export))
     traffic = data["traffic"]
     labels = SELECTS["traffic_type"]
     versions = table(

@@ -2,8 +2,10 @@
 
 import json
 import os
+import re
 import subprocess
 import sys
+from html import unescape
 from pathlib import Path
 from uuid import uuid4
 
@@ -166,6 +168,37 @@ def test_unavailable_features_and_material_context(ready):
     assert scoped["metrics"]["result"]["reach"]["share"] is None
     assert scoped["stages"]["advice_open"]["events"] == 0
     assert scoped["counts"]["answered_visits"] == 0
+
+
+@pytest.mark.parametrize(
+    "dates",
+    [
+        {"from_at": "2099-12-01", "to_at": "2099-12-02"},
+        {"from_at": "2099-12-01"},
+        {"from_at": "2026-12-19", "to_at": "2026-12-20"},
+    ],
+)
+def test_exports_from_dashboard_links_also_work_for_an_empty_future_period(ready, monkeypatch, dates):
+    from app.dashboard import PAGE, PASSWORD_ENV
+    from app.main import app
+    from fastapi.testclient import TestClient
+
+    password = uuid4().hex
+    monkeypatch.setenv(PASSWORD_ENV, password)
+    auth = ("team", password)
+    with TestClient(app) as c:
+        page = c.get(PAGE, params=dates, auth=auth)
+        assert page.status_code == 200
+        links = re.findall(r'href="([^"]+)" download', page.text)
+        assert len(links) == 2
+        for href in links:
+            response = c.get(unescape(href), auth=auth)
+            assert response.status_code == 200
+            visits = 0 if dates["from_at"].startswith("2099") else 5
+            if href.endswith("json"):
+                assert response.json()["counts"]["visits"] == visits
+            else:
+                assert f"counts;;visits;{visits};" in response.text
 
 
 def test_unavailable_paths_are_not_zero_conversion_or_empty_launches(ready):
