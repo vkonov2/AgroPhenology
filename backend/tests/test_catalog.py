@@ -202,6 +202,9 @@ def test_a01_a04_transactions_and_calendar(database):
     for key in CROPS:
         cal = catalog.calendar(conn, key)
         assert not any(v["can_open_advice"] for v in cal["availability"])
+        dated = {l["issue_id"] for l in cal["layers"] if "issue_id" in l}
+        assert not any(v["has_description"] for v in cal["availability"])
+        assert {v["issue_id"] for v in cal["availability"] if v["can_open_issue"]} == dated
         for issue in cal["issues"]:
             item = catalog.issue(conn, key, issue["issue_id"])
             assert item["type"] == issue["type"]
@@ -442,6 +445,46 @@ def test_a06_a07_approval_and_revocation(database):
             assert not catalog.availability(conn, result)[0]["can_open_advice"]
     assert materials.apply_decisions(conn, demo) == 0
     assert not catalog.availability(conn, result)[0]["can_open_advice"]
+
+
+def test_reviewed_description_is_distinct_from_period_and_advice(database):
+    from app import catalog, materials
+
+    def flags(crop="potato", issue="potato_blight"):
+        calendar = catalog.calendar(database, crop)
+        row = next(item for item in calendar["availability"] if item["issue_id"] == issue)
+        if crop == "potato":
+            weekly = catalog.availability(database, snapshot())[0]
+            assert row["has_description"] == weekly["has_description"]
+            assert row["can_open_issue"] == weekly["can_open_issue"]
+        return row["can_open_issue"], row["has_description"], row["can_open_advice"]
+
+    assert flags() == (True, False, False)
+    materials.apply_decisions(database, example())
+    assert flags() == (True, True, True)
+    withdrawal = materials.Decision(
+        kind="issue",
+        item_id="test_only_issue",
+        revision=1,
+        status="withdrawn",
+        reviewer="test_only",
+        reason="Отзыв описания",
+    )
+    materials.apply_decisions(
+        database, materials.Batch(version=BASE_VERSION, decisions=[withdrawal])
+    )
+    assert flags() == (True, False, True)
+
+    # У антракноза тыквы в исходнике нет срока. Одобрение одного совета
+    # не должно создавать пустую кнопку для описания проблемы.
+    pair = {"crop_id": "pumpkin", "issue_id": "anthracnose"}
+    related = example(reference=pair, issue=pair, revision=2)
+    for kind, expected in (("advice", (False, False, True)), ("issue", (True, True, True))):
+        edits = [r for r in related.decisions if r.kind == kind and r.item_id != "test_only_advice"]
+        materials.apply_decisions(
+            database, materials.Batch(version=BASE_VERSION, decisions=edits)
+        )
+        assert flags("pumpkin", "anthracnose") == expected
 
 
 def test_a06_independent_product_checks(database):

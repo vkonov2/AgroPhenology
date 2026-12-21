@@ -140,10 +140,11 @@ def _material(entries, crop, issue_info, *, forecast=None, week=None):
     return "not_reviewed", None
 
 
-def _availability(issue_id, has_info, reason, week=None):
+def _availability(issue_id, has_period, has_description, reason, week=None):
     item = {
         "issue_id": issue_id,
-        "can_open_issue": has_info,
+        "can_open_issue": has_period or has_description,
+        "has_description": has_description,
         "can_open_advice": reason == "available",
         "reason": reason,
     }
@@ -156,13 +157,13 @@ def calendar(conn, crop_id):
     version = active_version(conn)
     layers = _layers(conn, version, crop_id)
     issues = _issues(conn, version, crop_id)
-    described = {l["issue_id"] for l in layers if "issue_id" in l}
+    dated = {layer["issue_id"] for layer in layers if "issue_id" in layer}
     entries = _published(conn, version)
     availability = []
     for key, info in issues.items():
         reason, _ = _material(entries, crop_id, info)
-        has_info = key in described or ("issue", f"{crop_id}:{key}") in entries
-        availability.append(_availability(key, has_info or reason == "available", reason))
+        described = ("issue", f"{crop_id}:{key}") in entries
+        availability.append(_availability(key, key in dated, described, reason))
     return {
         "content_version": version,
         "applicability": APPLICABILITY,
@@ -206,12 +207,14 @@ def availability(conn, result):
     version, crop, key = active_version(conn), result["crop_id"], result["disease_id"]
     info = _issues(conn, version, crop).get(key)
     entries = _published(conn, version)
+    dated = any(layer.get("issue_id") == key for layer in _layers(conn, version, crop) or ())
+    described = ("issue", f"{crop}:{key}") in entries
     items = []
     for week in result["weeks"]:
         reason = "unavailable"
         if info:
             reason, _ = _material(entries, crop, info, forecast=result, week=week)
-        items.append(_availability(key, bool(info), reason, week))
+        items.append(_availability(key, dated, described, reason, week))
     return items
 
 
