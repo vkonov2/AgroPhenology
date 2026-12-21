@@ -267,6 +267,20 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await expect(page.getByRole('alert')).toBeInViewport({ ratio: 1 })
     await expect(button(page, 'Повторить')).toBeInViewport({ ratio: 1 })
   })
+  test('Справочные сроки отделены от расчёта по погоде района', async ({ page }) => {
+    await start(page)
+    await result(page)
+    await month(page).selectOption('7')
+    await page.locator('[data-date="2027-07-12"]').click()
+    const panel = details(page)
+    const info = panel.getByRole('button', { name: /О сроках наблюдения · Фитофтороз/i })
+    await info.click()
+    await expect(panel).toContainText('обычные сроки для средней полосы')
+    await expect(panel).toContainText('и в другие недели')
+    await expect(panel.getByRole('button', { name: /О проблеме/ })).toHaveCount(0)
+    await checkPublicCopy(page)
+  })
+
   test('История • отказ источника, повтор и защита от подмены демо', async ({ page }) => {
     const log = observe(page)
     await start(page)

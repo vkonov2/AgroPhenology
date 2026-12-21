@@ -43,6 +43,7 @@ class Availability(Record):
     issue_id: Slug
     week_start: date | None = None
     can_open_issue: bool
+    has_description: bool = False
     can_open_advice: bool
     reason: Reason
 

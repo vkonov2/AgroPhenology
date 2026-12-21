@@ -1735,6 +1735,11 @@
             "title": "Can Open Issue",
             "type": "boolean"
           },
+          "has_description": {
+            "description": "Есть проверенное описание проблемы, помимо сроков наблюдения",
+            "default": false,
+            "type": "boolean"
+          },
           "can_open_advice": {
             "title": "Can Open Advice",
             "type": "boolean"

@@ -18,6 +18,7 @@ export type Availability = {
   issue_id: string
   week_start?: string
   can_open_issue: boolean
+  has_description?: boolean
   can_open_advice: boolean
   reason:
     'available' | 'no_signal' | 'insufficient_data' | 'not_reviewed' | 'version_mismatch' | 'unavailable'

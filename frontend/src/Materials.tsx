@@ -178,6 +178,7 @@ type Props = {
 export function Materials({ calendar, issue, availability, forecast, mark }: Props) {
   const { issue_id } = issue
   const { week_start, can_open_issue, can_open_advice } = availability
+  const infoLabel = availability.has_description ? 'О проблеме' : 'О сроках наблюдения'
   const fields = calendarFields(calendar)
   const scope: Material =
     forecast && week_start
@@ -261,17 +262,25 @@ export function Materials({ calendar, issue, availability, forecast, mark }: Pro
       {can_open_issue && (
         <button
           className="disclosure"
-          aria-label={'О проблеме · ' + issue.title}
+          aria-label={infoLabel + ' · ' + issue.title}
           aria-expanded={!!info}
           aria-disabled={!!pending}
           onClick={() => open('info')}
         >
-          <BookOpen size={17} />О проблеме{pending === 'info' ? <Busy /> : <ChevronDown size={16} />}
+          <BookOpen size={17} />
+          {infoLabel}
+          {pending === 'info' ? <Busy /> : <ChevronDown size={16} />}
         </button>
       )}
       {info && (
         <div className="material-copy">
           <h4>{info.title}</h4>
+          {forecast && !availability.has_description && (
+            <p>
+              Здесь указаны обычные сроки для средней полосы. В вашем районе подходящие условия могут
+              возникнуть и в другие недели.
+            </p>
+          )}
           {info.summary && <p>{info.summary}</p>}
           {!!info.symptoms?.length && (
             <>
