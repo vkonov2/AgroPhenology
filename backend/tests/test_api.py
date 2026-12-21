@@ -644,7 +644,10 @@ def test_answer_outbox_version_and_late_retry(client, monkeypatch):
         error(client.post("interest",json=dict(ctx,answer_request_id=str(uuid4()))),409)
         second=dict(ctx,answer_request_id=str(uuid4()),expected_version=1,choice="later")
         assert client.post("interest",json=second).json()["version"]==2
-        assert client.post("interest",json=ctx).json()["version"]==1
+        retry = client.post("interest", json=ctx)
+        assert retry.json() == {"saved": True, "choice": "interested", "version": 1}
+        assert retry.headers["x-visit-choice"] == "later"
+        assert retry.headers["x-choice-version"] == "2"
     receipt = client.get("crops").headers
     assert receipt["x-choice-version"]=="2" and receipt["x-visit-choice"]=="later"
     with ThreadPoolExecutor(max_workers=2) as pool:

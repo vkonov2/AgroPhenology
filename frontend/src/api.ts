@@ -292,15 +292,28 @@ export const api = {
         encodeURIComponent(issue_id) +
         (advice ? '?advice=true' : ''),
     ),
-  answer: (context: InterestContext, choice: Choice, answer_request_id: string, expected_version: number) =>
-    request<{ saved: boolean; choice: Choice; version: number }>('interest', {
-      calendar_id: context.calendar_id,
-      forecast_id: 'forecast_id' in context ? context.forecast_id : undefined,
-      answer_context: context.answer_context,
-      choice,
-      answer_request_id,
-      expected_version,
-    }),
+  async answer(context: InterestContext, choice: Choice, answer_request_id: string, expected_version: number) {
+    let latest: { choice: Choice; version: number } | undefined
+    const receipt = await request<{ saved: boolean; choice: Choice; version: number }>(
+      'interest',
+      {
+        calendar_id: context.calendar_id,
+        forecast_id: 'forecast_id' in context ? context.forecast_id : undefined,
+        answer_context: context.answer_context,
+        choice,
+        answer_request_id,
+        expected_version,
+      },
+      undefined,
+      (r) => {
+        const current = r.headers.get('X-Visit-Choice')
+        const version = Number(r.headers.get('X-Choice-Version'))
+        if ((current === 'interested' || current === 'later') && Number.isSafeInteger(version))
+          latest = { choice: current, version }
+      },
+    )
+    return latest && latest.version > receipt.version ? { ...receipt, ...latest } : receipt
+  },
   disease: (id: string) => request<Disease>('diseases/' + encodeURIComponent(id)),
   advice: (forecast_id: string, week_start: string) =>
     request<Advice>('recommendations?' + new URLSearchParams({ forecast_id, week_start })),

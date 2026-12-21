@@ -222,9 +222,18 @@ def recommendations(request: Request, conn: Conn, forecast_id: ApiUUID, week_sta
 
 
 @api.post("/interest")
-def interest(request: Request, conn: Conn, data: Answer | InterestInput, tasks: BackgroundTasks):
-    receipt = answers.save(conn, service.visit(conn, request), data)
+def interest(
+    request: Request,
+    response: Response,
+    conn: Conn,
+    data: Answer | InterestInput,
+    tasks: BackgroundTasks,
+):
+    visit_id = service.visit(conn, request)
+    receipt = answers.save(conn, visit_id, data)
     if isinstance(data, Answer):
+        # У повтора прежняя квитанция, но выбор уже мог измениться в другой вкладке.
+        attach_choice(response, conn, visit_id)
         tasks.add_task(answers.flush)
     return receipt
 

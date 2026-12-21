@@ -194,6 +194,44 @@ test('Одна видимость вопроса после прокрутки, 
   ).toBe(2)
 })
 
+test('Повтор после потери квитанции показывает более новый выбор из второй вкладки', async ({ page }) => {
+  const log = observe(page)
+  await page.goto('/')
+  await choose(page, 'crop', 'Перец')
+  await choose(page, 'place', 'Истра')
+  await submit(page).click()
+  await page.route(
+    '**' + api + 'interest',
+    async (route) => {
+      expect((await route.fetch()).ok()).toBeTruthy()
+      await route.abort('timedout')
+    },
+    { times: 1 },
+  )
+  await button(page, 'Пока нет').click()
+  await expect(button(page, 'Повторить')).toBeVisible()
+  const other = await page.context().newPage()
+  await other.goto('/')
+  await choose(other, 'crop', 'Груша')
+  await choose(other, 'place', 'Истра')
+  await submit(other).click()
+  await expect(other.locator('.interest')).toContainText('Пока нет')
+  await button(other, 'Изменить ответ').click()
+  await button(other, 'Хочу попробовать в сезоне').click()
+  await expect(other.locator('.interest')).toContainText('Ответ сохранён')
+  await other.close()
+  await button(page, 'Повторить').click()
+  const receipt = page.locator('.interest').filter({ hasText: 'Ответ сохранён' })
+  await expect(receipt).toContainText('Хочу попробовать в сезоне')
+  const writes = log.bodies('interest')
+  expect(writes).toHaveLength(2)
+  expect(writes[1]).toEqual(writes[0])
+  await button(page, 'Изменить ответ').click()
+  await button(page, 'Пока нет').click()
+  await expect(receipt).toContainText('Пока нет')
+  expect(log.bodies('interest')[2].expected_version).toBe(2)
+})
+
 test('Ручной выбор, без смены внутри ячейки, новая культура и район одной операцией', async ({ page }) => {
   const log = observe(page)
   const point = async (text: string) => {

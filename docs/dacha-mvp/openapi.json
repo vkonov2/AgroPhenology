@@ -461,7 +461,12 @@
         "operationId": "recordInterest",
         "responses": {
           "200": {
-            "description": "OK",
+            "description": "Квитанция операции. Для v2 заголовки показывают текущий ответ визита даже при повторе предыдущей операции.",
+            "headers": {
+              "X-Visit-Choice": { "schema": { "type": "string" } },
+              "X-Visit-Key": { "schema": { "type": "string" } },
+              "X-Choice-Version": { "schema": { "type": "string" } }
+            },
             "content": {
               "application/json": {
                 "schema": {
