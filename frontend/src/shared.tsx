@@ -614,7 +614,7 @@ export function PairForm({
   onReady: (pair: Pair, calendar: Calendar, renewed?: boolean) => void
   cancel?: () => void
 }) {
-  const [flow_id] = useState(newRequestId)
+  const [flow_id, newAttempt] = useState(newRequestId)
   const form = useRef<HTMLFormElement>(null)
   useLayoutEffect(() => {
     if (initial) return
@@ -690,7 +690,17 @@ export function PairForm({
         void submit()
       }}
     >
-      <div className="fields">
+      <div
+        className="fields"
+        onFocusCapture={(e) => {
+          // После потери ответа связь уже могла появиться на сервере. Повтор
+          // без правок использует исходный flow, новое редактирование — свой.
+          if (error && !pending.current && !e.target.matches('button[type=submit]')) {
+            newAttempt(newRequestId())
+            fail('')
+          }
+        }}
+      >
         <Picker
           flow_id={flow_id}
           label="Что выращиваете?"

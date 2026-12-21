@@ -117,3 +117,161 @@ for (const width of [360, 768, 1440]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
   })
 }
+
+test('Потерянный ответ календаря не привязывает другую пару к прежней попытке', async ({ page }) => {
+  const log = observe(page)
+  await page.route(
+    '**' + api + 'calendar?*',
+    async (route) => {
+      const response = await route.fetch()
+      expect(response.status()).toBe(200)
+      await route.abort()
+    },
+    { times: 1 },
+  )
+  await page.goto('/')
+  await choose(page, 'crop', 'Перец')
+  await choose(page, 'place', 'Москва')
+  await submit(page).click()
+  await expect(button(page, 'Повторить')).toBeVisible()
+  await choose(page, 'crop', 'Слива')
+  await submit(page).click()
+  await expect(page.getByRole('heading', { name: 'Слива' })).toBeVisible()
+  const attempts = log.bodies('events').filter((e) => e.name === 'calendar_click')
+  expect(attempts).toHaveLength(2)
+  expect(attempts[0].flow_id).not.toBe(attempts[1].flow_id)
+  expect(log.events().filter((name) => name === 'landing_view')).toHaveLength(1)
+})
+
+test('Одна видимость вопроса после прокрутки, сохранение при отказе журнала и повтор операции', async ({
+  page,
+}) => {
+  const log = observe(page)
+  await page.setViewportSize({ width: 360, height: 640 })
+  await page.goto('/')
+  await choose(page, 'crop', 'Перец')
+  await choose(page, 'place', 'Истра')
+  await submit(page).click()
+  const question = page.locator('.interest')
+  await expect(question).not.toBeInViewport()
+  await page.waitForTimeout(1200)
+  expect(log.events()).not.toContain('interest_view')
+  await question.scrollIntoViewIfNeeded()
+  const views = () => log.events().filter((name) => name === 'interest_view')
+  await expect.poll(() => views().length).toBe(1)
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await question.scrollIntoViewIfNeeded()
+  await page.waitForTimeout(1200)
+  expect(views()).toHaveLength(1)
+  await page.route('**' + api + 'events', (route) => route.fulfill({ status: 503 }))
+  await page.route(
+    '**' + api + 'interest',
+    async (route) => {
+      const response = await route.fetch()
+      expect(response.ok()).toBeTruthy()
+      await route.abort('timedout')
+    },
+    { times: 1 },
+  )
+  await button(page, 'Пока нет').click()
+  await button(page, 'Повторить').click()
+  await expect(question).toContainText('Ответ сохранён')
+  const writes = log.bodies('interest')
+  expect(writes).toHaveLength(2)
+  expect(writes[1]).toEqual(writes[0])
+  await button(page, 'Изменить ответ').click()
+  await button(page, 'Хочу попробовать в сезоне').click()
+  await expect(question).toContainText('Ответ сохранён')
+  await page.reload()
+  await expect(question).toContainText('Хочу попробовать в сезоне')
+  expect(
+    new Set(
+      log
+        .bodies('events')
+        .filter((e) => e.name === 'interest_click')
+        .map((e) => e.event_id),
+    ).size,
+  ).toBe(2)
+})
+
+test('Ручной выбор, без смены внутри ячейки, новая культура и район одной операцией', async ({ page }) => {
+  const log = observe(page)
+  const point = async (text: string) => {
+    await button(page, 'На карте').click()
+    await page.getByLabel('Координаты', { exact: true }).fill(text)
+    await button(page, 'Выбрать место').click()
+    await submit(page).click()
+  }
+  await page.goto('/')
+  await choose(page, 'crop', 'Слива')
+  await point('55.79, 49.11')
+  await expect(page.getByRole('heading', { name: 'Слива' })).toBeVisible()
+  await button(page, 'Изменить').click()
+  await point('55.791, 49.111')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  expect(log.events()).not.toContain('location_change')
+  await button(page, 'Изменить').click()
+  await choose(page, 'crop', 'Тыква')
+  await point('55.80, 37.65')
+  await expect(page.getByRole('heading', { name: 'Тыква' })).toBeVisible()
+  await expect.poll(log.events).toContain('location_change')
+  await expect.poll(log.events).toContain('crop_change')
+  const events = log.bodies('events')
+  const changes = events.filter((e) => e.name.endsWith('_change'))
+  expect(changes).toHaveLength(2)
+  expect(changes[0].calendar_id).toBe(changes[1].calendar_id)
+  expect(changes[0].flow_id).toBe(changes[1].flow_id)
+  expect(events.filter((e) => e.name === 'location_selected' && e.method === 'manual')).toHaveLength(3)
+  expect(events.filter((e) => e.name === 'landing_view')).toHaveLength(1)
+  expect(JSON.stringify(events)).not.toMatch(/49\.11|37\.65|cell_id/)
+})
+
+test('Все 14 культур, поиск по синонимам и ровно шесть запросов по кнопке', async ({ page }) => {
+  test.setTimeout(60_000)
+  const log = observe(page)
+  await page.goto('/')
+  const names = [
+    'Картофель',
+    'Яблоня',
+    'Огурец',
+    'Лук на репку из севка',
+    'Земляника садовая',
+    'Томат',
+    'Чеснок озимый',
+    'Кабачок',
+    'Тыква',
+    'Перец',
+    'Крыжовник',
+    'Смородина',
+    'Слива',
+    'Груша',
+  ]
+  const aliases: Record<string, string> = {
+    'Лук на репку из севка': ' СЕВОК ',
+    'Земляника садовая': ' Клубника ',
+    Томат: ' поМидОр ',
+    'Чеснок озимый': ' Озимый  чеснок ',
+  }
+  for (const [index, name] of names.entries()) {
+    if (index) await button(page, 'Изменить').click()
+    await choose(page, 'crop', name, aliases[name])
+    if (!index) await choose(page, 'place', 'Истра')
+    await submit(page).click()
+    await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
+    await expect(page.locator('.reference')).toBeVisible()
+    if (index < 6) {
+      await expect(calculate(page)).toBeEnabled()
+      await calculate(page).click()
+      await expect(page.locator('[data-week]').first()).toBeVisible()
+    } else {
+      await expect(calculate(page)).toHaveCount(0)
+      await expect(page.locator('[data-week]')).toHaveCount(0)
+      await expect(page.locator('.reference-offer')).toContainText('только справочный календарь')
+    }
+    expect(log.forPath('forecast')).toHaveLength(Math.min(index + 1, 6))
+  }
+  expect(log.events().filter((e) => e === 'calendar_view')).toHaveLength(14)
+  expect(log.events().filter((e) => e === 'forecast_click')).toHaveLength(6)
+  expect(log.events().filter((e) => e === 'location_change')).toHaveLength(0)
+  expect(log.events().filter((e) => e === 'crop_change')).toHaveLength(13)
+})
