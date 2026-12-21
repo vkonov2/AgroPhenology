@@ -134,3 +134,13 @@ def test_closed_dashboard_and_export(ready, monkeypatch):
         assert "no-store" in page.headers["cache-control"]
         assert "2 из 5" in page.text and "40,0%" in page.text
         assert password not in page.text and "visit_id" not in page.text
+
+
+def test_unavailable_features_and_material_context(ready):
+    by_crop = report.snapshot(report.ReportFilters(crop_id="onion"))
+    assert by_crop["metrics"]["historical"]["advice_demand"]["unavailable"]
+    scoped = report.snapshot(report.ReportFilters(context="reference"))
+    assert scoped["metrics"]["historical"]["advice_reach"]["unavailable"]
+    assert scoped["metrics"]["result"]["reach"]["share"] is None
+    assert scoped["stages"]["advice_open"]["events"] == 0
+    assert scoped["counts"]["answered_visits"] == 0

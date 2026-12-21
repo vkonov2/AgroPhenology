@@ -145,6 +145,7 @@ class Visit:
             return None
 
         def context_matches(row):
+            # Срез не превращает отсутствующие шаги другой ветки в отказы.
             return not context or row.get("context", row.get("answer_context", context)) == context
 
         def keep(row):
@@ -155,10 +156,14 @@ class Visit:
 
         # До выдачи calendar_id используем только явные ключи попыток.
         flows = {key(e, FLOW) for e in self.events if e.get("flow_id") and self.crop(e) and keep(e)}
+
+        def match_early(e):
+            return not self.crop(e) or match(e)
+
         events = [
             e
             for e in self.events
-            if keep(e) or (key(e, FLOW) in flows and not e.get("calendar_id") and not self.crop(e))
+            if keep(e) or (key(e, FLOW) in flows and not e.get("calendar_id") and match_early(e))
         ]
         snaps = {k: v for k, v in self.forecasts.items() if keep(v)}
         answers = [a for a in self.answers if keep(a)]

@@ -19,7 +19,7 @@ from pydantic import (
     model_validator,
 )
 
-from . import db
+from . import catalog_db, db
 from .report_metrics import EVENTS, QUALITY, SECTIONS, STAGE_NAMES, Totals, Visit
 from .schemas import Slug
 
@@ -278,6 +278,49 @@ def load_visits(conn, filters, end):
             yield visit
 
 
+def availability(conn, filters, end, totals):
+    """Не интерпретировать отключённые шаги как отсутствие интереса.
+
+    Историческую доступность устанавливаем консервативно. Если до конца
+    периода был хотя бы один допуск, о показе судим только по журналу.
+    """
+    rev, status = catalog_db.revisions, catalog_db.reviews
+    reviewed = (
+        sa.select(rev.c.kind, rev.c.body["context"].astext)
+        .select_from(rev.join(status))
+        .where(
+            status.c.status == "reviewed",
+            status.c.created_at < end,
+            rev.c.kind.in_(("advice", "use")),
+        )
+    )
+    if filters.crop_id:
+        reviewed = reviewed.where(rev.c.body["crop_id"].astext == filters.crop_id)
+    enabled = set(conn.execute(reviewed).all())
+    for group, rates in totals["metrics"].items():
+        if group == "path":
+            continue
+        for key, metric in rates.items():
+            reason = None
+            if filters.context and filters.context != group:
+                reason = "Исключено фильтром контекста"
+            elif group in ("reference", "historical") and filters.mode == "historical":
+                if (
+                    key in ("products", "instructions")
+                    and not metric["base"]
+                    and ("use", None) not in enabled
+                ):
+                    reason = "В этом срезе нет проверенных применений"
+                if (
+                    key in ("advice_demand", "advice_open", "advice_reach")
+                    and ("advice", group) not in enabled
+                    and not rates["advice_demand"]["base"]
+                ):
+                    reason = "До конца периода нет проверенных советов для этой группы"
+            if reason and not metric["unavailable"]:
+                metric.update(unavailable=reason, share=None)
+
+
 def report(conn: sa.Connection, filters: ReportFilters):
     """Один и тот же срез для терминала, таблицы и веб-страницы."""
     as_of = conn.scalar(sa.select(sa.func.now())).astimezone(MOSCOW)
@@ -310,12 +353,14 @@ def report(conn: sa.Connection, filters: ReportFilters):
             if part:
                 by_crop[crop].add(part, end)
     no_model = model is False or (filters.crop_id in catalog and filters.crop_id not in supported)
+    totals = all_visits.build(no_model)
+    availability(conn, filters, end, totals)
     return {
         "as_of": end.isoformat(),
         "timezone": "Europe/Moscow",
         "filters": filters.model_dump(mode="json", exclude_none=True),
         "catalog": catalog,
-        **all_visits.build(no_model),
+        **totals,
         "by_crop": {key: by_crop[key].compact() for key in sorted(by_crop)},
         "by_source": {key: by_source[key].compact() for key in sorted(by_source)},
         "traffic": [

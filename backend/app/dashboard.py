@@ -235,6 +235,8 @@ def share(metric):
 
 
 def fraction(metric):
+    if metric.get("unavailable"):
+        return escape(metric["unavailable"])
     return (
         f"{metric['count']} из {metric['base']}"
         if metric["base"]
@@ -247,7 +249,7 @@ def rates(rows):
     for title, metric in rows:
         binding = (
             f'<progress max="1" value="{metric["share"]}" aria-hidden="true"></progress>'
-            if metric["base"]
+            if metric["share"] is not None
             else ""
         )
         items.append(
