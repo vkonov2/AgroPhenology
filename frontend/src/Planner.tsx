@@ -109,9 +109,12 @@ export function Planner({ view, catalog, interest, change }: Props) {
   const [renewal, setRenewal] = useState<'ready' | 'waiting' | 'failed'>('ready')
   const resuming = useRef(false)
   const [sheet, open] = useState(false)
+  const [dayPlan, setDayPlan] = useState(false)
+  const desktopDay = dayPlan && !small && (historical || !available)
   useEffect(() => {
     // A later return to the narrow layout must not reopen a previous week.
     if (!small) open(false)
+    if (small) setDayPlan(false)
   }, [small])
   const returnToDate = useRef('')
   useEffect(() => {
@@ -128,6 +131,11 @@ export function Planner({ view, catalog, interest, change }: Props) {
   const inFlight = useRef(new Set<string>())
   const wrap = useRef<HTMLDivElement>(null)
   const context = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (!desktopDay) return
+    const side = wrap.current?.querySelector('aside')
+    if (side) side.scrollTop = 0
+  }, [desktopDay, s.date])
   useEffect(() => {
     const bar = context.current
     const header = document.querySelector('header')
@@ -263,6 +271,8 @@ export function Planner({ view, catalog, interest, change }: Props) {
   function select(date: string, details: boolean) {
     say('')
     set((prev) => ({ ...prev, month: monthOf(date), date }))
+    if (details && !small) setDayPlan(true)
+    else if (monthOf(date) !== s.month) setDayPlan(false)
     if (!details) return
     const opened = forecast?.weeks.find((w) => covers(w, date))
     if (forecast && opened)
@@ -281,6 +291,7 @@ export function Planner({ view, catalog, interest, change }: Props) {
     })
   }
   function reset(f?: Forecast) {
+    setDayPlan(false)
     activeId.current = f?.forecast_id
     result(f)
     records({})
@@ -487,12 +498,33 @@ export function Planner({ view, catalog, interest, change }: Props) {
           }}
         />
       )}
+      {desktopDay && forecast && dayCard()}
       {!small && question}
-      {(historical || !available) && (
-        <ReferencePlan calendar={calendar} date={s.date} dayOnly={small} layers={s.layers} />
+      {(historical || !available) && !desktopDay && (
+        <ReferencePlan
+          calendar={calendar}
+          date={s.date}
+          dayOnly={small}
+          dateInTitle={small && !week}
+          layers={s.layers}
+        />
       )}
     </>
   )
+  function dayCard() {
+    return (
+      <ReferencePlan
+        calendar={calendar}
+        date={s.date}
+        dayOnly
+        layers={s.layers}
+        showMonth={() => {
+          setDayPlan(false)
+          focusDay(s.date)
+        }}
+      />
+    )
+  }
   const weekAction = small && forecast && (
     <button className="open-week secondary" aria-haspopup="dialog" onClick={() => select(s.date, true)}>
       {!historical && <CalendarDays />}
@@ -707,6 +739,7 @@ export function Planner({ view, catalog, interest, change }: Props) {
           )}
         </div>
         <aside>
+          {desktopDay && !forecast && dayCard()}
           {!small && offer}
           {!small
             ? details

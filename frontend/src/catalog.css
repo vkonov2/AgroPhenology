@@ -96,6 +96,21 @@
   font-size: 18px;
   letter-spacing: -0.02em;
 }
+.plan-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.plan-title .flat {
+  font-size: 14px;
+  color: var(--green);
+  min-height: 38px;
+  padding: 6px 12px;
+  background: var(--tile);
+  border-radius: 12px;
+}
 .reference :is(.reference-group, .care-info),
 .reference > p {
   margin-top: 15px;

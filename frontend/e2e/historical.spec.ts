@@ -267,6 +267,38 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await expect(page.getByRole('alert')).toBeInViewport({ ratio: 1 })
     await expect(button(page, 'Повторить')).toBeInViewport({ ratio: 1 })
   })
+  for (const width of [360, 768, 1280]) {
+    test('Выбор даты показывает только актуальные работы · ' + width, async ({ page }) => {
+      await page.setViewportSize({ width, height: 700 })
+      await page.goto('/')
+      await choose(page, 'crop', 'Перец')
+      await choose(page, 'place', 'Истра')
+      await submit(page).click()
+      await month(page).selectOption('8')
+      const card = page.locator(width < 960 ? 'dialog .reference' : 'aside .reference')
+      await page.locator('[data-date="2027-08-18"]').press('Enter')
+      await expect(card).toContainText('Фитофтороз')
+      if (width < 960) {
+        await expect(card.locator('h3')).toHaveText('Работы на день')
+        await page.keyboard.press('Escape')
+      } else {
+        await expect(card.locator('h3')).toHaveText('18 августа')
+        await expect(card.locator('h3')).toBeInViewport()
+      }
+      const chosen = page.locator('[data-date="2027-08-22"]')
+      await chosen.click()
+      await expect(card).toContainText('Сбор урожая')
+      await expect(card).not.toContainText('Фитофтороз')
+      await checkPublicCopy(page)
+      if (width >= 960) {
+        await button(page, 'Весь месяц').click()
+        await expect(chosen).toBeFocused()
+        await expect(card).toContainText('план на месяц')
+        await expect(card).toContainText('Фитофтороз')
+      }
+    })
+  }
+
   test('Справочные сроки отделены от расчёта по погоде района', async ({ page }) => {
     await start(page)
     await result(page)

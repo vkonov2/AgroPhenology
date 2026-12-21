@@ -142,11 +142,15 @@ export function ReferencePlan({
   date,
   layers,
   dayOnly = false,
+  dateInTitle = false,
+  showMonth,
 }: {
   calendar: Calendar
   date: string
   layers: Layers
   dayOnly?: boolean
+  dateInTitle?: boolean
+  showMonth?: () => void
 }) {
   const month = monthOf(date)
   const rows = calendar.layers.filter(
@@ -160,10 +164,23 @@ export function ReferencePlan({
   )
   return (
     <section className="card reference" key={dayOnly ? date : month} aria-label="Справочный календарь">
-      <h3>
-        <CalendarDays size={20} />
-        {dayOnly ? pretty(date) : months[month - 1]} · {dayOnly ? 'работы на день' : 'план на месяц'}
-      </h3>
+      <div className="plan-title">
+        <h3>
+          <CalendarDays size={20} />
+          {dayOnly
+            ? dateInTitle
+              ? 'Работы на день'
+              : showMonth
+                ? pretty(date)
+                : pretty(date) + ' · работы на день'
+            : months[month - 1] + ' · план на месяц'}
+        </h3>
+        {showMonth && (
+          <button type="button" className="flat" onClick={showMonth}>
+            Весь месяц
+          </button>
+        )}
+      </div>
       {!active.length && (
         <p>
           {rows.length
