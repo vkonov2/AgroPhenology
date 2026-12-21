@@ -240,7 +240,20 @@ def example(data_version="qa", crop="potato", revision=1, **overrides):
             requires_variety=False,
             requires_actual_phase=False,
             **dict.fromkeys(
-                ["purpose", "stages", "method", "rate", "unit", "frequency", "intervals", "waiting", "reentry", "people", "pollinators", "environment"],
+                [
+                    "purpose",
+                    "stages",
+                    "method",
+                    "rate",
+                    "unit",
+                    "frequency",
+                    "intervals",
+                    "waiting",
+                    "reentry",
+                    "people",
+                    "pollinators",
+                    "environment",
+                ],
                 "[ТЕСТ]",
             ),
         ),
@@ -333,7 +346,26 @@ def test_a06_a07_approval_and_revocation(database):
     week = result["weeks"][0]["start"]
     demo = example()
     assert catalog.availability(conn, result)[0]["reason"] == "not_reviewed"
-    assert len(materials.review_queue(conn)["pairs"]) == 47
+    queue = materials.review_queue(conn)
+    assert len(queue["pairs"]) == 47
+    assert len(queue["index"]["analog_mentions"]["клубнещит"]) == 2
+    assert sum(map(len, queue["index"]["analog_mentions"].values())) == 61
+    assert all(
+        r["period"] and not r["period"].startswith(("🟢", "🔴"))
+        for r in queue["index"]["protection"]
+    )
+    july = [
+        r
+        for r in queue["index"]["protection"]
+        if r["crop_id"] == "potato" and r["period"] == "Июль — август"
+    ]
+    assert {q["mention"] for r in july for q in r["ingredients"]} >= {
+        "Мандипропамид",
+        "Фамоксадон",
+        "цимоксанил",
+    }
+    assert "Фитоспорин" in next(r["unresolved"] for r in july if r["representation"] == "trade")
+    assert all(ref in queue["sources"] for pair in queue["pairs"] for ref in pair["source_refs"])
     assert materials.apply_decisions(conn, demo) == 18
     assert materials.apply_decisions(conn, demo) == 0
     assert catalog.availability(conn, result)[0]["can_open_advice"]

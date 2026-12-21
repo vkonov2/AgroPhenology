@@ -530,6 +530,7 @@ def review_queue(conn):
     """Материалы для очной проверки. Выгрузка предназначена для редактора."""
     from . import catalog_db as t
     from .catalog import active_version
+    from .catalog_review import concordance
 
     version = active_version(conn)
     c = t.sources.c
@@ -544,6 +545,7 @@ def review_queue(conn):
         .order_by(t.crop_issues.c.crop_id, t.crop_issues.c.issue_id)
     ).mappings()
     entries = published(conn, version)
+    index = concordance(rows)
     items = []
     for pair in pairs:
         crop, issue = pair.crop_id, pair.issue_id
@@ -566,10 +568,9 @@ def review_queue(conn):
                 "issue_id": issue,
                 "source_refs": [r.source_ref for r in refs],
                 "matched_fragments": [
-                    {"source_ref": r.source_ref, "fragment": fragment}
-                    for r in refs
-                    for fragment in r.parsed.get("fragments", [])
-                    if issue in fragment["possible_issues"]
+                    fragment
+                    for fragment in index["protection"]
+                    if fragment["crop_id"] == crop and issue in fragment["possible_issues"]
                 ],
                 "missing": missing,
                 "questions": [
@@ -587,6 +588,7 @@ def review_queue(conn):
         "version": version,
         "public": False,
         "pairs": items,
+        "index": index,
         "candidates": [dict(item) for item in candidates],
         "product_questions": [
             "Какая именно форма, состав с концентрациями и регистрация действуют?",
