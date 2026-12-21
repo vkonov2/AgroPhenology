@@ -244,6 +244,8 @@ def recommendations(conn: sa.Connection, visit_id: UUID, forecast_id: UUID, week
 
 
 def disease(conn: sa.Connection, disease_id: str) -> dict:
+    from .materials import only_for_test
+
     c = db.diseases.c
     row = (
         conn.execute(
@@ -262,6 +264,9 @@ def disease(conn: sa.Connection, disease_id: str) -> dict:
     )
     if not row:
         raise unknown()
-    if row["status"] == "pending" or (settings.MODE != "demo" and row["status"] != "reviewed"):
+    if row["status"] == "pending" or (
+        settings.MODE != "demo"
+        and (row["status"] != "reviewed" or only_for_test(dict(row)))
+    ):
         raise SourceUnavailable()
     return dict(row)

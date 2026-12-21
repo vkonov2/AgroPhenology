@@ -335,6 +335,34 @@ def test_no_working_source_or_drafts(client, monkeypatch):
         assert report.summary(conn, "historical")["forecasts"] == 0
 
 
+def test_legacy_descriptions_cannot_publish_demo_text_in_historical(client, monkeypatch):
+    monkeypatch.setattr(settings, "MODE", "historical")
+    client.get("crops")
+    path = "diseases/potato_blight"
+    with db.engine.begin() as conn:
+        conn.execute(
+            db.diseases.update().where(db.diseases.c.disease_id == "potato_blight").values(
+                status="reviewed",
+                reviewer="editor",
+                reviewed_at=datetime.now(UTC),
+                sources=["Календарь наблюдений"],
+                media=[],
+                summary="Описание",
+                symptoms=["Тестовые данные"],
+            )
+        )
+    hidden = client.get(path)
+    assert error(hidden, 503) == "SOURCE_UNAVAILABLE"
+    assert "Тестовые данные" not in hidden.text
+    with db.engine.begin() as conn:
+        conn.execute(
+            db.diseases.update().where(db.diseases.c.disease_id == "potato_blight").values(
+                symptoms=["Изменения листьев"]
+            )
+        )
+    assert client.get(path).json()["symptoms"] == ["Изменения листьев"]
+
+
 def test_database_failure_is_json(client, monkeypatch):
     def fail():
         raise sa.exc.TimeoutError("закрытые сведения")
