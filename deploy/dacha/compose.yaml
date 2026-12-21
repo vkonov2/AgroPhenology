@@ -49,7 +49,8 @@ services:
       DACHA_UTM_MEDIUM: ${DACHA_UTM_MEDIUM:-}
       DACHA_UTM_CAMPAIGN: ${DACHA_UTM_CAMPAIGN:-}
       DACHA_UTM_CONTENT: ${DACHA_UTM_CONTENT:-}
-      RISK_MODE: ${RISK_MODE:-historical}
+      # Публичная поставка не наследует локальный демонстрационный режим из .env.
+      RISK_MODE: historical
       WEATHER_ARCHIVE: /srv/weather
       WEATHER_FETCH: ${WEATHER_FETCH:-true}
       SESSION_TTL_MINUTES: "30"

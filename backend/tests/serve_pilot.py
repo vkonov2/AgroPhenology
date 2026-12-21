@@ -59,6 +59,8 @@ if __name__ == "__main__":
         or args.port == 8080
     ):
         parser.error("Нужны отдельная БД *_test и изолированный порт")
+    # Не допускаем обращения к реальному архиву при запуске без переменной режима.
+    os.environ.setdefault("RISK_MODE", "demo")
     os.environ.update(DACHA_TRAFFIC_TYPE="test", METRIKA_ENABLED="false", WEBVISOR_ENABLED="false")
     with TemporaryDirectory(prefix="dacha-test-") as directory:
         if os.environ.get("RISK_MODE") == "historical":
