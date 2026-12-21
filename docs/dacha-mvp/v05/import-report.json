@@ -1,0 +1,1405 @@
+{
+  "dry_run": false,
+  "version": "season-2027-v05",
+  "sha256": "3c5fe37b69957c3e2f94deaaebc109de7ac8ab06772825fd27e5d7db2bcdb480",
+  "hashes": {
+    "xlsx": "3f9653099eba487adf471aa7da0b0814c8b4659b14ffb80b86814b3a91ae2f8e",
+    "message": "ef7f39cbf0e8ec4f52b9b6bf1695de8ab9af96012092eef429bec9c8b89f7876"
+  },
+  "crops": 14,
+  "with_calculation": 6,
+  "calendar_only": 8,
+  "records": 29,
+  "analog_mentions": 61,
+  "names": 32,
+  "pairs": 47,
+  "discrepancies": [
+    "Полный список культур ( ДВ)!B9",
+    "Полный список культур ( ДВ)!C9",
+    "Полный список культур ( ТМ)!B9",
+    "Полный список культур ( ТМ)!C9",
+    "Полный список культур ( ДВ)!C10",
+    "Полный список культур ( ТМ)!C10",
+    "Полный список культур ( ДВ)!C11",
+    "Полный список культур ( ТМ)!C11"
+  ],
+  "counts": {
+    "unchanged": 229
+  },
+  "items": [
+    {
+      "source_ref": "Таблица соответствия торговых н!A3:C3",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить форму, регистрацию, условия и назначение для ЛПХ"
+    },
+    {
+      "source_ref": "$.plant_protection_products.chemical_fungicides[0]",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить форму, регистрацию, условия и назначение для ЛПХ"
+    },
+    {
+      "source_ref": "Таблица соответствия торговых н!A4:C4",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить форму, регистрацию, условия и назначение для ЛПХ"
+    },
+    {
+      "source_ref": "$.plant_protection_products.chemical_fungicides[1]",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить форму, регистрацию, условия и назначение для ЛПХ"
+    },
+    {
+      "source_ref": "Таблица соответствия торговых н!A5:C5",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить форму, регистрацию, условия и назначение для ЛПХ"
+    },
+    {
+      "source_ref": "$.plant_protection_products.chemical_fungicides[2]",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить форму, регистрацию, условия и назначение для ЛПХ"
+    },
+    {
+      "source_ref": "Таблица соответствия торговых н!A6:C6",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить форму, регистрацию, условия и назначение для ЛПХ"
+    },
+    {
+      "source_ref": "$.plant_protection_products.chemical_fungicides[3]",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить форму, регистрацию, условия и назначение для ЛПХ"
+    },
+    {
+      "source_ref": "Таблица соответствия торговых н!A7:C7",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить форму, регистрацию, условия и назначение для ЛПХ"
+    },
+    {
+      "source_ref": "$.plant_protection_products.chemical_fungicides[4]",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить форму, регистрацию, условия и назначение для ЛПХ"
+    },
+    {
+      "source_ref": "Таблица соответствия торговых н!A8:C8",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить форму, регистрацию, условия и назначение для ЛПХ"
+    },
+    {
+      "source_ref": "$.plant_protection_products.chemical_fungicides[5]",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить форму, регистрацию, условия и назначение для ЛПХ"
+    },
+    {
+      "source_ref": "Таблица соответствия торговых н!A9:C9",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить форму, регистрацию, условия и назначение для ЛПХ"
+    },
+    {
+      "source_ref": "$.plant_protection_products.chemical_fungicides[6]",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить форму, регистрацию, условия и назначение для ЛПХ"
+    },
+    {
+      "source_ref": "Таблица соответствия торговых н!A10:C10",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить форму, регистрацию, условия и назначение для ЛПХ"
+    },
+    {
+      "source_ref": "$.plant_protection_products.chemical_fungicides[7]",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить форму, регистрацию, условия и назначение для ЛПХ"
+    },
+    {
+      "source_ref": "Таблица соответствия торговых н!A11:C11",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить форму, регистрацию, условия и назначение для ЛПХ"
+    },
+    {
+      "source_ref": "$.plant_protection_products.chemical_fungicides[8]",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить форму, регистрацию, условия и назначение для ЛПХ"
+    },
+    {
+      "source_ref": "Таблица соответствия торговых н!A12:C12",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить форму, регистрацию, условия и назначение для ЛПХ"
+    },
+    {
+      "source_ref": "$.plant_protection_products.chemical_fungicides[9]",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить форму, регистрацию, условия и назначение для ЛПХ"
+    },
+    {
+      "source_ref": "Таблица соответствия торговых н!A13:C13",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить форму, регистрацию, условия и назначение для ЛПХ"
+    },
+    {
+      "source_ref": "$.plant_protection_products.chemical_fungicides[10]",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить форму, регистрацию, условия и назначение для ЛПХ"
+    },
+    {
+      "source_ref": "Таблица соответствия торговых н!A17:C17",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить форму, регистрацию, условия и назначение для ЛПХ"
+    },
+    {
+      "source_ref": "$.plant_protection_products.chemical_insecticides_and_acaricides[0]",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить форму, регистрацию, условия и назначение для ЛПХ"
+    },
+    {
+      "source_ref": "Таблица соответствия торговых н!A18:C18",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить форму, регистрацию, условия и назначение для ЛПХ"
+    },
+    {
+      "source_ref": "$.plant_protection_products.chemical_insecticides_and_acaricides[1]",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить форму, регистрацию, условия и назначение для ЛПХ"
+    },
+    {
+      "source_ref": "Таблица соответствия торговых н!A19:C19",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить форму, регистрацию, условия и назначение для ЛПХ"
+    },
+    {
+      "source_ref": "$.plant_protection_products.chemical_insecticides_and_acaricides[2]",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить форму, регистрацию, условия и назначение для ЛПХ"
+    },
+    {
+      "source_ref": "Таблица соответствия торговых н!A20:C20",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить форму, регистрацию, условия и назначение для ЛПХ"
+    },
+    {
+      "source_ref": "$.plant_protection_products.chemical_insecticides_and_acaricides[3]",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить форму, регистрацию, условия и назначение для ЛПХ"
+    },
+    {
+      "source_ref": "Таблица соответствия торговых н!A21:C21",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить форму, регистрацию, условия и назначение для ЛПХ"
+    },
+    {
+      "source_ref": "$.plant_protection_products.chemical_insecticides_and_acaricides[4]",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить форму, регистрацию, условия и назначение для ЛПХ"
+    },
+    {
+      "source_ref": "Таблица соответствия торговых н!A22:C22",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить форму, регистрацию, условия и назначение для ЛПХ"
+    },
+    {
+      "source_ref": "$.plant_protection_products.chemical_insecticides_and_acaricides[5]",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить форму, регистрацию, условия и назначение для ЛПХ"
+    },
+    {
+      "source_ref": "Таблица соответствия торговых н!A23:C23",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить форму, регистрацию, условия и назначение для ЛПХ"
+    },
+    {
+      "source_ref": "$.plant_protection_products.chemical_insecticides_and_acaricides[6]",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить форму, регистрацию, условия и назначение для ЛПХ"
+    },
+    {
+      "source_ref": "Таблица соответствия торговых н!A24:C24",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить форму, регистрацию, условия и назначение для ЛПХ"
+    },
+    {
+      "source_ref": "$.plant_protection_products.chemical_insecticides_and_acaricides[7]",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить форму, регистрацию, условия и назначение для ЛПХ"
+    },
+    {
+      "source_ref": "Таблица соответствия торговых н!A25:C25",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить форму, регистрацию, условия и назначение для ЛПХ"
+    },
+    {
+      "source_ref": "$.plant_protection_products.chemical_insecticides_and_acaricides[8]",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить форму, регистрацию, условия и назначение для ЛПХ"
+    },
+    {
+      "source_ref": "Таблица соответствия торговых н!A26:C26",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить форму, регистрацию, условия и назначение для ЛПХ"
+    },
+    {
+      "source_ref": "$.plant_protection_products.chemical_insecticides_and_acaricides[9]",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить форму, регистрацию, условия и назначение для ЛПХ"
+    },
+    {
+      "source_ref": "Таблица соответствия торговых н!A27:C27",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить форму, регистрацию, условия и назначение для ЛПХ"
+    },
+    {
+      "source_ref": "$.plant_protection_products.chemical_insecticides_and_acaricides[10]",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить форму, регистрацию, условия и назначение для ЛПХ"
+    },
+    {
+      "source_ref": "Таблица соответствия торговых н!A31:C31",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить форму, регистрацию, условия и назначение для ЛПХ"
+    },
+    {
+      "source_ref": "$.plant_protection_products.biological_products[0]",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить форму, регистрацию, условия и назначение для ЛПХ"
+    },
+    {
+      "source_ref": "Таблица соответствия торговых н!A32:C32",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить форму, регистрацию, условия и назначение для ЛПХ"
+    },
+    {
+      "source_ref": "$.plant_protection_products.biological_products[1]",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить форму, регистрацию, условия и назначение для ЛПХ"
+    },
+    {
+      "source_ref": "Таблица соответствия торговых н!A33:C33",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить форму, регистрацию, условия и назначение для ЛПХ"
+    },
+    {
+      "source_ref": "$.plant_protection_products.biological_products[2]",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить форму, регистрацию, условия и назначение для ЛПХ"
+    },
+    {
+      "source_ref": "Таблица соответствия торговых н!A34:C34",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить форму, регистрацию, условия и назначение для ЛПХ"
+    },
+    {
+      "source_ref": "$.plant_protection_products.biological_products[3]",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить форму, регистрацию, условия и назначение для ЛПХ"
+    },
+    {
+      "source_ref": "Таблица соответствия торговых н!A35:C35",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить форму, регистрацию, условия и назначение для ЛПХ"
+    },
+    {
+      "source_ref": "$.plant_protection_products.biological_products[4]",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить форму, регистрацию, условия и назначение для ЛПХ"
+    },
+    {
+      "source_ref": "Таблица соответствия торговых н!A36:C36",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить форму, регистрацию, условия и назначение для ЛПХ"
+    },
+    {
+      "source_ref": "$.plant_protection_products.biological_products[5]",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить форму, регистрацию, условия и назначение для ЛПХ"
+    },
+    {
+      "source_ref": "Таблица соответствия торговых н!A37:C37",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить форму, регистрацию, условия и назначение для ЛПХ"
+    },
+    {
+      "source_ref": "$.plant_protection_products.biological_products[6]",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить форму, регистрацию, условия и назначение для ЛПХ"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!E1#comment",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Только примечание к исходнику"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!D1#comment",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Только примечание к исходнику"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!E1#comment",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Только примечание к исходнику"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!A2",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!B2",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!C2",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Не публиковать дозы, проверить применимость к культуре"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!D2",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!E2",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить каждое упоминание, включая нераспознанные названия, цели и ограничения"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!F2",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить последствия и подтверждение оценок"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!A2",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!B2",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!C2",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Не публиковать дозы, проверить применимость к культуре"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!D2",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!E2",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить каждое упоминание, включая нераспознанные названия, цели и ограничения"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!F2",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить последствия и подтверждение оценок"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!A3",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!B3",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!C3",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Не публиковать дозы, проверить применимость к культуре"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!D3",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!E3",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить каждое упоминание, включая нераспознанные названия, цели и ограничения"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!F3",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить последствия и подтверждение оценок"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!A3",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!B3",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!C3",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Не публиковать дозы, проверить применимость к культуре"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!D3",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!E3",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить каждое упоминание, включая нераспознанные названия, цели и ограничения"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!F3",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить последствия и подтверждение оценок"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!A4",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!B4",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!C4",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Не публиковать дозы, проверить применимость к культуре"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!D4",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!E4",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить каждое упоминание, включая нераспознанные названия, цели и ограничения"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!F4",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить последствия и подтверждение оценок"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!A4",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!B4",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!C4",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Не публиковать дозы, проверить применимость к культуре"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!D4",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!E4",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить каждое упоминание, включая нераспознанные названия, цели и ограничения"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!F4",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить последствия и подтверждение оценок"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!A5",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!B5",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!C5",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Не публиковать дозы, проверить применимость к культуре"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!D5",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!E5",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить каждое упоминание, включая нераспознанные названия, цели и ограничения"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!F5",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить последствия и подтверждение оценок"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!A5",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!B5",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!C5",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Не публиковать дозы, проверить применимость к культуре"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!D5",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!E5",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить каждое упоминание, включая нераспознанные названия, цели и ограничения"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!F5",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить последствия и подтверждение оценок"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!A6",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!B6",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!C6",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Не публиковать дозы, проверить применимость к культуре. Проверить фрагменты о другой культуре"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!D6",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!E6",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить каждое упоминание, включая нераспознанные названия, цели и ограничения"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!F6",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить последствия и подтверждение оценок"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!A6",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!B6",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!C6",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Не публиковать дозы, проверить применимость к культуре. Проверить фрагменты о другой культуре"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!D6",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!E6",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить каждое упоминание, включая нераспознанные названия, цели и ограничения"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!F6",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить последствия и подтверждение оценок"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!A7",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!B7",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!C7",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Не публиковать дозы, проверить применимость к культуре"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!D7",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!E7",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить каждое упоминание, включая нераспознанные названия, цели и ограничения"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!F7",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить последствия и подтверждение оценок"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!A7",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!B7",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!C7",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Не публиковать дозы, проверить применимость к культуре"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!D7",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!E7",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить каждое упоминание, включая нераспознанные названия, цели и ограничения"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!F7",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить последствия и подтверждение оценок"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!A8",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!B8",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!C8",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Не публиковать дозы, проверить применимость к культуре"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!D8",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!E8",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить каждое упоминание, включая нераспознанные названия, цели и ограничения"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!F8",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить последствия и подтверждение оценок"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!A8",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!B8",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!C8",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Не публиковать дозы, проверить применимость к культуре"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!D8",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!E8",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить каждое упоминание, включая нераспознанные названия, цели и ограничения"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!F8",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить последствия и подтверждение оценок"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!A9",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!B9",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Расхождение ДВ и ТМ"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!C9",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Расхождение ДВ и ТМ. Не публиковать дозы, проверить применимость к культуре. Проверить фрагменты о другой культуре"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!D9",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!E9",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить каждое упоминание, включая нераспознанные названия, цели и ограничения"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!F9",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Нет исходных сведений"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!A9",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!B9",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Расхождение ДВ и ТМ"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!C9",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Расхождение ДВ и ТМ. Не публиковать дозы, проверить применимость к культуре. Проверить фрагменты о другой культуре"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!D9",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!E9",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить каждое упоминание, включая нераспознанные названия, цели и ограничения"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!F9",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Нет исходных сведений"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!A10",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!B10",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!C10",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Расхождение ДВ и ТМ. Не публиковать дозы, проверить применимость к культуре"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!D10",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!E10",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить каждое упоминание, включая нераспознанные названия, цели и ограничения"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!F10",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Нет исходных сведений"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!A10",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!B10",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!C10",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Расхождение ДВ и ТМ. Не публиковать дозы, проверить применимость к культуре"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!D10",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!E10",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить каждое упоминание, включая нераспознанные названия, цели и ограничения"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!F10",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Нет исходных сведений"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!A11",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!B11",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!C11",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Расхождение ДВ и ТМ. Не публиковать дозы, проверить применимость к культуре"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!D11",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!E11",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить каждое упоминание, включая нераспознанные названия, цели и ограничения"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!F11",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Нет исходных сведений"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!A11",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!B11",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!C11",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Расхождение ДВ и ТМ. Не публиковать дозы, проверить применимость к культуре. Кабачок и тыква в строке перца"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!D11",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!E11",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить каждое упоминание, включая нераспознанные названия, цели и ограничения"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!F11",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Нет исходных сведений"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!A12",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!B12",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!C12",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Не публиковать дозы, проверить применимость к культуре"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!D12",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!E12",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить каждое упоминание, включая нераспознанные названия, цели и ограничения"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!F12",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Нет исходных сведений"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!A12",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!B12",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!C12",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Не публиковать дозы, проверить применимость к культуре"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!D12",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!E12",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить каждое упоминание, включая нераспознанные названия, цели и ограничения"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!F12",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Нет исходных сведений"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!A13",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!B13",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!C13",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Не публиковать дозы, проверить применимость к культуре"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!D13",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!E13",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить каждое упоминание, включая нераспознанные названия, цели и ограничения"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!F13",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Нет исходных сведений"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!A13",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!B13",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!C13",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Не публиковать дозы, проверить применимость к культуре"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!D13",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!E13",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить каждое упоминание, включая нераспознанные названия, цели и ограничения"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!F13",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Нет исходных сведений"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!A14",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!B14",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!C14",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Не публиковать дозы, проверить применимость к культуре"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!D14",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!E14",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить каждое упоминание, включая нераспознанные названия, цели и ограничения"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!F14",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Нет исходных сведений"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!A14",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!B14",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!C14",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Не публиковать дозы, проверить применимость к культуре"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!D14",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!E14",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить каждое упоминание, включая нераспознанные названия, цели и ограничения"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!F14",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Нет исходных сведений"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!A15",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!B15",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!C15",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Не публиковать дозы, проверить применимость к культуре. Проверить фрагменты о другой культуре"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!D15",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!E15",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить каждое упоминание, включая нераспознанные названия, цели и ограничения"
+    },
+    {
+      "source_ref": "Полный список культур ( ДВ)!F15",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Нет исходных сведений"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!A15",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!B15",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!C15",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Не публиковать дозы, проверить применимость к культуре. Проверить фрагменты о другой культуре"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!D15",
+      "status": "unchanged",
+      "review": "imported",
+      "reason": "Та же версия"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!E15",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Проверить каждое упоминание, включая нераспознанные названия, цели и ограничения"
+    },
+    {
+      "source_ref": "Полный список культур ( ТМ)!F15",
+      "status": "unchanged",
+      "review": "needs_review",
+      "reason": "Нет исходных сведений"
+    }
+  ]
+}
