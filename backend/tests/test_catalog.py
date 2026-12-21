@@ -50,6 +50,34 @@ def test_a01_book_and_json():
     assert digest(data) == digest(initial())
 
 
+def test_dry_run_protects_sources(tmp_path, monkeypatch, capsys):
+    from app.catalog_import import main
+
+    path = tmp_path / "message.txt"
+    path.write_text("test", encoding="utf-8")
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "catalog_import",
+            "--dry-run",
+            "--xlsx",
+            str(tmp_path / "data.xlsx"),
+            "--products",
+            str(path),
+            "--report",
+            str(path),
+        ],
+    )
+    with pytest.raises(SystemExit) as exc:
+        main()
+    assert exc.value.code == 2 and path.read_text(encoding="utf-8") == "test"
+    monkeypatch.setattr("sys.argv", ["catalog_import", "--dry-run"])
+    main()
+    output = json.loads(capsys.readouterr().out)
+    assert output["dry_run"] and output["counts"] == {"imported": 82, "needs_review": 147}
+    assert not any(i["reason"] == "Загружено" for i in output["items"])
+
+
 def test_originals_if_supplied():
     if not os.getenv("CATALOG_TEST_XLSX"):
         pytest.skip("Оригинальные файлы доступны по CATALOG_TEST_XLSX и CATALOG_TEST_PRODUCTS")

@@ -7,6 +7,7 @@ import re
 from collections import Counter
 from io import BytesIO
 from pathlib import Path
+from zipfile import BadZipFile
 
 from .catalog_periods import (
     CROPS,
@@ -365,13 +366,14 @@ def initial():
     return compile_snapshot(decode(BASE.read_bytes()), BASE_VERSION)
 
 
-def report(package, unchanged=False):
+def report(package, unchanged=False, dry_run=False):
     items = [
         {
             "source_ref": row["source_ref"],
             "status": "unchanged" if unchanged else row["status"],
             "review": row["status"],
-            "reason": row["reason"] or ("Та же версия" if unchanged else "Загружено"),
+            "reason": row["reason"]
+            or ("Та же версия" if unchanged else "Готово к загрузке" if dry_run else "Загружено"),
         }
         for row in package["sources"]
     ]
@@ -398,6 +400,15 @@ def main():
     args = parser.parse_args()
     if bool(args.xlsx) != bool(args.products):
         parser.error("Нужны оба файла")
+    if args.report and any(
+        p
+        and (
+            args.report.resolve() == p.resolve()
+            or (args.report.exists() and p.exists() and args.report.samefile(p))
+        )
+        for p in (args.xlsx, args.products, args.snapshot, BASE)
+    ):
+        parser.error("Файл отчёта должен отличаться от исходников и снимка")
     try:
         snapshot = (
             read_sources(args.xlsx, args.products) if args.xlsx else decode(BASE.read_bytes())
@@ -416,8 +427,8 @@ def main():
 
             with engine.begin() as conn:
                 changed = install(conn, package)
-        data = dict(dry_run=args.dry_run, **report(package, not changed))
-    except (ValueError, TypeError, KeyError, OSError) as exc:
+        data = dict(dry_run=args.dry_run, **report(package, not changed, args.dry_run))
+    except (ValueError, TypeError, KeyError, OSError, BadZipFile) as exc:
         data = {"status": "rejected", "reason": str(exc)}
     result = json.dumps(data, ensure_ascii=False, indent=2)
     if args.report:
