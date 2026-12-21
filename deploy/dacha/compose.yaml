@@ -43,6 +43,12 @@ services:
     networks: [default, private]
     environment:
       DATABASE_URL: postgresql+psycopg://dacha:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/dacha
+      DACHA_TRAFFIC_TYPE: ${DACHA_TRAFFIC_TYPE:-unknown}
+      DACHA_ANALYTICS_PASSWORD: ${DACHA_ANALYTICS_PASSWORD:-}
+      DACHA_UTM_SOURCE: ${DACHA_UTM_SOURCE:-}
+      DACHA_UTM_MEDIUM: ${DACHA_UTM_MEDIUM:-}
+      DACHA_UTM_CAMPAIGN: ${DACHA_UTM_CAMPAIGN:-}
+      DACHA_UTM_CONTENT: ${DACHA_UTM_CONTENT:-}
       RISK_MODE: ${RISK_MODE:-historical}
       WEATHER_ARCHIVE: /srv/weather
       WEATHER_FETCH: ${WEATHER_FETCH:-true}

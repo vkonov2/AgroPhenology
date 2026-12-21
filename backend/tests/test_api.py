@@ -634,3 +634,35 @@ def test_answers_are_owned_and_only_supported_in_the_right_branch(client):
     client.cookies.clear()
     client.get("crops")
     error(client.post("interest",json=body),404)
+
+
+def test_reporting_routes_are_private_and_use_the_same_schema(client, monkeypatch):
+    from app import dashboard
+    monkeypatch.delenv(dashboard.PASSWORD_ENV, raising=False)
+    page = "https://testserver/internal/analytics"
+    for path in (page, "analytics/report", "analytics/report?format=csv"):
+        assert client.get(path).status_code == 404
+    password = uuid4().hex
+    monkeypatch.setenv(dashboard.PASSWORD_ENV, password)
+    assert client.get("analytics/report").status_code == 401
+    auth = ("team",password)
+    r = client.get("analytics/report", auth=auth)
+    assert r.status_code == 200 and "no-store" in r.headers["cache-control"]
+    check(r,"ReportSnapshot")
+    assert client.get(page, auth=auth).status_code==200
+    assert client.get("analytics/report?format=csv",auth=auth).headers["content-type"].startswith("text/csv")
+    with db.engine.connect() as conn:
+        assert not conn.scalar(sa.select(sa.func.count()).select_from(db.visits))
+
+
+def test_openapi_action_schema_matches_client():
+    from app.telemetry import RULES
+    from app.report_metrics import EVENTS
+    assert set(RULES) == set(EVENTS) - {"interest_saved"}
+    schema = SPEC["components"]["schemas"]["EventInputV2"]
+    assert set(schema["properties"]["name"]["enum"]) == set(RULES)
+    validator = Draft202012Validator(schema)
+    validator.validate(action("landing_view"))
+    assert not validator.is_valid(action("landing_view",crop_id="apple"))
+    assert not validator.is_valid(action("interest_saved"))
+    assert not validator.is_valid(action("product_open",context="historical"))

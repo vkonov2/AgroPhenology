@@ -30,6 +30,7 @@ from starlette.types import Scope
 from . import answers, contexts, db, journal, public, service, settings
 from .attribution import visit_key
 from .content import MEDIA_DIR
+from .dashboard import router as analytics_router
 from .providers import SourceUnavailable, get_provider
 from .schemas import ApiUUID, EventInput, ForecastInput, InterestInput, Slug
 from .seed import normalize, ready
@@ -285,6 +286,7 @@ class SiteFiles(StaticFiles):
 
 
 app.include_router(api)
+app.include_router(analytics_router)
 app.mount("/media/diseases", SiteFiles(directory=MEDIA_DIR), name="diseases")
 frontend = SiteFiles(directory=settings.STATIC, check_dir=False)
 
