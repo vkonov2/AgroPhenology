@@ -476,6 +476,52 @@ def test_a06_independent_product_checks(database):
         materials.apply_decisions(database, example(product={"form": "Изменено"}))
 
 
+def test_ambiguous_regulations_do_not_replace_one_another(database):
+    """Два различных разрешённых применения не дают выбрать одно по порядку строк."""
+    from app import catalog, materials
+
+    batch = example().model_dump(mode="json")
+    extra_use = []
+    for row in batch["decisions"]:
+        if row["kind"] == "use":
+            other = {**row, "item_id": "test_only_alternative"}
+            if row["body"]:
+                other["body"] = {**row["body"], "waiting": "[ТЕСТ] Второй срок"}
+            extra_use.append(other)
+        if row["item_id"] == "test_only_advice" and row["body"]:
+            row["body"]["uses"].append({"item_id": "test_only_alternative", "revision": 1})
+    first_advice = next(i for i, row in enumerate(batch["decisions"]) if row["kind"] == "advice")
+    batch["decisions"][first_advice:first_advice] = extra_use
+    for reverse in (False, True):
+        save = database.begin_nested()
+        decisions = materials.Batch.model_validate(batch)
+        if reverse:
+            for decision in decisions.decisions:
+                if isinstance(decision.body, materials.Advice):
+                    decision.body.uses.reverse()
+        materials.apply_decisions(database, decisions)
+        advice = catalog.advice(database, snapshot(), "2027-07-12")
+        assert advice["actions"] and advice["reason"] == "available"
+        assert advice["products"] == [] and advice["active_substances"] == []
+        assert "Второй срок" not in json.dumps(advice, ensure_ascii=False)
+        save.rollback()
+
+
+def test_duplicate_link_and_precise_component_on_reviewed_product(database):
+    from app import catalog, materials
+
+    batch = example()
+    for row in batch.decisions:
+        if isinstance(row.body, materials.Product):
+            row.body.composition[0].quantity = 0.12345678
+        if isinstance(row.body, materials.Advice) and row.body.uses:
+            row.body.uses.append(row.body.uses[0])
+    materials.apply_decisions(database, batch)
+    advice = catalog.advice(database, snapshot(), "2027-07-12")
+    assert len(advice["products"]) == len(advice["active_substances"]) == 1
+    assert "0.12345678 " in advice["products"][0]["composition"]
+
+
 def test_review_integrity(database):
     from app import materials
 

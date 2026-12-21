@@ -3,6 +3,7 @@
 import argparse
 import json
 from datetime import date, datetime
+from decimal import Decimal
 from pathlib import Path
 from typing import Annotated, Literal, Self
 from urllib.parse import urlsplit
@@ -438,7 +439,9 @@ def option(entries, link, crop, info, start, end):
                 + ")"
             )
         names.append(title)
-        parts.append(f"{title} {component['quantity']:g} {component['unit']}")
+        # Формат :g округляет уже проверенное количество до шести значащих цифр.
+        amount = format(Decimal(str(component["quantity"])), "f").removesuffix(".0")
+        parts.append(f"{title} {amount} {component['unit']}")
     limits = " · ".join(
         [
             rule["purpose"],
@@ -499,15 +502,21 @@ def select_advice(entries, crop, info, forecast, week):
     # Выбор по узкой применимости, затем по стабильному ID.
     d = min(matches, key=lambda r: (not r["body"]["level"], not r["body"]["start"], r["item_id"]))
     b = d["body"]
-    substance_names = set()
     options = {}
+    ambiguous = set()
     if forecast:
         for use in b["uses"]:
             result = option(entries, use, crop, info, lo, hi)
             if result:
-                names, item = result
-                substance_names.update(names)
-                options[item["product_id"]] = item
+                _, item = result
+                key = item["product_id"]
+                if key in options and options[key] != result:
+                    # Карточка одна на препарат. Не выбирать регламент по порядку строк.
+                    ambiguous.add(key)
+                options[key] = result
+    for key in ambiguous:
+        del options[key]
+    substance_names = {name for names, _ in options.values() for name in names}
     return "available", {
         "advice_id": d["item_id"],
         "revision": d["revision"],
@@ -517,7 +526,8 @@ def select_advice(entries, crop, info, forecast, week):
         "sources": d["sources"],
         "active_substances": sorted(substance_names),
         "products": sorted(
-            options.values(), key=lambda p: (p["composition"].casefold(), p["title"].casefold())
+            (item for _, item in options.values()),
+            key=lambda p: (p["composition"].casefold(), p["title"].casefold()),
         ),
         "reason": "available",
         "note": ""
