@@ -1,4 +1,4 @@
-"""Приёмка запущенного демо. Python 3.10+, стандартная библиотека."""
+"""Приёмка изолированного демо. Python 3.10+, стандартная библиотека."""
 from http.cookiejar import CookieJar
 from urllib.request import build_opener, HTTPCookieProcessor, Request
 from urllib.error import HTTPError
@@ -7,7 +7,11 @@ import sys
 import json
 from reference import expected, read
 
-base = (sys.argv[1] if len(sys.argv)>1 else 'http://localhost:8080').rstrip('/')+'/api/v1'
+from urllib.parse import urlsplit
+base = (sys.argv[1] if len(sys.argv)>1 else 'http://127.0.0.1:18083').rstrip('/')+'/api/v1'
+site = urlsplit(base)
+if site.hostname not in ('127.0.0.1','localhost') or not site.port or site.port == 8080:
+    raise SystemExit('Запустите тестовое демо на отдельном локальном порту')
 def session():
     jar = CookieJar()
     http = build_opener(HTTPCookieProcessor(jar))
@@ -33,24 +37,38 @@ def session():
 
 s = session()
 assert s('/health') == {'status':'ok'}
-crops = s('/crops')
+assert s('/config')['mode'] == 'demo'
+all_crops = s('/crops')
+assert len(all_crops)==14
+crops = [c for c in all_crops if c['forecast_available']]
 assert {c['crop_id'] for c in crops} == {c['crop_id'] for c in read('fixtures/crops.json')}
 assert {c['cell_id'] for c in s('/locations')} == {'mo_01','mo_02','mo_03'}
 req = read('examples/forecast.request.json')
 req['request_id'] = str(uuid4())
 cal = s('/calendar?crop_id=potato&cell_id=mo_01&year=2027')
-assert cal == read('fixtures/calendars.json')[0]
+legacy = read('fixtures/calendars.json')[0]
+assert {k:cal[k] for k in legacy} == legacy
+for item in all_crops:
+    key = item['crop_id']
+    ref = s(f'/calendar?crop_id={key}&cell_id=mo_01&year=2027')
+    assert ref['layers'] and ref['issues'] and ref['availability']
+    if not item['forecast_available']:
+        err = s('/forecast',dict(req,crop_id=key,request_id=str(uuid4())),422)
+        assert err['error']['code'] == 'FORECAST_UNSUPPORTED'
 res = s('/forecast',req)
 fid = res['forecast_id']
 UUID(fid)
-assert res == dict(read('examples/forecast.response.json'),forecast_id=fid)
+expected_view = dict(read('examples/forecast.response.json'),forecast_id=fid)
+assert {k:res[k] for k in expected_view} == expected_view and len(res['availability'])==30
 assert s('/forecast',req) == res == s('/forecast/'+fid)
 s('/forecast',dict(req,cell_id='mo_02'),409)
 s('/forecast',dict(req,request_id=str(uuid4()),year=2028),422)
 s('/forecast',dict(req,request_id=str(uuid4()),cell_id='unknown'),404)
 assert s('/diseases/potato_blight')['symptoms']
 advice = '/recommendations?forecast_id='+fid+'&week_start='
-assert s(advice+'2027-07-12') == dict(read('examples/advice.response.json'),forecast_id=fid)
+previous = dict(read('examples/advice.response.json'),forecast_id=fid)
+result = s(advice+'2027-07-12')
+assert {k:result[k] for k in previous} == previous and result['reason']=='available'
 s(advice+'2027-07-26',status=422)
 s(advice+'2027-07-13',status=422)
 event = dict(event_id=str(uuid4()),name='week_open',crop_id='potato',forecast_id=fid)
@@ -70,4 +88,4 @@ for crop in crops:
         assert value['mode']=='demo' and value['disease_id']==crop['disease_id']
         assert value['weeks'] == expected(cid,loc), (cid,loc)
         assert value['forecast_id'] != fid
-print('OK • календарь, 18 рядов риска, изоляция визитов, профилактика, повтор запросов и ошибки')
+print('OK • 14 календарей, 18 рядов риска, изоляция визитов, профилактика, повтор запросов и ошибки')
