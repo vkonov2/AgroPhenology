@@ -10,9 +10,10 @@ from . import db
 from .catalog_import import digest, initial
 from .catalog_periods import CROPS, WEATHER
 
-APPLICABILITY = (
-    "Ориентиры для открытого грунта средней полосы России. "
-    "Выбор района не уточняет сроки посадки. Учитывайте местные условия и стадию растения."
+APPLICABILITY = "Сроки для открытого грунта средней полосы России. Они общие для всех районов."
+MONTH_NAME = (
+    "январь", "февраль", "март", "апрель", "май", "июнь",
+    "июль", "август", "сентябрь", "октябрь", "ноябрь", "декабрь",
 )
 MONTH = (
     "января",
@@ -28,6 +29,37 @@ MONTH = (
     "ноября",
     "декабря",
 )
+
+# Подписи для посетителя. Исходная запись и хеш выпуска сохраняются в базе.
+CONDITIONS = {
+    "перепады t °C": "перепады температуры",
+    "жара, нехватка Ca": "жара и нехватка кальция",
+    "жара, дефицит Ca": "жара и дефицит кальция",
+    "цветение одуванчика/вишни": "цветение одуванчика или вишни",
+    "зеленый конус": "зелёный конус",
+}
+CARE_CONDITIONS = {
+    ("onion", "Формирование головки"): "С середины июня, при формировании головки",
+    ("winter_garlic", "Формирование головки"): "С середины июня, при формировании головки",
+    ("winter_garlic", "Начало роста"): "В начале роста, по талому снегу или влажной почве",
+    ("gooseberry", "После сбора ягод"): "В конце июля, после сбора ягод",
+    ("currant", "После сбора ягод"): "В конце июля, после сбора ягод",
+    ("gooseberry", "Мульчирование и полив"): "В октябре, мульчирование и полив",
+    ("currant", "Мульчирование и полив"): "В октябре, мульчирование и полив",
+    ("plum", "Мульчирование и полив"): "В октябре, полив, мульчирование и побелка",
+    ("pear", "Мульчирование и полив"): "В октябре, полив, мульчирование и побелка",
+}
+
+
+def _readable(row, crop_id=None):
+    if "condition" not in row:
+        return row
+    if row.get("kind") == "care":
+        detail = CARE_CONDITIONS.get((crop_id, row["condition"]))
+        return {**row, "condition": detail} if detail else row
+    # У луковой мухи уточнение поколения предшествует условию цветения.
+    parts = row["condition"].split(" · ")
+    return {**row, "condition": " · ".join(CONDITIONS.get(p, p) for p in parts)}
 
 
 def active_version(conn):
@@ -100,21 +132,35 @@ def _issues(conn, version, crop_id):
         .where(c.version == version, c.crop_id == crop_id)
         .order_by(d.title)
     )
-    return {r.issue_id: {k: v for k, v in r.items() if v} for r in conn.execute(query).mappings()}
+    return {
+        r.issue_id: _readable({k: v for k, v in r.items() if v})
+        for r in conn.execute(query).mappings()
+    }
 
 
 def _layers(conn, version, crop_id):
     c = t.calendars.c
-    return conn.scalar(sa.select(c.layers).where(c.version == version, c.crop_id == crop_id))
+    rows = conn.scalar(sa.select(c.layers).where(c.version == version, c.crop_id == crop_id))
+    return [_readable(row, crop_id) for row in rows or ()]
 
 
 def _reference(layer):
     a, b = (date.fromisoformat(layer[k]) for k in ("start", "end"))
-    start = f"{a.day} {MONTH[a.month - 1]}"
-    end = f"{b.day} {MONTH[b.month - 1]}"
-    if layer["precision"] in ("месяц", "декада", "конец месяца", "начало месяца"):
-        return f"Примерный период наблюдения с {start} по {end}."
-    return f"В календаре для осмотра отмечен период с {start} по {end}."
+
+    def boundary(day, precision):
+        month = MONTH[day.month - 1]
+        if precision == "месяц":
+            return MONTH_NAME[day.month - 1]
+        if precision.endswith(" месяца"):
+            return precision.replace("месяца", month)
+        if precision == "декада":
+            return f"{min(3, (day.day + 9) // 10)}-я декада {month}"
+        return f"{day.day} {month}"
+
+    labels = layer["precision"].split(" — ")
+    start, end = boundary(a, labels[0]), boundary(b, labels[-1])
+    period = start if start == end else f"{start} – {end}"
+    return f"Примерный срок наблюдения — {period}."
 
 
 def _published(conn, version):
@@ -178,7 +224,7 @@ def issue(conn, crop_id, issue_id, include_advice=False):
     info = _issues(conn, version, crop_id).get(issue_id)
     if not info:
         return None
-    item = {k: info[k] for k in ("issue_id", "title", "type")}
+    item = dict(info)
     layers = _layers(conn, version, crop_id)
     layer = next((l for l in layers if l.get("issue_id") == issue_id), None)
     if layer:
@@ -207,7 +253,7 @@ def availability(conn, result):
     version, crop, key = active_version(conn), result["crop_id"], result["disease_id"]
     info = _issues(conn, version, crop).get(key)
     entries = _published(conn, version)
-    dated = any(layer.get("issue_id") == key for layer in _layers(conn, version, crop) or ())
+    dated = any(layer.get("issue_id") == key for layer in _layers(conn, version, crop))
     described = ("issue", f"{crop}:{key}") in entries
     items = []
     for week in result["weeks"]:

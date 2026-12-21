@@ -229,6 +229,35 @@ def test_a01_a04_transactions_and_calendar(database):
     assert catalog.active_version(conn) == "next"
 
 
+def test_public_labels_preserve_source_precision_and_version(database):
+    from app import catalog, public
+
+    for crop, issue, label in (
+        ("potato", "potato_blight", "перепады температуры"),
+        ("pepper", "pepper_blight", "перепады температуры"),
+        ("tomato", "blossom_end_rot", "жара и нехватка кальция"),
+        ("pepper", "blossom_end_rot", "жара и дефицит кальция"),
+        ("onion", "onion_fly", "цветение одуванчика или вишни"),
+    ):
+        calendar = catalog.calendar(database, crop)
+        layer = next(l for l in calendar["layers"] if l.get("issue_id") == issue)
+        description = next(i for i in calendar["issues"] if i["issue_id"] == issue)
+        detail = public.IssueDetails.model_validate(catalog.issue(database, crop, issue))
+        assert label in layer["condition"] and label in description["condition"]
+        assert label in detail.summary and label in detail.condition
+    for crop in ("zucchini", "cucumber"):
+        summary = catalog.issue(database, crop, "spider_mite")["summary"]
+        assert "конец июня – июль" in summary and "21 июня" not in summary
+    for crop, text in (
+        ("currant", "В конце июля, после сбора ягод"),
+        ("onion", "С середины июня, при формировании головки"),
+        ("plum", "В октябре, полив, мульчирование и побелка"),
+    ):
+        cal = catalog.calendar(database, crop)
+        assert text in [l["condition"] for l in cal["layers"] if l["kind"] == "care"]
+    assert digest(initial()) == "3c5fe37b69957c3e2f94deaaebc109de7ac8ab06772825fd27e5d7db2bcdb480"
+
+
 def example(data_version="qa", crop="potato", revision=1, **overrides):
     """Только *_test. Все значения, включая состав, вымышлены."""
     from datetime import timedelta
