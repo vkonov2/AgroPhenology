@@ -367,6 +367,7 @@ small {
   width: min(1320px, calc(100% - 10vw));
 }
 .hero {
+  --field-height: 56px;
   text-align: center;
   padding: clamp(15px, 2.5svh, 70px) 24px 0;
   position: relative;
@@ -546,6 +547,57 @@ input::placeholder {
   margin-top: 12px;
   width: 100%;
 }
+/* The map action takes its actual width, even with a browser minimum font size. */
+.hero .picker {
+  container-type: inline-size;
+}
+.hero .picker:has(.open-map) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  align-items: center;
+  column-gap: 8px;
+}
+.hero .picker:has(.open-map) label {
+  padding-right: 0;
+  overflow-wrap: anywhere;
+}
+.hero .picker .open-map {
+  position: static;
+  grid-area: 1 / 2;
+  margin-block: -6px 3px;
+}
+.hero .picker :is(.input-wrap, .choose-hint) {
+  grid-column: 1 / -1;
+}
+.hero .input-wrap {
+  height: var(--field-height);
+  min-height: var(--field-height);
+}
+.hero .go {
+  min-height: var(--field-height);
+  height: auto;
+  padding-block: 7px;
+}
+/* Allow ~14ch for the placeholder before the icon, chevron and padding.
+   Give up decoration before clipping text or shrinking the touch target. */
+@container (max-width: calc(14ch + 96px)) {
+  .hero .picker .input-wrap {
+    gap: 4px;
+    padding-inline: 8px 3px;
+  }
+  .hero .picker .input-wrap > svg {
+    width: 17px;
+  }
+}
+@container (max-width: calc(14ch + 76px)) {
+  .hero .picker .input-wrap {
+    padding-inline: 6px 1px;
+  }
+  .hero .picker .input-wrap > svg {
+    display: none;
+  }
+}
+
 .hero > .badge,
 .hero h1,
 .hero .sub,
@@ -1777,6 +1829,7 @@ figcaption {
     display: none;
   }
   .hero {
+    --field-height: 51px;
     padding: clamp(18px, 4.6svh, 54px) 16px 0;
   }
   .hero h1 {
@@ -3891,6 +3944,7 @@ input::placeholder {
     padding-block: clamp(6px, calc(5svh - 26px), 14px);
   }
   .hero {
+    --field-height: clamp(45px, 7.4svh, 51px);
     padding-top: clamp(4px, calc(14svh - 81px), 32px);
   }
   .hero h1 {
@@ -3910,10 +3964,6 @@ input::placeholder {
   .hero .picker label {
     font-size: 14px;
     margin-bottom: 5px;
-  }
-  .hero :is(.input-wrap, .go) {
-    height: clamp(45px, 7.4svh, 51px);
-    min-height: 45px;
   }
   .hero .hint {
     margin-top: 10px;
@@ -3944,6 +3994,7 @@ input::placeholder {
     font-size: 13px;
   }
   .hero {
+    --field-height: 46px;
     padding: 2px 20px 0;
   }
   .hero .badge {
@@ -3963,6 +4014,7 @@ input::placeholder {
     margin-top: 10px;
   }
   .home .choice {
+    container-type: inline-size;
     width: 100%;
     margin-top: 13px;
     padding: 13px 16px 12px;
@@ -3980,10 +4032,6 @@ input::placeholder {
     margin: 0;
     padding-inline: 10px;
   }
-  .hero :is(.input-wrap, .go) {
-    min-height: 46px;
-    height: 46px;
-  }
   .hero .input-wrap {
     padding-left: 10px;
     gap: 6px;
@@ -3992,9 +4040,14 @@ input::placeholder {
     font-size: 14px;
     margin-bottom: 5px;
   }
+  .hero .picker .crop-label {
+    justify-content: flex-start;
+    column-gap: 12px;
+  }
   .hero .hint {
     margin-top: 9px;
     font-size: 12px;
+    text-wrap: balance;
   }
   .landscape .painting {
     height: 36svh;
@@ -4002,7 +4055,7 @@ input::placeholder {
   }
   .landscape .sun {
     top: max(61px, 12svh);
-    right: 6%;
+    right: 3%;
     width: 42px;
   }
   .motion {
@@ -4025,6 +4078,63 @@ input::placeholder {
   .home .choice {
     width: 100%;
     max-width: 590px;
+  }
+}
+@media (min-width: 531px) and (max-height: 605px) {
+  /* Extra-large type can require fewer columns even on a wide phone. */
+  @container (max-width: calc(50ch + 125px)) {
+    .hero .fields {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .hero .fields .go {
+      grid-column: 1 / -1;
+      margin-top: 0;
+    }
+  }
+  @container (max-width: calc(27ch + 112px)) {
+    .hero .fields {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+}
+@media (max-width: 350px), (min-width: 531px) and (max-width: 575px) and (max-height: 605px) {
+  .hero {
+    padding-inline: 12px;
+  }
+  .home .choice {
+    padding-inline: 12px;
+  }
+}
+@media (max-width: 350px) {
+  .home .top {
+    width: calc(100% - 24px);
+  }
+  .home .brand {
+    gap: 5px;
+  }
+  .home .brand img {
+    width: 31px;
+    height: 31px;
+  }
+  .hero .go {
+    padding-inline: 12px;
+    gap: 8px;
+  }
+}
+@media (min-width: 531px) and (max-width: 779px) and (max-height: 340px) {
+  .home .top {
+    padding-block: 4px;
+  }
+  .hero h1 {
+    margin-top: 4px;
+  }
+  .hero .sub,
+  .hero .hint {
+    margin-top: 6px;
+  }
+  .home .choice {
+    margin-top: 8px;
+    padding-block: 10px;
   }
 }
 @media (max-width: 959px) and (min-height: 606px) {

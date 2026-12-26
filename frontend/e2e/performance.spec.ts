@@ -1,5 +1,16 @@
-import { expect, test, type Page } from '@playwright/test'
-import { band, button, calculate, choose, crop, expectInlineResult, observe, option, submit } from './garden'
+import { expect, firefox, test, type Page } from '@playwright/test'
+import {
+  api,
+  band,
+  button,
+  calculate,
+  choose,
+  crop,
+  expectInlineResult,
+  observe,
+  option,
+  submit,
+} from './garden'
 
 test('Иллюстрации культур нужны только при выборе и не блокируют его при ошибке загрузки', async ({
   page,
@@ -111,6 +122,79 @@ test('На паузе, в справке и при уменьшении движ
   else expect(end).toBe('')
 })
 
+async function checkWelcomeForm(page: Page) {
+  await page.goto('/')
+  await expect(crop(page)).toBeEnabled()
+  for (const [width, height] of [
+    [320, 568],
+    [390, 844],
+    [640, 360],
+    [780, 360],
+    [844, 390],
+    [960, 540],
+    [568, 320],
+  ]) {
+    await page.setViewportSize({ width, height })
+    const problems = await page.locator('.hero').evaluate(async (hero) => {
+      await document.fonts.ready
+      const rect = (selector: string) => hero.querySelector(selector)!.getBoundingClientRect()
+      const issues: string[] = []
+      const sun = document.querySelector('.sun')!.getBoundingClientRect()
+      const year = rect('h1 em')
+      if (sun.width && sun.left < year.right && sun.top < year.bottom && sun.bottom > year.top)
+        issues.push('Солнце перекрывает год')
+      const map = rect('.open-map')
+      if (rect('.picker:has(.open-map) label').right > map.left) issues.push('Карта перекрывает вопрос')
+      if (rect('.picker:has(.open-map) .input-wrap').top < map.bottom) issues.push('Карта перекрывает поле')
+      const text = new Range()
+      text.selectNodeContents(hero.querySelector('.go')!.firstChild!)
+      const label = text.getBoundingClientRect()
+      const go = rect('.go')
+      if (label.top < go.top || label.bottom > go.bottom) issues.push('Обрезан текст кнопки')
+
+      // Empty inputs can report scrollWidth === clientWidth even for a clipped placeholder.
+      for (const field of hero.querySelectorAll<HTMLInputElement>('input[placeholder]')) {
+        const style = getComputedStyle(field, '::placeholder')
+        const sample = document.createElement('span')
+        sample.textContent = field.placeholder
+        sample.style.cssText = 'position:fixed;visibility:hidden;white-space:nowrap;'
+        for (const name of ['font-family', 'font-size', 'font-weight', 'letter-spacing'])
+          sample.style.setProperty(name, style.getPropertyValue(name))
+        document.body.append(sample)
+        if (sample.offsetWidth > field.clientWidth) issues.push(field.placeholder)
+        sample.remove()
+      }
+      return issues
+    })
+    expect(problems, width + '×' + height).toEqual([])
+  }
+  await choose(page, 'crop', 'Картофель')
+  await choose(page, 'place', 'Истра')
+  await expect(submit(page)).toBeEnabled()
+}
+
+test('Кнопка карты, подсказки и подпись действия помещаются в обеих ориентациях', async ({ page }) => {
+  await checkWelcomeForm(page)
+})
+
+if (process.env.PW_ENGINE === 'firefox')
+  test('Кнопка карты, подсказки и подпись действия при минимальном шрифте 20 px', async ({ baseURL }) => {
+    const browser = await firefox.launch({
+      firefoxUserPrefs: { 'font.minimum-size.x-western': 20, 'font.minimum-size.x-cyrillic': 20 },
+    })
+    try {
+      const page = await browser.newPage({
+        baseURL,
+        locale: 'ru-RU',
+        reducedMotion: 'reduce',
+        serviceWorkers: 'block',
+      })
+      await checkWelcomeForm(page)
+    } finally {
+      await browser.close()
+    }
+  })
+
 test('Курсив нужен только на главной, полные шрифты для русского интерфейса не загружаются', async ({
   page,
 }) => {
@@ -160,9 +244,16 @@ test('При зависании шрифтов можно рассчитать �
     await choose(page, 'crop', 'Картофель')
     await choose(page, 'place', 'Истра')
     await submit(page).click()
+    // If F5 interrupts delivery, the journal legitimately retries the same event.
+    const shown = page.waitForResponse(
+      (response) =>
+        response.url().endsWith(api + 'events') &&
+        response.status() === 204 &&
+        response.request().postDataJSON()?.name === 'forecast_view',
+    )
     await calculate(page).click()
     await expectInlineResult(page)
-    await expect.poll(report.events).toContain('forecast_view')
+    await (await shown).finished()
     held.length = 0
     await page.reload({ waitUntil: 'domcontentloaded' })
     await expect(page.locator('.open-week')).toBeVisible()
