@@ -221,6 +221,23 @@ function undatedIssues(calendar: Calendar) {
   return calendar.issues.filter((issue) => !calendar.layers.some((l) => l.issue_id === issue.issue_id))
 }
 
+// Printed markers use the same shapes as the on-screen grid. SVG keeps
+// them legible in grayscale, even with browser background graphics off.
+function PaperMark({ kind }: { kind: LayerKind }) {
+  const shape = {
+    planting: <circle cx="6" cy="6" r="4.5" />,
+    development: <path d="M6 0.6 11.4 6 6 11.4 .6 6Z" />,
+    harvest: <rect x="1.5" y="1.5" width="9" height="9" />,
+    care: <path d="M6 .5 11.6 10.5H.4Z" />,
+    observation: <circle cx="6" cy="6" r="4.5" stroke="currentColor" strokeWidth="1.8" fill="none" />,
+  }
+  return (
+    <svg aria-hidden className={'paper-mark ' + kind} viewBox="0 0 12 12" fill="currentColor">
+      {shape[kind]}
+    </svg>
+  )
+}
+
 // Print the selected month only. Build it synchronously for the native print
 // dialog so that hidden headings, activities and dates never duplicate the UI.
 export function MonthSheet({
@@ -293,7 +310,22 @@ export function MonthSheet({
             return (
               <tr key={i}>
                 {row.map((date, j) => (
-                  <td key={j}>{date && dayOf(date)}</td>
+                  <td key={j}>
+                    {date && (
+                      <>
+                        {dayOf(date)}
+                        {!!active.length && (
+                          <span className="paper-day-marks">
+                            {groupOrder
+                              .filter((kind) => active.some((r) => r.kind === kind && covers(r, date)))
+                              .map((kind) => (
+                                <PaperMark key={kind} kind={kind} />
+                              ))}
+                          </span>
+                        )}
+                      </>
+                    )}
+                  </td>
                 ))}
                 {withSignals && (
                   <td className="paper-signal">
@@ -305,8 +337,12 @@ export function MonthSheet({
                             {week.hits} из {week.valid} сезонов
                           </span>
                         )}
-                        {(part.start !== week.start || part.end !== week.end) && (
+                        {part.start !== week.start || part.end !== week.end ? (
                           <span>Только {range(part.start, part.end)}</span>
+                        ) : (
+                          monthOf(part.start) !== monthOf(part.end) && (
+                            <span>{range(part.start, part.end)}</span>
+                          )
                         )}
                       </>
                     ) : (
@@ -323,7 +359,8 @@ export function MonthSheet({
       {weather && !withSignals && <p>{crop.disease_title}. Весь месяц вне периода расчёта.</p>}
       {withSignals && (
         <p>
-          Сигналы показывают, как часто условия повторялись в прошлые сезоны. Сигнал не подтверждает болезнь.{' '}
+          Сигнал за неделю показывает, как часто условия для болезни повторялись в прошлые сезоны. Сигнал не
+          подтверждает болезнь.{' '}
           {crop.crop_id === 'strawberry' && 'Учитывайте его только во время цветения земляники.'}
         </p>
       )}
@@ -335,11 +372,11 @@ export function MonthSheet({
         {groupOrder.map((kind) => {
           const entries = active.filter((l) => l.kind === kind)
           if (!entries.length) return null
-          const { Icon, label } = groups[kind]
+          const { label } = groups[kind]
           return (
             <section key={kind}>
               <h2>
-                <Icon size={16} />
+                <PaperMark kind={kind} />
                 {label}
               </h2>
               {kind === 'planting' && entries.length > 1 && entries.some((e) => e.phase_id === 'direct') && (

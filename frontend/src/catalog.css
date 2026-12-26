@@ -688,6 +688,38 @@
     color: var(--forest);
     border-bottom-color: var(--forest);
   }
+  .paper-day-marks {
+    margin-top: 1mm;
+    height: 3mm;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4mm;
+  }
+  .paper-mark {
+    width: 3.8mm;
+    height: 3.8mm;
+    flex: none;
+  }
+  .paper-day-marks .paper-mark {
+    width: 2.8mm;
+    height: 2.8mm;
+  }
+  .paper-mark.planting {
+    color: #237343;
+  }
+  .paper-mark.development {
+    color: #603f95;
+  }
+  .paper-mark.harvest {
+    color: #925300;
+  }
+  .paper-mark.care {
+    color: #0e5687;
+  }
+  .paper-mark.observation {
+    color: #9e284b;
+  }
   .paper-month .paper-signal {
     width: 56mm;
     font-size: 9.5pt;
