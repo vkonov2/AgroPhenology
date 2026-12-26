@@ -86,6 +86,15 @@ export function makeMap(
     } else status(layer.isLoading() ? 'loading' : 'unavailable')
   }
   map.on('click', (e: L.LeafletMouseEvent) => select(e.latlng))
+  // Leaflet фокусирует карту и при касании. :focus-visible при этом может
+  // остаться включённым. Учитываем и Tab с соседней кнопки, и смену способа ввода.
+  const dialog = el.closest('dialog') ?? el
+  const input = new AbortController()
+  const capture = { capture: true, passive: true, signal: input.signal }
+  const pointer = () => el.removeAttribute('data-keyboard')
+  dialog.addEventListener('keydown', () => el.setAttribute('data-keyboard', ''), capture)
+  dialog.addEventListener('pointerdown', pointer, capture)
+  dialog.addEventListener('wheel', pointer, capture)
   const arrows: Record<string, L.PointTuple> = {
     ArrowLeft: [-1, 0],
     ArrowRight: [1, 0],
@@ -136,6 +145,7 @@ export function makeMap(
       if (!keepView) map.setView(pin ?? cell, Math.max(map.getZoom(), 9), { animate: false })
     },
     close() {
+      input.abort()
       observer.disconnect()
       map.remove()
     },

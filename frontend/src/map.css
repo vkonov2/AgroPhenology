@@ -97,10 +97,10 @@ dialog:has(.geo) .modal-head {
   line-height: 1.43;
 }
 .geo-keys,
-.geo:has(.geo-window:focus-visible) .geo-touch {
+.geo:has(.geo-window[data-keyboard]:focus) .geo-touch {
   display: none;
 }
-.geo:has(.geo-window:focus-visible) .geo-keys {
+.geo:has(.geo-window[data-keyboard]:focus) .geo-keys {
   display: inline;
 }
 .geo .geo-window {
@@ -126,7 +126,7 @@ dialog:has(.geo) .modal-head {
   outline-color: #a7dafb;
 }
 /* Enter ставит точку в центр карты. Кольцо не заслоняет выбранную метку. */
-.geo-window:focus-visible::after {
+.geo-window[data-keyboard]:focus::after {
   content: '';
   position: absolute;
   z-index: 650;

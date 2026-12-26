@@ -272,6 +272,13 @@ async function expectPinAt(page: Page, x: number, y: number) {
     .toBeLessThanOrEqual(2)
 }
 
+async function expectPointerSelection(page: Page, x: number, y: number) {
+  await expectPinAt(page, x, y)
+  await expect(map(page).getByText(/Стрелки — двигать/)).toBeHidden()
+  const tiles = map(page).locator('.leaflet-container')
+  expect(await tiles.evaluate((el) => getComputedStyle(el, '::after').content)).toBe('none')
+}
+
 async function checkMapPin(page: Page, touch: boolean) {
   const log = observe(page)
   await page.goto('/')
@@ -289,7 +296,7 @@ async function checkMapPin(page: Page, touch: boolean) {
     const y = Math.round(box.y + box.height / 2 + dy)
     if (touch) await page.touchscreen.tap(x, y)
     else await page.mouse.click(x, y)
-    await expectPinAt(page, x, y)
+    await expectPointerSelection(page, x, y)
     // Фрагмент подложки остаётся на том же месте и в том же масштабе.
     await expect(reference).toHaveAttribute('src', src!)
     const after = (await reference.boundingBox())!
@@ -344,6 +351,13 @@ test('Карта • навигация стрелками показывает 
   expect(Number((await coordinates(page).inputValue()).split(',')[1])).toBeGreaterThan(38)
   const pos = (await tiles.boundingBox())!
   await expectPinAt(page, pos.x + pos.width / 2, pos.y + pos.height / 2)
+  // Leaflet оставляет фокус на карте при переходе с клавиатуры на мышь.
+  const x = Math.round(pos.x + pos.width / 2 + 65)
+  const y = Math.round(pos.y + pos.height / 2 - 25)
+  await page.mouse.click(x, y)
+  await expectPointerSelection(page, x, y)
+  await tiles.press('ArrowLeft')
+  await expect(map(page).getByText(/Стрелки — двигать/)).toBeVisible()
   expect(log.events()).not.toContain('location_selected')
   await page.keyboard.press('Escape')
   await expect(button(page, 'На карте')).toBeFocused()
@@ -365,7 +379,7 @@ test.describe('Карта на телефоне', () => {
     const x = Math.round(box.x + box.width / 2 + 25)
     const y = Math.round(box.y + box.height / 2 - 25)
     await page.touchscreen.tap(x, y)
-    await expectPinAt(page, x, y)
+    await expectPointerSelection(page, x, y)
     await expect(coordinates(page)).toBeInViewport({ ratio: 1 })
     await expect(apply(page)).toBeInViewport({ ratio: 1 })
     await apply(page).tap()
@@ -386,7 +400,7 @@ test.describe('Карта на телефоне', () => {
     const y = Math.round(box.y + box.height / 2 - 72)
     await page.touchscreen.tap(x, y)
     await expect(warning).toBeHidden()
-    await expectPinAt(page, x, y)
+    await expectPointerSelection(page, x, y)
     expect(await tiles.boundingBox()).toEqual(box)
   })
 
