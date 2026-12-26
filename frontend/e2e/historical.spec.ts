@@ -963,4 +963,52 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await expect.poll(() => log.events().filter((name) => name === 'week_open').length).toBe(2)
     expect(log.forPath('forecast')).toHaveLength(1)
   })
+  test('Недавние • сравнение районов удерживает дату и после расчёта', async ({ page }) => {
+    const log = observe(page)
+    await start(page)
+    await result(page)
+    await month(page).selectOption('7')
+    const day = page.locator('[data-date="2027-07-12"]')
+    await day.click()
+    await change(page, 'place', 'Коломна')
+    for (const town of ['Истра', 'Коломна']) {
+      await button(page, 'Недавние календари').click()
+      const option = page.locator('.recent-choice').filter({ hasText: town })
+      await expect(option.locator('.recent-forecast')).toHaveCount(town === 'Истра' ? 1 : 0)
+      await option.click()
+      await expect(page.locator('#current-place')).toContainText(town)
+      await expect(day).toBeFocused()
+      await expect(day).toBeInViewport({ ratio: 1 })
+    }
+    await result(page)
+    await expect(day).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.locator('.next')).toBeVisible()
+    expect(log.forPath('forecast')).toHaveLength(2)
+  })
+  test('Недавние • последняя строка длинного списка, сообщение об ошибке и повтор в пределах окна', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 640 })
+    await start(page)
+    const f = await result(page)
+    for (const crop of ['Томат', 'Лук', 'Огурец', 'Яблоня', 'Слива', 'Кабачок', 'Тыква', 'Перец']) {
+      await button(page, 'Изменить').click()
+      await choose(page, 'crop', crop)
+      await submit(page).click()
+      await expect(page.locator('.pair h1')).toContainText(crop)
+    }
+    await page.route('**' + api + 'forecast/' + f.forecast_id, (r) => r.fulfill({ status: 503, json: {} }), {
+      times: 1,
+    })
+    await button(page, 'Недавние календари').click()
+    await page.locator('.recent-choice').last().click()
+    const retry = button(page, 'Повторить')
+    await expect(retry).toBeFocused()
+    await expect(retry).toBeInViewport({ ratio: 1 })
+    await expect(page.getByRole('alert')).toBeInViewport({ ratio: 1 })
+    await expect(button(page, 'Закрыть')).toBeInViewport({ ratio: 1 })
+    await retry.press('Enter')
+    await expect(page.locator('.month-site')).toHaveText('Картофель · Истра')
+    await expect(page.locator('.day[aria-pressed="true"]')).toBeInViewport({ ratio: 1 })
+  })
 }

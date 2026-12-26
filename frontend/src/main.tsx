@@ -15,6 +15,7 @@ import { bootstrap, fresh, type Saved, type View } from './session'
 import { useVisitInterest } from './Details'
 import { Busy, DemoBadge, Failure, Help, PairForm, openDialogFrom } from './shared'
 import { Planner } from './Planner'
+import { focusDay } from './Grid'
 
 function App() {
   const [data, set] = useState<Awaited<ReturnType<typeof bootstrap>>>()
@@ -65,7 +66,12 @@ function App() {
     if (!view) return
     if (!navigating.current) return
     navigating.current = false
-    document.querySelector<HTMLElement>('.planner h1')?.focus({ preventScroll: true })
+    if (view.restored && !view.expired) {
+      // Only a deliberate selection from Recent calendars jumps to the day.
+      // F5 and browser history keep the browser's own position.
+      document.querySelector('.grid-card')?.scrollIntoView({ block: 'start', behavior: 'instant' })
+      focusDay(view.saved.date)
+    } else document.querySelector<HTMLElement>('.planner h1')?.focus({ preventScroll: true })
   }, [view])
   function ready(pair: Pair, calendar: Calendar, prev?: Saved, renewed = false) {
     openCalendar(fresh(pair, calendar, prev), prev, renewed)

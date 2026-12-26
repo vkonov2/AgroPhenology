@@ -130,6 +130,7 @@ export function SeasonOverview({
 }
 const weekdays = ['понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота', 'воскресенье']
 type Props = {
+  siteLabel?: string
   markDemo: boolean
   historical: boolean
   weekAction?: ReactNode
@@ -174,6 +175,7 @@ export function Grid({
   setLayer,
   select,
   markDemo,
+  siteLabel,
   historical,
   weekAction,
 }: Props) {
@@ -279,6 +281,7 @@ export function Grid({
             </time>
           </div>
           {markDemo && <DemoBadge />}
+          {siteLabel && <span className="month-site ym-hide-content">{siteLabel}</span>}
         </div>
         <div className="year-rail" role="group" aria-label="Быстрый переход по году">
           {months.map((m, i) => {
