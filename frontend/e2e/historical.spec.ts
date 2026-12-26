@@ -1551,4 +1551,82 @@ if (process.env.DACHA_HISTORICAL === '1') {
       },
     )
   }
+
+  async function reference(page: Page, title = 'Перец') {
+    await page.goto('/')
+    await choose(page, 'crop', title)
+    await choose(page, 'place', 'Истра')
+    await submit(page).click()
+    await expect(page.locator('.pair h1')).toHaveText(title)
+  }
+  async function anotherReference(page: Page, title: string) {
+    await button(page, 'Изменить').click()
+    await choose(page, 'crop', title)
+    await submit(page).click()
+    await expect(page.locator('.pair h1')).toHaveText(title)
+  }
+  const interested = 'Хочу попробовать в сезоне'
+  const later = 'Пока нет'
+  const answer = (p: Page) => p.locator('.interest').filter({ hasText: 'Ответ сохранён' })
+  test('Квитанция выбора • смена культуры и недавние берут последний ответ другой вкладки', async ({
+    page,
+  }) => {
+    const log = observe(page)
+    await reference(page)
+    await button(page, later).click()
+    await expect(answer(page)).toContainText(later)
+    const other = await page.context().newPage()
+    await reference(other, 'Кабачок')
+    await button(other, 'Изменить ответ').click()
+    await button(other, interested).click()
+    await expect(answer(other)).toContainText(interested)
+    await anotherReference(page, 'Слива')
+    await expect(answer(page)).toContainText(interested)
+    await button(other, 'Изменить ответ').click()
+    await button(other, later).click()
+    await expect(answer(other)).toContainText(later)
+    await other.close()
+    await button(page, 'Недавние календари').click()
+    await page.locator('.recent-choice').click()
+    await expect(page.locator('.pair h1')).toHaveText('Перец')
+    await expect(answer(page)).toContainText(later)
+    await button(page, 'Изменить ответ').click()
+    await button(page, interested).click()
+    await expect(answer(page)).toContainText(interested)
+    expect(log.bodies('interest').map((body) => body.expected_version)).toEqual([0, 3])
+  })
+  test('Квитанция выбора • новая сессия в соседней вкладке не наследует старый ответ', async ({ page }) => {
+    const log = observe(page)
+    await page.route('**' + api + 'events', (r) => r.abort())
+    await reference(page)
+    await button(page, later).click()
+    await expect(answer(page)).toContainText(later)
+    await page.context().clearCookies()
+    const other = await page.context().newPage()
+    await reference(other, 'Кабачок')
+    await expect(button(other, later)).toBeEnabled()
+    await other.close()
+    await anotherReference(page, 'Груша')
+    await expect(button(page, later)).toBeEnabled()
+    await expect(answer(page)).toHaveCount(0)
+    await expect(button(page, 'Недавние календари')).toHaveCount(0)
+    expect(log.forPath('interest')).toHaveLength(1)
+  })
+  test('Квитанция выбора • конфликт двух вкладок объясняется без перезаписи', async ({ page }) => {
+    const log = observe(page)
+    await reference(page)
+    const other = await page.context().newPage()
+    await reference(other, 'Кабачок')
+    await button(other, interested).click()
+    await expect(answer(other)).toContainText(interested)
+    await other.close()
+    await button(page, later).click()
+    await expect(answer(page)).toContainText(interested)
+    await expect(answer(page)).toContainText('из другой вкладки')
+    await button(page, 'Изменить ответ').click()
+    await button(page, later).click()
+    await expect(answer(page)).toContainText(later)
+    await expect(answer(page)).not.toContainText('из другой вкладки')
+    expect(log.bodies('interest').map((body) => body.expected_version)).toEqual([0, 1])
+  })
 }

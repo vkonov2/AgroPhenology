@@ -304,6 +304,7 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
       setCalendar(next)
       set((prev) => ({ ...prev, requested: undefined, calendar_id: next.calendar_id }))
       interest.reset(catalog.choice, catalog.version)
+      interest.onCalendar(next)
       setRenewal('ready')
     } catch {
       setRenewal('failed')
@@ -456,6 +457,7 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
           active = await api.calendar(pair, catalog.config.mode, ctrl.signal)
           if (ctrl.signal.aborted) return
           interest.reset(fresh.choice, fresh.version)
+          interest.onCalendar(active)
           setCalendar(active)
           set((prev) => ({ ...prev, calendar_id: active.calendar_id }))
         }

@@ -32,6 +32,7 @@ function App() {
     try {
       const restored = await bootstrap()
       interest.reset(restored.catalog.choice, restored.catalog.version)
+      if (restored.view) interest.onCalendar(restored.view.calendar)
       set(restored)
     } catch (e) {
       fail(reason(e))
@@ -80,7 +81,7 @@ function App() {
     navigating.current = true
     const { pair, calendar } = next
     if (pair.crop_id !== prev?.crop_id) rememberPlant()
-    if (renewed) interest.reset()
+    interest.onCalendar(calendar, renewed)
     if (!prev || historical)
       history.pushState(
         { calendarEntry: newRequestId(), evening, paused, compare: next.compare },

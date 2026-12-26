@@ -19,6 +19,7 @@ import {
 } from 'lucide-react'
 import {
   api,
+  readChoice,
   reason,
   newRequestId,
   calendarFields,
@@ -46,7 +47,7 @@ import {
 } from './dates'
 import { Busy, Dialog, Failure, openDialogFrom } from './shared'
 import type { Layers } from './session'
-import { track, impression, type InterestContext } from './analytics'
+import { track, impression, visitKey, type InterestContext } from './analytics'
 import { Materials } from './Materials'
 import { useExposure } from './visibility'
 
@@ -180,12 +181,14 @@ function Observation({ advice, week }: { advice: Advice; week: Week }) {
 // crossing the desktop breakpoint must not create a second pending write.
 export function useVisitInterest() {
   const [choice, confirm] = useState<Choice>()
+  const [conflict, setConflict] = useState(false)
   const [pending, setPending] = useState<Choice>()
   const [error, fail] = useState('')
   const [attempt, set] = useState<Choice>()
   const current = useRef<symbol | null>(null)
   const revision = useRef(0)
   const version = useRef(0)
+  const owner = useRef(visitKey())
   const operation = useRef<{ id: string; expected: number; context: InterestContext; value: Choice } | null>(
     null,
   )
@@ -196,13 +199,12 @@ export function useVisitInterest() {
       // A receipt written locally after the calculation started wins over
       // the older response, even if the write has already finished.
       if (pending || before !== revision.current) return
-      const value = response.headers.get('X-Visit-Choice')
-      version.current = Number(response.headers.get('X-Choice-Version'))
-      if (value === 'none') confirm(undefined)
-      else if (value === 'interested' || value === 'later') confirm(value)
+      const fresh = readChoice(response)
+      if (fresh && fresh.version > version.current) reset(fresh.choice, fresh.version)
     }
   }
   const reset = useCallback((value?: Choice, initialVersion = 0) => {
+    owner.current = visitKey()
     version.current = initialVersion
     operation.current = null
     revision.current++
@@ -210,8 +212,20 @@ export function useVisitInterest() {
     setPending(undefined)
     fail('')
     set(undefined)
+    setConflict(false)
     confirm(value)
   }, [])
+  function onCalendar(calendar: Calendar, renewed = false) {
+    // Another tab may already have replaced the cookie. In that case the
+    // server does not flag this request as a renewal and versions restart.
+    const receipt = calendar.receipt
+    if (
+      renewed ||
+      owner.current !== visitKey() ||
+      (!current.current && receipt && receipt.version > version.current)
+    )
+      reset(receipt?.choice, receipt?.version)
+  }
   async function respond(context: InterestContext, value: Choice, retry = false) {
     if (current.current) return
     const token = (current.current = Symbol())
@@ -219,6 +233,7 @@ export function useVisitInterest() {
     set(value)
     setPending(value)
     fail('')
+    setConflict(false)
     if (!retry || !operation.current) {
       operation.current = { id: newRequestId(), expected: version.current, context, value }
       impression('interest_view', context)
@@ -231,6 +246,7 @@ export function useVisitInterest() {
       if (!receipt.saved) throw new Error()
       version.current = receipt.version
       confirm(receipt.choice)
+      setConflict(receipt.choice !== op.value)
     } catch (e) {
       if (current.current !== token) return
       track('error_view', {
@@ -244,7 +260,10 @@ export function useVisitInterest() {
       if (e instanceof ApiError && e.status === 409) {
         try {
           const fresh = await api.receipt()
-          if (current.current === token) reset(fresh.choice, fresh.version)
+          if (current.current === token) {
+            reset(fresh.choice, fresh.version)
+            setConflict(!!fresh.choice && fresh.choice !== op.value)
+          }
           return
         } catch {
           /* Повтор не меняет ключ ответа. */
@@ -260,11 +279,13 @@ export function useVisitInterest() {
   }
   return {
     choice,
+    conflict,
     pending,
     error,
     attempt,
     respond,
     reset,
+    onCalendar,
     onRecalculation,
     failedContext: operation.current?.context,
   }
@@ -297,6 +318,7 @@ export function Interest({ context, state }: { context: InterestContext; state: 
             Ответ сохранён
           </h3>
           <p>{choice === 'interested' ? 'Хочу попробовать в сезоне' : 'Пока нет'}</p>
+          {state.conflict && <p>Показан более новый ответ из другой вкладки. Его можно изменить.</p>}
           <button className="flat" onClick={() => edit(true)}>
             Изменить ответ
           </button>

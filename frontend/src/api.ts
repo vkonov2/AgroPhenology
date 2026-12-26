@@ -32,6 +32,8 @@ export type Period = {
   end: string
 }
 export type Calendar = {
+  // In-memory metadata from the response headers, outside the calendar JSON.
+  receipt?: VisitReceipt
   crop_id: string
   region: string
   year: number
@@ -112,6 +114,14 @@ export type Advice = ReviewedAdvice & {
   events: Period[]
 }
 export type Choice = 'interested' | 'later'
+type VisitReceipt = { choice?: Choice; version: number }
+export function readChoice(response: Response): VisitReceipt | undefined {
+  const choice = response.headers.get('X-Visit-Choice')
+  const version = Number(response.headers.get('X-Choice-Version'))
+  if (!Number.isSafeInteger(version)) return
+  if (choice === 'none' && version === 0) return { version }
+  if (version > 0 && (choice === 'interested' || choice === 'later')) return { choice, version }
+}
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -251,9 +261,9 @@ export const api = {
     let version = 0
     const crops = await request<Crop[]>('crops', undefined, signal, (r) => {
       renewed = r.headers.get('X-Visit-Renewed') === '1'
-      version = Number(r.headers.get('X-Choice-Version'))
-      const receipt = r.headers.get('X-Visit-Choice')
-      if (receipt === 'interested' || receipt === 'later') choice = receipt
+      const receipt = readChoice(r)
+      choice = receipt?.choice
+      version = receipt?.version ?? 0
     })
     return { crops, renewed, choice, version }
   },
@@ -271,11 +281,15 @@ export const api = {
     inspect?: (r: Response) => void,
     context: { calendar_id: string } | { flow_id: string } = { flow_id: newRequestId() },
   ) {
+    let receipt: VisitReceipt | undefined
     const cal = await request<Calendar>(
       'calendar?' + new URLSearchParams({ crop_id, cell_id, year: '2027', ...context }),
       undefined,
       signal,
-      inspect,
+      (r) => {
+        receipt = readChoice(r)
+        inspect?.(r)
+      },
     )
     if (
       cal.mode !== mode ||
@@ -284,7 +298,7 @@ export const api = {
       ('calendar_id' in context && cal.calendar_id !== context.calendar_id)
     )
       throw new ApiError(503, 'SOURCE_UNAVAILABLE')
-    return cal
+    return { ...cal, receipt }
   },
   calculate: (
     { crop_id, cell_id }: Pair,
@@ -323,10 +337,8 @@ export const api = {
       },
       undefined,
       (r) => {
-        const current = r.headers.get('X-Visit-Choice')
-        const version = Number(r.headers.get('X-Choice-Version'))
-        if ((current === 'interested' || current === 'later') && Number.isSafeInteger(version))
-          latest = { choice: current, version }
+        const current = readChoice(r)
+        if (current?.choice) latest = { choice: current.choice, version: current.version }
       },
     )
     return latest && latest.version > receipt.version ? { ...receipt, ...latest } : receipt
