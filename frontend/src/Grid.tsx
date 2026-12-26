@@ -15,7 +15,7 @@ import {
 } from 'lucide-react'
 import type { Week, Period } from './api'
 import type { CalendarLayer } from './catalog'
-import { groups, groupOrder } from './Reference'
+import { dayMarkerLabel, groups, groupOrder } from './Reference'
 import type { Layers } from './session'
 import { DemoBadge, canAnimate, Dialog, openDialogFrom } from './shared'
 import {
@@ -653,7 +653,7 @@ export function Grid({
                   const names = [
                     pretty(day) + ' 2027 года',
                     weekdays[j],
-                    ...referenceDay.map((e) => e.title),
+                    ...referenceDay.map(dayMarkerLabel),
                     ...scheduled.map((e) => e.title + (layers[e.kind] ? '' : ' (метка скрыта)')),
                   ]
                   const outside = layers.risk && coverage && !covers(coverage, day)

@@ -213,8 +213,15 @@
   min-height: 44px;
   padding: 8px 0;
 }
-.care-info .disclosure + ul {
-  margin-top: 0;
+.reference .plan-choice {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.45;
+  margin: 6px 0 0;
+}
+.reference-planting .plan-choice {
+  color: var(--green);
+  font-weight: 550;
 }
 .period-list {
   list-style: none;
@@ -989,6 +996,7 @@ aside :is(.period-title, .plan-title h3):focus-visible {
 .work-link strong {
   font-size: 16px;
   margin-block: 3px;
+  display: inline;
 }
 @media (hover: hover) {
   .period-jump:hover {

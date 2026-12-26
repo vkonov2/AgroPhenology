@@ -341,7 +341,7 @@ for (const width of [360, 768, 1440]) {
     await choose(page, 'crop', 'Чеснок озимый', 'озимый   чеснок')
     await choose(page, 'place', 'Москва')
     await submit(page).press('Enter')
-    await expect(page.locator('.season-plan')).toContainText('2026 года')
+    await expect(page.locator('.season-plan')).toContainText('2026 года, за 3–4 недели до морозов')
     await expect(page.locator('.season-plan')).toContainText('К урожаю 2028 года')
     await page.locator('.season-item.planting button').press('Enter')
     await expect(page.locator('[data-date="2027-09-25"]')).toBeFocused()

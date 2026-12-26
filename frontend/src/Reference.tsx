@@ -65,6 +65,32 @@ function variantLabel(row: CalendarLayer) {
   return row.variant
 }
 
+function extraVariant(row: CalendarLayer) {
+  return row.variant === 'Через рассаду' || row.variant === 'Прямой посев' ? '' : variantLabel(row)
+}
+
+export function dayMarkerLabel(row: CalendarLayer) {
+  return [row.title, extraVariant(row), row.condition].filter(Boolean).join(' · ')
+}
+
+function EarlierPlanting({ row, year }: { row: CalendarLayer; year: number }) {
+  return (
+    <p>
+      Посадка к урожаю {year} года — {periodText(row)} {year - 1} года
+      {row.condition && ', ' + row.condition}.
+    </p>
+  )
+}
+
+function PlantingChoice({ rows }: { rows: CalendarLayer[] }) {
+  if (rows.length < 2) return null
+  if (rows.some((row) => row.phase_id === 'direct') && rows.some((row) => row.phase_id === 'transplant'))
+    return <p className="plan-choice">Выберите способ — через рассаду или сразу в грунт.</p>
+  if (rows.filter((row) => row.phase_id === 'transplant').length > 1)
+    return <p className="plan-choice">Выберите один из вариантов высадки.</p>
+  return null
+}
+
 function SeasonOptions({ rows, jump }: { rows: CalendarLayer[]; jump: Jump }) {
   const direct = rows.find((e) => e.phase_id === 'direct')
   const seedlings = rows.find((e) => e.phase_id === 'seedlings')
@@ -127,11 +153,7 @@ export function SeasonDates({ calendar, jump }: { calendar: Calendar; jump: Jump
   return (
     <section className="season-plan" aria-label="Основные сроки">
       <p>{calendar.applicability}</p>
-      {earlier && (
-        <p>
-          Посадка к урожаю {calendar.year} года — {periodText(earlier)} {calendar.year - 1} года.
-        </p>
-      )}
+      {earlier && <EarlierPlanting row={earlier} year={calendar.year} />}
       <div className="season-pairs">
         {(['planting', 'harvest'] as const).map((kind) => {
           const { Icon, label } = groups[kind]
@@ -160,11 +182,13 @@ function IssueMaterial({ calendar, id }: { calendar: Calendar; id: string }) {
     <Materials key={calendar.calendar_id + id} calendar={calendar} issue={issue} availability={info} />
   ) : null
 }
-function PeriodLabel({ row: l }: { row: CalendarLayer }) {
+function PeriodLabel({ row: l, standalone = false }: { row: CalendarLayer; standalone?: boolean }) {
+  const variant = extraVariant(l)
+  // The condition already states the period for these entries in the care calendar.
+  const datedCare = l.kind === 'care' && /^(С середины июня|В конце июля|В октябре),/.test(l.condition ?? '')
   return (
     <>
-      {' '}
-      {l.kind === 'harvest' && l.title === groups.harvest.label ? (
+      {!standalone && l.kind === 'harvest' && l.title === groups.harvest.label ? (
         <>
           <strong>{variantLabel(l) ?? periodText(l)}</strong>
           {l.variant && <small>{periodText(l)}</small>}
@@ -173,17 +197,16 @@ function PeriodLabel({ row: l }: { row: CalendarLayer }) {
       ) : l.kind === 'care' && l.title === groups.care.label && l.condition && !l.variant ? (
         <>
           <strong>{l.condition}</strong>
-          <small>{periodText(l)}</small>
+          {!datedCare && <small>{periodText(l)}</small>}
         </>
       ) : (
         <>
           <strong>{l.title}</strong>
-          {l.variant && l.variant !== 'Через рассаду' && l.variant !== 'Прямой посев' && (
-            <span> · {l.variant}</span>
-          )}
+          {variant && <span> · {variant}</span>}
           <small>
-            {periodText(l)}
-            {l.condition && <> · {l.condition}</>}
+            {!datedCare && periodText(l)}
+            {!datedCare && l.condition && ' · '}
+            {l.condition}
           </small>
         </>
       )}
@@ -244,7 +267,16 @@ function Care({ rows, calendar, jump }: { rows: CalendarLayer[]; calendar: Calen
         Уход и подкормки
         <ChevronDown size={16} />
       </button>
-      {open && <PeriodRows rows={rows} jump={jump} />}
+      {open && (
+        <>
+          <p className="plan-choice">
+            {rows.some((row) => row.condition?.startsWith('Через '))
+              ? 'Месяц указан для ориентира. Отсчитайте срок от даты высадки на вашем участке.'
+              : 'Сроки примерные. Ориентируйтесь на состояние растений.'}
+          </p>
+          <PeriodRows rows={rows} jump={jump} />
+        </>
+      )}
     </div>
   )
 }
@@ -324,11 +356,7 @@ export function MonthSheet({
         </span>
       </h1>
       <p>{calendar.applicability}</p>
-      {earlier && layers.planting && (
-        <p>
-          Посадка к урожаю {calendar.year} года — {periodText(earlier)} {calendar.year - 1} года.
-        </p>
-      )}
+      {earlier && layers.planting && <EarlierPlanting row={earlier} year={calendar.year} />}
       <table>
         <thead>
           <tr>
@@ -369,7 +397,9 @@ export function MonthSheet({
                     {week && part && inMonth ? (
                       <>
                         <strong>{levelText[week.level]}</strong>
-                        {week.level !== 'insufficient' && (
+                        {week.level === 'insufficient' ? (
+                          <span>Сезонов с данными — {week.valid} из 5</span>
+                        ) : (
                           <span>
                             {week.hits} из {week.valid} сезонов
                           </span>
@@ -416,12 +446,7 @@ export function MonthSheet({
                 <PaperMark kind={kind} />
                 {label}
               </h2>
-              {kind === 'planting' && entries.length > 1 && entries.some((e) => e.phase_id === 'direct') && (
-                <p>Выберите способ — через рассаду или сразу в грунт.</p>
-              )}
-              {kind === 'planting' && entries.filter((e) => e.phase_id === 'transplant').length > 1 && (
-                <p>Выберите один из вариантов высадки.</p>
-              )}
+              {kind === 'planting' && <PlantingChoice rows={entries} />}
               <PeriodRows rows={entries} />
             </section>
           )
@@ -485,16 +510,19 @@ function WorkLink({
   }
   // Prefer upcoming work. In late autumn and winter, offer the latest
   // past period within this year without inventing a date in the next one.
-  const next = rows.filter((row) => row.start > date).sort((a, b) => a.start.localeCompare(b.start))[0]
-  const target = next ?? rows.sort((a, b) => b.end.localeCompare(a.end))[0]
+  // When planting and related care start together, lead with planting, as in the day plan.
+  const priority = (row: CalendarLayer) => groupOrder.indexOf(row.kind)
+  const next = rows
+    .filter((row) => row.start > date)
+    .sort((a, b) => a.start.localeCompare(b.start) || priority(a) - priority(b))[0]
+  const target = next ?? rows.sort((a, b) => b.end.localeCompare(a.end) || priority(a) - priority(b))[0]
   const { Icon } = groups[target.kind]
   return (
     <button className="work-link period-jump" onClick={() => showWork(next ? target.start : target.end)}>
       <Icon size={20} />
       <span>
         <small>{next ? 'Дальше по календарю' : 'Ранее в этом году'}</small>
-        <strong>{target.title}</strong>
-        <small>{periodText(target)}</small>
+        <PeriodLabel row={target} standalone />
       </span>
       <ChevronRight size={18} />
     </button>
@@ -573,6 +601,7 @@ export function ReferencePlan({
               <Icon size={16} />
               {label}
             </h4>
+            {kind === 'planting' && <PlantingChoice rows={entries} />}
             <PeriodRows
               calendar={calendar}
               jump={jump}
