@@ -263,6 +263,7 @@ type Option = { value: string; label: string; aliases?: string[]; description?: 
 
 const normalize = (text: string) =>
   text
+    .normalize('NFC')
     .trim()
     .toLocaleLowerCase('ru')
     .replaceAll('ё', 'е')
@@ -297,17 +298,19 @@ function Picker({
   const input = useRef<HTMLInputElement>(null)
   const field = useRef<HTMLDivElement>(null)
   const menu = useRef<HTMLDivElement>(null)
-  const search = selected ? '' : normalize(query)
-  const matches = !search
+  const raw = selected ? '' : query.trim()
+  const [name, ...regionParts] = place ? raw.replace(/^(?:г\.\s*|г\s+|город\s+)/iu, '').split(',') : [raw]
+  const search = normalize(name)
+  const region = normalize(regionParts.join(' ')).replace(/\.$/, '')
+  const choices = !raw
     ? items
-    : place
-      ? items.filter((i) => normalize(i.label).startsWith(search))
-      : items.filter(
-          (i) =>
-            normalize(i.label).includes(search) ||
-            i.aliases?.some((alias) => normalize(alias).includes(search)),
-        )
-  const choices = matches.length || !place ? matches : items
+    : items.filter((item) => {
+        if (!search) return false
+        const title = normalize(item.label)
+        if (place)
+          return title.startsWith(search) && (!region || normalize(item.description ?? '').includes(region))
+        return title.includes(search) || item.aliases?.some((alias) => normalize(alias).includes(search))
+      })
   const active = open && cursor >= 0 ? choices[cursor] : undefined
 
   const close = useCallback(() => {
@@ -320,7 +323,7 @@ function Picker({
   }, [open, place, flow_id])
   const empty = useRef(false)
   useEffect(() => {
-    if (!open || place || matches.length || !search) {
+    if (!open || place || choices.length || !search) {
       empty.current = false
       return
     }
@@ -330,7 +333,7 @@ function Picker({
       track('crop_search_empty', { flow_id })
     }, 350)
     return () => window.clearTimeout(timer)
-  }, [open, place, search, matches.length, flow_id])
+  }, [open, place, search, choices.length, flow_id])
   function navigate(e: React.KeyboardEvent<HTMLElement>) {
     if (
       e.currentTarget === menu.current &&
@@ -367,9 +370,14 @@ function Picker({
     }
     if (e.key === 'Enter' && open) {
       e.preventDefault()
-      // При неоднозначном вводе нужен явный выбор стрелками.
       if (active) select(active)
-      else if (search && matches.length === 1) select(matches[0])
+      else if (search && choices.length === 1) select(choices[0])
+      else if (place && search) {
+        // «Бор» — полное название, даже когда в списке есть Боровск.
+        // У одноимённых городов оставляем выбор пользователю.
+        const exact = choices.filter((item) => normalize(item.label) === search)
+        if (exact.length === 1) select(exact[0])
+      }
     }
   }
   function select(o: Option) {
@@ -399,6 +407,7 @@ function Picker({
     const popup = menu.current
     const anchor = field.current
     if (!open || !popup || !anchor) return
+    const mapTrigger = place ? anchor.parentElement?.querySelector('.open-map') : null
     const viewport = window.visualViewport
     const floating = typeof popup.showPopover === 'function'
     if (floating) popup.showPopover()
@@ -426,16 +435,22 @@ function Picker({
         close()
         return
       }
-      const above = rect.top - top
+      // Когда клавиатура заняла нижнюю часть экрана, оставляем «На карте»
+      // доступной над полем и при открытом списке, в том числе при пустом поиске.
+      const upperEdge = Math.min(rect.top, mapTrigger?.getBoundingClientRect().top ?? rect.top)
+      const above = upperEdge - top
       const below = bottom - rect.bottom
       const up = below < (place ? 200 : 330) && above > below
       popup!.dataset.side = up ? 'above' : 'below'
       popup!.style.maxHeight = Math.min(340, Math.max(0, (up ? above : below) - 18)) + 'px'
-      if (!floating) return
+      if (!floating) {
+        popup!.style.bottom = up ? 'calc(100% + ' + (rect.top - upperEdge + 7) + 'px)' : ''
+        return
+      }
       popup!.style.left = rect.left + 'px'
       popup!.style.width = rect.width + 'px'
       popup!.style.top = up ? 'auto' : rect.bottom + 7 + 'px'
-      popup!.style.bottom = up ? innerHeight - rect.top + 7 + 'px' : 'auto'
+      popup!.style.bottom = up ? innerHeight - upperEdge + 7 + 'px' : 'auto'
     }
     const outside = (e: Event) => {
       if (e.target instanceof Node && !anchor.contains(e.target)) close()
@@ -559,13 +574,13 @@ function Picker({
             onKeyDown={navigate}
             onMouseDown={(e) => e.preventDefault()}
           >
-            {mapButton && !search && (
+            {mapButton && !raw && (
               <div className="notice">Начните вводить название города или выберите место на карте.</div>
             )}
-            {!matches.length && (
+            {!choices.length && (
               <div className="notice" role="status">
                 {place
-                  ? 'Такого пункта нет. Выберите ближайший из списка.'
+                  ? 'Такого пункта нет в списке. Введите ближайший город или выберите район на карте.'
                   : 'Такой культуры пока нет. Измените запрос.'}
               </div>
             )}
@@ -594,10 +609,10 @@ function Picker({
       {mapButton}
       {!!query && !value && !open && (
         <span className="choose-hint" id={id + 'hint'}>
-          {matches.length
+          {choices.length
             ? 'Подтвердите вариант из списка.'
             : place
-              ? 'Выберите ближайший пункт из списка.'
+              ? 'Введите ближайший город или выберите район на карте.'
               : 'Выберите культуру из списка.'}
         </span>
       )}
@@ -666,7 +681,7 @@ export function PairForm({
     }
   }, [crop, place, initial])
   const [mapping, showMap] = useState(false)
-  const options: Option[] = places.map((p) => ({ value: p.cell_id, label: p.title }))
+  const options: Option[] = places.map((p) => ({ value: p.cell_id, label: p.title, description: p.region }))
   for (const city of cities) {
     if (!places.some((p) => p.cell_id === city.value))
       options.push({ value: city.value, label: city.label, description: city.region })

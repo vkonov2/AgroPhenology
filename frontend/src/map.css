@@ -35,6 +35,14 @@
     height: 1px;
     overflow: hidden;
   }
+  /* Длинные названия остаются читаемыми без уменьшения кегля и кнопки очистки. */
+  .picker:has(.open-map) .input-wrap {
+    gap: 4px;
+    padding-inline: 8px 3px;
+  }
+  .picker:has(.open-map) .input-wrap > svg {
+    width: 17px;
+  }
 }
 @media (max-width: 959px), (max-height: 605px) {
   .picker .open-map {

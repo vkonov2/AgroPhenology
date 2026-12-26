@@ -34,6 +34,57 @@ test.beforeEach(async ({ context, baseURL }) => {
   })
 })
 
+test('Поиск места • точное название, варианты написания и регион', async ({ page }) => {
+  await page.goto('/')
+  await choose(page, 'crop', 'Перец')
+  const field = place(page)
+  for (const [query, expected] of [
+    ['Бор', 'Бор'],
+    ['Дзержинск', 'Дзержинск'],
+    ['Руза', 'Руза'],
+    ['щелково', 'Щёлково'],
+    ['Короле\u0308в', 'Королёв'],
+    ['г. Тула', 'Тула'],
+    ['город Истра, Московская обл.', 'Истра'],
+    ['Переславль Залесский, Ярославская область', 'Переславль-Залесский'],
+  ]) {
+    await field.fill(query)
+    await field.press('Enter')
+    await expect(field).toHaveValue(expected)
+    await expect(submit(page)).toBeEnabled()
+    await expect(field).toHaveAttribute('aria-expanded', 'false')
+  }
+})
+
+test('Поиск места • неизвестный пункт не подставляет чужой район, можно выбрать соседний город', async ({
+  page,
+}) => {
+  const log = observe(page)
+  await page.goto('/')
+  await choose(page, 'crop', 'Перец')
+  const field = place(page)
+  for (const query of ['Секретное товарищество', 'Тула, Московская область']) {
+    await field.fill(query)
+    await expect(page.getByRole('option')).toHaveCount(0)
+    await expect(page.getByRole('status')).toContainText('ближайший город')
+    await field.press('ArrowDown')
+    await field.press('Enter')
+    await expect(field).toHaveValue(query)
+    await expect(submit(page)).toBeDisabled()
+  }
+  expect(log.events()).not.toContain('location_selected')
+  await button(page, 'Очистить населённый пункт').click()
+  await expect(field).toHaveValue('')
+  await expect(page.getByRole('option').first()).toBeVisible()
+  await field.fill('Бор')
+  await expect(page.getByRole('option')).toHaveCount(2)
+  await page.getByRole('option', { name: /Боровск/ }).click()
+  await expect(field).toHaveValue('Боровск')
+  await expect(submit(page)).toBeEnabled()
+  await expect.poll(log.events).toContain('location_selected')
+  expect(JSON.stringify(log.bodies('events'))).not.toContain('Секретное товарищество')
+})
+
 test('Карта • поиск, отмена смены места, новая ячейка и восстановление расчёта', async ({ page }) => {
   const log = observe(page)
   await page.goto('/')
@@ -366,6 +417,31 @@ test('Карта • навигация стрелками показывает 
 test.describe('Карта на телефоне', () => {
   test.use({ viewport: { width: 360, height: 720 }, isMobile: mobileViewport, hasTouch: true })
   test('Метка остаётся в точке касания', async ({ page }) => checkMapPin(page, true))
+
+  test('Короткое окно • поиск над полем оставляет доступ к карте, отмена сохраняет запрос', async ({
+    page,
+  }) => {
+    await page.goto('/')
+    await choose(page, 'crop', 'Перец')
+    const field = place(page)
+    await field.tap()
+    await page.setViewportSize({ width: 360, height: 380 })
+    await field.fill('Неизвестный посёлок')
+    await expect(page.getByRole('status')).toContainText('ближайший город')
+    const trigger = button(page, 'На карте')
+    await expect(trigger).toBeInViewport({ ratio: 1 })
+    await trigger.tap()
+    await expect(map(page)).toBeVisible()
+    await map(page).getByRole('button', { name: 'Закрыть' }).tap()
+    await expect(field).toHaveValue('Неизвестный посёлок')
+    await expect(submit(page)).toBeDisabled()
+    await page.setViewportSize({ width: 320, height: 568 })
+    await field.fill('Переславль Залесский')
+    await field.press('Enter')
+    await expect(field).toHaveValue('Переславль-Залесский')
+    await page.evaluate(() => document.fonts.ready)
+    expect(await field.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
+  })
 
   test('В альбомной ориентации выбор и подтверждение помещаются рядом с картой', async ({ page }) => {
     await page.setViewportSize({ width: 667, height: 375 })
