@@ -1510,4 +1510,45 @@ if (process.env.DACHA_HISTORICAL === '1') {
       },
     )
   }
+
+  for (const status of [503, 200]) {
+    test(
+      'Медленный пересчёт • сохраняет более поздний выбор месяца и фокус · ' + status,
+      async ({ page }) => {
+        const log = observe(page)
+        await page.setViewportSize({ width: 360, height: 640 })
+        await start(page)
+        await result(page)
+        await goMonth(page, 7)
+        let finish!: () => void
+        const hold = new Promise<void>((ok) => {
+          finish = ok
+        })
+        await page.route('**' + api + 'forecast', async (r) => {
+          await hold
+          if (status === 503) return r.fulfill({ status, json: {} })
+          return r.continue()
+        })
+        const recalc = button(page, 'Пересчитать')
+        await recalc.click()
+        await expect(recalc).toBeDisabled()
+        const back = button(page, 'К календарю')
+        await back.click()
+        await goMonth(page, 8)
+        const day = page.locator('[data-date="2027-08-01"]')
+        await back.click()
+        await expect(day).toBeFocused()
+        await expect(day).toBeInViewport({ ratio: 1 })
+        finish()
+        if (status === 503) await expect(page.getByRole('alert')).toContainText('предыдущий расчёт')
+        else await expect(recalc).toBeEnabled()
+        await expectMonth(page, 8)
+        await expect(day).toBeFocused()
+        await expect(day).toHaveAttribute('aria-pressed', 'true')
+        await expect(day).toBeInViewport({ ratio: 1 })
+        expect(log.forPath('forecast')).toHaveLength(2)
+        expect(log.events()).not.toContain('week_open')
+      },
+    )
+  }
 }

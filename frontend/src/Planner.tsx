@@ -150,6 +150,17 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
   const [notice, say] = useState('')
   const requestKey = useRef('')
   const current = useRef<AbortController | null>(null)
+  // The calendar is usable even while a weather request is in flight.
+  // A late response must not undo new navigation or pull focus away.
+  const movedOn = useRef(false)
+  const visibleDay = useRef(s.date)
+  useLayoutEffect(() => {
+    visibleDay.current = s.date
+  }, [s.date])
+  function browsing() {
+    if (current.current) movedOn.current = true
+    noteInteraction()
+  }
   const activeId = useRef(forecast?.forecast_id)
   const inFlight = useRef(new Set<string>())
   const context = useRef<HTMLDivElement>(null)
@@ -183,7 +194,7 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
       offerRef.current?.focus()
   }, [reading, offerRef])
   useLayoutEffect(() => {
-    if (!error || !historical || document.querySelector('dialog[open]')) return
+    if (!error || !historical || movedOn.current || document.querySelector('dialog[open]')) return
     const notice = wrap.current?.querySelector<HTMLElement>('.jump-list .failure, .get-risk .failure')
     const retry = wrap.current?.querySelector<HTMLButtonElement>('[data-forecast-retry]')
     if (document.activeElement === document.body) retry?.focus({ preventScroll: true })
@@ -223,7 +234,11 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
   useLayoutEffect(() => {
     if (forecast && forecast.forecast_id === lastRead.current) {
       lastRead.current = ''
-      if (!document.querySelector('dialog[open]') && document.activeElement === document.body)
+      if (
+        !movedOn.current &&
+        !document.querySelector('dialog[open]') &&
+        document.activeElement === document.body
+      )
         focusDay(s.date)
       return
     }
@@ -234,7 +249,7 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
       forecast_id: forecast.forecast_id,
       request_id: requestKey.current,
     })
-    if (document.querySelector('dialog[open]')) return
+    if (movedOn.current || document.querySelector('dialog[open]')) return
     if (!top) {
       const message = wrap.current?.querySelector<HTMLElement>('.empty-season')
       message?.focus({ preventScroll: true })
@@ -382,6 +397,7 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
   }
   async function retryRead() {
     if (current.current || !s.forecast_id || renewal !== 'ready') return
+    movedOn.current = false
     const ctrl = (current.current = new AbortController())
     setReading(true)
     fail('')
@@ -419,6 +435,7 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
   }
   async function calculate() {
     if (!available || current.current || renewal !== 'ready') return
+    movedOn.current = false
     const ctrl = (current.current = new AbortController())
     // Retry an uncertain POST under its original key. A failed preflight
     // has no key yet and must first check the visit again.
@@ -462,8 +479,9 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
       reset(f)
       expire(false)
       const first = firstSignal(f.weeks)
-      const keep = view.compare
-      const selected = first && !keep ? (withinSeason(first, f.coverage)?.start ?? s.date) : s.date
+      const keep = view.compare || movedOn.current
+      const selected =
+        first && !keep ? (withinSeason(first, f.coverage)?.start ?? s.date) : visibleDay.current
       if (first && !keep) select(selected, false)
       const shown = f.weeks.find((w) => covers(w, selected))
       const part = shown && withinSeason(shown, f.coverage)
@@ -702,11 +720,15 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
     <main
       className="wrap planner"
       data-restored={view.restored || undefined}
-      onClickCapture={noteInteraction}
-      onChangeCapture={noteInteraction}
-      onTouchEndCapture={noteInteraction}
+      onClickCapture={browsing}
+      onChangeCapture={browsing}
+      onTouchEndCapture={browsing}
+      onFocusCapture={() => {
+        if (current.current) movedOn.current = true
+      }}
       onKeyDownCapture={(event) => {
-        if (event.key.startsWith('Arrow')) noteInteraction()
+        if (event.key.startsWith('Arrow') || ['Home', 'End', 'PageUp', 'PageDown'].includes(event.key))
+          browsing()
       }}
     >
       <div ref={context} className="context">
