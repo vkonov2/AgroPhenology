@@ -1,0 +1,50 @@
+.care-detail dl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.5em;
+  margin: 0;
+}
+.care-detail dt {
+  color: var(--green);
+  font-weight: 630;
+}
+.care-detail dd {
+  margin: 0;
+}
+@media screen {
+  .care-info .disclosure {
+    border-radius: 9px;
+  }
+  .care-detail {
+    display: grid;
+    gap: 8px;
+    margin-top: 6px;
+    font-size: 15px;
+    line-height: 1.45;
+    text-wrap: pretty;
+  }
+  .care-detail p {
+    color: var(--ink);
+    line-height: inherit;
+  }
+  .care-detail dl {
+    padding: 7px 10px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--surface), var(--green) 7%);
+    font-size: 14px;
+  }
+  .care-detail dd {
+    color: var(--ink);
+  }
+}
+@media print {
+  .paper-month .care-detail {
+    margin-top: 1mm;
+    font-size: 10pt;
+    break-inside: avoid;
+  }
+  .paper-month .care-detail dt {
+    color: inherit;
+  }
+}

@@ -7,6 +7,8 @@ export type CalendarLayer = {
   end: string
   precision: string
   condition?: string
+  guidance?: string
+  nutrients?: string[]
   variant?: string
   phase_id?: string
   issue_id?: string

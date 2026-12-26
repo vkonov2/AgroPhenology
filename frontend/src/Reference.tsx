@@ -30,6 +30,7 @@ import {
 import type { Layers } from './session'
 import { Materials } from './Materials'
 import { SeasonArt } from './SeasonArt'
+import './care.css'
 
 export const groups = {
   planting: { label: 'Посев и посадка', short: 'Посадка', Icon: Sprout },
@@ -215,6 +216,22 @@ function PeriodLabel({ row: l, standalone = false }: { row: CalendarLayer; stand
   )
 }
 
+function CareDetail({ row }: { row: CalendarLayer }) {
+  const nutrients = row.phase_id === 'skip' ? undefined : row.nutrients
+  if (!row.guidance && !nutrients?.length) return null
+  return (
+    <div className="care-detail">
+      {row.guidance && <p>{row.guidance}</p>}
+      {!!nutrients?.length && (
+        <dl>
+          <dt>Элементы питания</dt>
+          <dd>{nutrients.join(', ')}</dd>
+        </dl>
+      )}
+    </div>
+  )
+}
+
 function PeriodRows({
   rows,
   selected,
@@ -247,6 +264,7 @@ function PeriodRows({
           ) : (
             <PeriodLabel row={l} />
           )}
+          {l.kind === 'care' && <CareDetail row={l} />}
           {calendar && l.issue_id && l.issue_id !== sharedIssue && (
             <IssueMaterial calendar={calendar} id={l.issue_id} />
           )}
@@ -256,11 +274,24 @@ function PeriodRows({
   )
 }
 
-function Care({ rows, calendar, jump }: { rows: CalendarLayer[]; calendar: Calendar; jump?: Jump }) {
+function Care({
+  rows,
+  calendar,
+  selected,
+  jump,
+}: {
+  rows: CalendarLayer[]
+  calendar: Calendar
+  selected?: string
+  jump?: Jump
+}) {
   const [open, setOpen] = useState(false)
+  const detailed = rows.some((row) => row.guidance || row.nutrients?.length)
+  const relative = rows.some((row) => row.condition?.startsWith('Через '))
   return (
     <div className="care-info">
       <button
+        type="button"
         className="disclosure"
         aria-expanded={open}
         onClick={() => {
@@ -274,12 +305,14 @@ function Care({ rows, calendar, jump }: { rows: CalendarLayer[]; calendar: Calen
       </button>
       {open && (
         <>
-          <p className="plan-choice">
-            {rows.some((row) => row.condition?.startsWith('Через '))
-              ? 'Месяц указан для ориентира. Отсчитайте срок от даты высадки на вашем участке.'
-              : 'Сроки примерные. Ориентируйтесь на состояние растений.'}
-          </p>
-          <PeriodRows rows={rows} jump={jump} />
+          {(relative || !detailed) && (
+            <p className="plan-choice">
+              {relative
+                ? 'Месяц указан для ориентира. Отсчитайте срок от даты высадки на вашем участке.'
+                : 'Сроки примерные. Ориентируйтесь на состояние растений.'}
+            </p>
+          )}
+          <PeriodRows rows={rows} jump={jump} selected={detailed ? selected : undefined} />
         </>
       )}
     </div>
@@ -604,7 +637,16 @@ export function ReferencePlan({
       {groupOrder.map((kind) => {
         const entries = active.filter((l) => l.kind === kind)
         if (!entries.length) return null
-        if (kind === 'care') return <Care key={kind} calendar={calendar} rows={entries} jump={jump} />
+        if (kind === 'care')
+          return (
+            <Care
+              key={kind}
+              calendar={calendar}
+              rows={entries}
+              jump={jump}
+              selected={dayOnly ? undefined : date}
+            />
+          )
         const { Icon, label } = groups[kind]
         return (
           <div key={kind} className={'reference-group reference-' + kind}>
