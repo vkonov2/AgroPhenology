@@ -1,5 +1,25 @@
 import { expect, test, type Page } from '@playwright/test'
-import { band, button, calculate, choose, expectInlineResult, submit } from './garden'
+import { band, button, calculate, choose, crop, expectInlineResult, option, submit } from './garden'
+
+test('Иллюстрации культур нужны только при выборе и не блокируют его при ошибке загрузки', async ({
+  page,
+}) => {
+  const requests: string[] = []
+  await page.route('**/botanical.webp', (route) => {
+    requests.push(route.request().url())
+    return route.abort()
+  })
+  await page.goto('/')
+  await expect(crop(page)).toBeEnabled()
+  expect(requests).toHaveLength(0)
+  await crop(page).click()
+  const potato = option(page, 'Картофель')
+  await expect(potato).toBeVisible()
+  await expect.poll(() => requests.length).toBeGreaterThan(0)
+  await expect(potato.locator('.botanical')).toHaveCSS('background-image', /sprout\.svg/)
+  await potato.click()
+  await expect(crop(page)).toHaveValue('Картофель')
+})
 
 // An optional comparison, not a machine-dependent threshold in the acceptance tests.
 type Sample = { ready: number; lcp: number; cls: number; bytes: number }

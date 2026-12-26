@@ -19,7 +19,7 @@ export function Botanical({ cropId }: { cropId: string }) {
       className="botanical"
       data-crop={cropId}
       style={{
-        backgroundPosition: (cell % 3) * 50 + '% ' + Math.floor(cell / 3) * 100 + '%',
+        backgroundPosition: (cell % 3) * 50 + '% ' + Math.floor(cell / 3) * 100 + '%, center',
       }}
     />
   )

@@ -2259,8 +2259,9 @@ figcaption {
   flex: none;
   width: 38px;
   height: 38px;
-  background-image: url('/botanical.webp');
-  background-size: 300% 200%;
+  /* The header's sprout fills the circle until the opaque crop plate is ready. */
+  background-image: url('/botanical.webp'), url('/sprout.svg');
+  background-size: 300% 200%, 62%;
   background-repeat: no-repeat;
   vertical-align: middle;
 }
