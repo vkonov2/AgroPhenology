@@ -11,7 +11,7 @@ import './styles.css'
 import './catalog.css'
 import { track, newRequestId } from './analytics'
 import { reason, calendarFields, errorCode, type Pair, type Calendar } from './api'
-import { bootstrap, fresh, type Saved } from './session'
+import { bootstrap, fresh, type Saved, type View } from './session'
 import { useVisitInterest } from './Details'
 import { Busy, DemoBadge, Failure, Help, PairForm, openDialogFrom } from './shared'
 import { Planner } from './Planner'
@@ -68,13 +68,19 @@ function App() {
     document.querySelector<HTMLElement>('.planner h1')?.focus({ preventScroll: true })
   }, [view])
   function ready(pair: Pair, calendar: Calendar, prev?: Saved, renewed = false) {
+    openCalendar(fresh(pair, calendar, prev), prev, renewed)
+  }
+  function openCalendar(next: View, prev?: Saved, renewed = false) {
     navigating.current = true
+    const { pair, calendar } = next
     if (pair.crop_id !== prev?.crop_id) rememberPlant()
-    const next = fresh(pair, calendar, prev)
-    if (renewed) {
-      interest.reset()
-    }
-    if (!prev) history.pushState({ calendarEntry: newRequestId(), evening, paused }, '', '/calendar')
+    if (renewed) interest.reset()
+    if (!prev || historical)
+      history.pushState(
+        { calendarEntry: newRequestId(), evening, paused, compare: next.compare },
+        '',
+        '/calendar',
+      )
     else history.replaceState({ ...history.state, compare: next.compare }, '', '/calendar')
     if (prev && prev.crop_id !== pair.crop_id) track('crop_change', calendarFields(calendar))
     if (prev && prev.cell_id !== pair.cell_id) track('location_change', calendarFields(calendar))
@@ -132,6 +138,7 @@ function App() {
           catalog={data.catalog}
           interest={interest}
           change={ready}
+          resume={openCalendar}
         />
       ) : (
         <main className="hero">

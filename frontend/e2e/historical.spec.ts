@@ -773,4 +773,132 @@ if (process.env.DACHA_HISTORICAL === '1') {
     expect(log.bodies('forecast')[0].request_id).toBe(log.bodies('forecast')[1].request_id)
     expect(log.events()).not.toContain('forecast_view')
   })
+  for (const width of [360, 1280]) {
+    test('Недавние • возврат к расчёту, меткам и дню без новых показов, ' + width, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 })
+      const log = observe(page)
+      await start(page)
+      const recent = button(page, 'Недавние календари')
+      await expect(recent).toHaveCount(0)
+      const f = await result(page)
+      await month(page).selectOption('7')
+      const day = page.locator('[data-date="2027-07-12"]')
+      await day.click()
+      if (width < 960) {
+        await page.keyboard.press('Escape')
+        await button(page, 'Метки').click()
+      }
+      const marker = page.getByRole('checkbox', { name: 'Стадии роста' })
+      await marker.uncheck()
+      await button(page, 'Изменить').click()
+      await choose(page, 'crop', 'Перец')
+      await choose(page, 'place', 'Казань')
+      await submit(page).click()
+      await expect(page.locator('.pair')).toContainText('Перец')
+      await expect(page.locator('.jump-list')).toHaveCount(0)
+      await month(page).selectOption('9')
+      await button(page, 'Мне нужен расчёт для этой культуры').click()
+      await recent.press('Enter')
+      const dialog = page.getByRole('dialog')
+      await expect(dialog).toContainText('Истра · 12 июля')
+      await page.keyboard.press('Escape')
+      await expect(recent).toBeFocused()
+      await recent.click()
+      await dialog.getByRole('button', { name: /Картофель/ }).click()
+      await expect(day).toHaveAttribute('aria-pressed', 'true')
+      await expect(page.locator('.pair')).toContainText('Истра')
+      await expect(page.locator('.jump-list')).toBeVisible()
+      if (width < 960) await button(page, 'Метки').click()
+      await expect(marker).not.toBeChecked()
+      await expect(page.locator('.planner')).toHaveAttribute('data-restored', 'true')
+      expect(log.forPath('forecast/' + f.forecast_id)).toHaveLength(1)
+      await page.goBack()
+      await expect(page.locator('.pair')).toContainText('Казань')
+      await expect(month(page)).toHaveValue('9')
+      await expect(page.locator('.reference-offer')).toContainText('Спасибо')
+      await page.goForward()
+      await expect(day).toHaveAttribute('aria-pressed', 'true')
+      await expect(page.locator('.jump-list')).toBeVisible()
+      await page.reload()
+      await expect(day).toHaveAttribute('aria-pressed', 'true')
+      await expect(page.locator('.jump-list')).toBeVisible()
+      await recent.click()
+      await expect(dialog.locator('.recent-choice')).toHaveCount(1)
+      await expect(dialog).toContainText('Казань · 1 сентября')
+      expect(log.forPath('forecast')).toHaveLength(1)
+      const count = (name: string) =>
+        new Set(
+          log
+            .bodies('events')
+            .filter((e) => e.name === name)
+            .map((e) => e.event_id),
+        ).size
+      for (const name of ['forecast_view', 'forecast_click', 'week_open', 'forecast_request_interest'])
+        expect(count(name), name).toBe(1)
+      for (const name of ['calendar_view', 'calendar_click', 'location_change', 'crop_change'])
+        expect(count(name), name).toBe(2)
+      await simpleCopy(page)
+    })
+  }
+
+  test('Недавние • отмена и ошибка восстановления не меняют открытый участок', async ({ page }) => {
+    const log = observe(page)
+    await start(page)
+    const f = await result(page)
+    await change(page, 'place', 'Казань')
+    const recent = button(page, 'Недавние календари')
+    const saved = page.getByRole('dialog').getByRole('button', { name: /Истра/ })
+    const path = '**' + api + 'forecast/' + f.forecast_id
+    let finish!: () => void
+    const hold = new Promise<void>((ok) => {
+      finish = ok
+    })
+    await page.route(
+      path,
+      async (r) => {
+        await hold
+        await r.fulfill({ json: f })
+      },
+      { times: 1 },
+    )
+    await recent.click()
+    const sent = page.waitForRequest(path)
+    await saved.click()
+    await sent
+    await page.keyboard.press('Escape')
+    await expect(recent).toBeFocused()
+    finish()
+    await expect(page.locator('.pair')).toContainText('Казань')
+    await page.route(path, (r) => r.abort(), { times: 1 })
+    await recent.click()
+    await saved.click()
+    await expect(page.getByRole('alert')).toContainText('Проверьте соединение')
+    await expect(page.locator('.pair')).toContainText('Казань')
+    await button(page, 'Повторить').click()
+    await expect(page.locator('.pair')).toContainText('Истра')
+    await expect(page.locator('.jump-list')).toBeVisible()
+    expect(log.forPath('forecast')).toHaveLength(1)
+  })
+  test('Недавние • новый визит исключает старые результаты и сохранённый ответ', async ({
+    page,
+    context,
+  }) => {
+    const log = observe(page)
+    await start(page)
+    const f = await result(page)
+    await button(page, 'Пока нет').click()
+    await expect(page.locator('.interest')).toContainText('Ответ сохранён')
+    await change(page, 'crop', 'Яблоня')
+    await button(page, 'Недавние календари').click()
+    await context.clearCookies()
+    await page.request.get(api + 'crops')
+    await button(page, /Картофель/).click()
+    await expect(page.locator('.expiry')).toContainText('Культура и место сохранены')
+    await expect(page.locator('.pair')).toContainText('Яблоня')
+    await expect(button(page, 'Недавние календари')).toHaveCount(0)
+    await expect(page.locator('.jump-list')).toHaveCount(0)
+    expect(log.forPath('forecast/' + f.forecast_id)).toHaveLength(0)
+    await result(page)
+    await expect(button(page, 'Пока нет')).toBeVisible()
+  })
 }

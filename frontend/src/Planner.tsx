@@ -45,6 +45,7 @@ import { Details, Interest, WeekControls, type VisitInterest } from './Details'
 import { Grid, focusDay, SeasonOverview } from './Grid'
 import { MonthSheet, SeasonDates, ReferencePlan } from './Reference'
 import { SeasonArt } from './SeasonArt'
+import { RecentCalendars } from './RecentCalendars'
 import { Botanical } from './Botanical'
 import { siteTitle } from './geo'
 import { track, impression, visitKey } from './analytics'
@@ -54,6 +55,7 @@ type Props = {
   view: View
   catalog: Catalog
   interest: VisitInterest
+  resume: (view: View, prev: Saved) => void
   change: (pair: Pair, calendar: Calendar, prev: Saved, renewed?: boolean) => void
 }
 const media = window.matchMedia('(max-width:959px)')
@@ -70,7 +72,7 @@ function useSmallScreen() {
   }, [])
   return small
 }
-export function Planner({ view, catalog, interest, change }: Props) {
+export function Planner({ view, catalog, interest, change, resume }: Props) {
   const [s, set] = useState(view.saved)
   // Two towns can share a weather cell. The town index only controls the local label.
   const pair = { ...view.pair, town: s.town }
@@ -91,7 +93,6 @@ export function Planner({ view, catalog, interest, change }: Props) {
   }, [forecast?.forecast_id])
   const [advice, records] = useState(view.advice)
   const [busy, wait] = useState(false)
-  const [requested, requestForecast] = useState(false)
   const offerSeen = () => impression('forecast_available_view', fields)
   const absentSeen = () => impression('forecast_unavailable_view', fields)
   const offerRef = useExposure<HTMLButtonElement>(
@@ -264,8 +265,7 @@ export function Planner({ view, catalog, interest, change }: Props) {
       const catalog = await api.boot()
       const next = await api.calendar(pair, catalog.config.mode)
       setCalendar(next)
-      set((prev) => ({ ...prev, calendar_id: next.calendar_id }))
-      requestForecast(false)
+      set((prev) => ({ ...prev, requested: undefined, calendar_id: next.calendar_id }))
       interest.reset(catalog.choice, catalog.version)
       setRenewal('ready')
     } catch {
@@ -458,7 +458,7 @@ export function Planner({ view, catalog, interest, change }: Props) {
   const offer = !available ? (
     <section className="card reference-offer">
       <p ref={absentRef}>Для этой культуры пока доступен только справочный календарь.</p>
-      {requested ? (
+      {s.requested ? (
         <p role="status">Спасибо! Мы учтём ваш интерес.</p>
       ) : (
         <button
@@ -467,7 +467,7 @@ export function Planner({ view, catalog, interest, change }: Props) {
           onClick={() => {
             absentSeen()
             track('forecast_request_interest', fields)
-            requestForecast(true)
+            set((prev) => ({ ...prev, requested: true }))
           }}
         >
           Мне нужен расчёт для этой культуры
@@ -626,6 +626,14 @@ export function Planner({ view, catalog, interest, change }: Props) {
             Изменить
           </button>
         </div>
+        {historical && savedLocally && renewal === 'ready' && (
+          <RecentCalendars
+            key={calendar.calendar_id}
+            catalog={catalog}
+            pair={pair}
+            resume={(view) => resume(view, s)}
+          />
+        )}
         {calendar.mode === 'demo' && <DemoBadge />}
       </div>
       {calendar.mode === 'demo' && pair.cell_id.startsWith('ru_') && (

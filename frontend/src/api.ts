@@ -210,6 +210,9 @@ async function request<T>(
         path === 'interest' ||
         path.startsWith('recommendations?') ||
         path === 'forecast' ||
+        // An explicitly reopened snapshot can also belong to a visit that
+        // has already been replaced in another tab. F5 has its own recovery.
+        (signal && path.startsWith('calendar?') && path.includes('calendar_id=')) ||
         path.startsWith('calendar/')
       // Another tab can renew the cookie. The current visit is valid,
       // but snapshots tied to the previous visit will then return NOT_FOUND.
@@ -285,7 +288,8 @@ export const api = {
     calendar_id?: string,
   ) =>
     request<Forecast>('forecast', { crop_id, cell_id, year: 2027, request_id, calendar_id }, signal, inspect),
-  restore: (id: string) => request<Forecast>('forecast/' + encodeURIComponent(id)),
+  restore: (id: string, signal?: AbortSignal) =>
+    request<Forecast>('forecast/' + encodeURIComponent(id), undefined, signal),
   issue: (calendar_id: string, issue_id: string, advice = false) =>
     request<IssueDetails>(
       'calendar/' +

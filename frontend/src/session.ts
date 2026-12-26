@@ -11,6 +11,7 @@ import {
 } from './api'
 import { monthOf, stamp, dayOf, signal } from './dates'
 import { center, siteOf, siteKey } from './geo'
+import { visitKey } from './analytics'
 
 export const defaultLayers = {
   planting: true,
@@ -29,6 +30,7 @@ export type Saved = Pair & {
   layers: Layers
   forecast_id?: string
   opened: string[]
+  requested?: boolean
   choice?: Choice
 }
 export type View = {
@@ -57,6 +59,68 @@ function readSlot(key: string): Snapshot | undefined {
 }
 const pastSlot = (key: string) => 'dacha-back:' + key
 
+const uuid = (id: unknown): id is string =>
+  typeof id === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id)
+const recentKey = 'dacha-recent'
+const pairKey = (pair: Pair) => pair.crop_id + ':' + pair.cell_id
+function validDate(prev: Saved) {
+  return (
+    typeof prev.date === 'string' &&
+    /^2027-\d\d-\d\d$/.test(prev.date) &&
+    monthOf(prev.date) === prev.month &&
+    prev.month >= 1 &&
+    prev.month <= 12 &&
+    dayOf(prev.date) >= 1 &&
+    dayOf(prev.date) <= new Date(2027, prev.month, 0).getDate()
+  )
+}
+function knownPair(catalog: Catalog, prev: Saved) {
+  return (
+    catalog.crops.some((c) => c.crop_id === prev.crop_id) &&
+    (catalog.places.some((p) => p.cell_id === prev.cell_id) || !!center(prev.cell_id))
+  )
+}
+
+// The short list only points to existing Back snapshots from this visit.
+// F5, switching towns in a cell and returning via Back cannot duplicate a pair.
+function recentEntries(): (Saved & { entry: string })[] {
+  try {
+    const index = JSON.parse(sessionStorage.getItem(recentKey) || 'null')
+    if (!visitKey() || index?.visit !== visitKey() || !Array.isArray(index.entries)) return []
+    const latest = readSlot('dacha')
+    const result = []
+    for (const entry of index.entries.slice(0, 14)) {
+      if (!uuid(entry)) continue
+      const item = latest?.entry === entry ? latest : readSlot(pastSlot(entry))
+      if (item?.entry === entry && uuid(item.calendar_id) && validDate(item)) result.push({ ...item, entry })
+    }
+    return result
+  } catch {
+    return []
+  }
+}
+
+export function recentCalendars(catalog: Catalog, pair: Pair) {
+  const seen = new Set([pairKey(pair)])
+  return recentEntries().filter((item) => {
+    if (!knownPair(catalog, item) || seen.has(pairKey(item))) return false
+    seen.add(pairKey(item))
+    return true
+  })
+}
+
+function remember(entry: string, state: Saved) {
+  try {
+    const visit = visitKey()
+    if (!visit) return
+    const others = recentEntries().filter((s) => pairKey(s) !== pairKey(state))
+    const entries = [entry, ...others.slice(0, 13).map((s) => s.entry)]
+    sessionStorage.setItem(recentKey, JSON.stringify({ visit, entries }))
+  } catch {
+    // The optional index must never invalidate a successful save.
+  }
+}
+
 export function persist(state: Saved) {
   const entry: string | undefined = history.state?.calendarEntry
   try {
@@ -64,7 +128,10 @@ export function persist(state: Saved) {
     if (previous?.entry && previous.entry !== entry)
       sessionStorage.setItem(pastSlot(previous.entry), JSON.stringify(previous))
     sessionStorage.setItem('dacha', JSON.stringify({ ...state, entry }))
-    if (entry && previous?.entry !== entry) sessionStorage.removeItem(pastSlot(entry))
+    if (entry && (previous?.entry !== entry || previous.calendar_id !== state.calendar_id)) {
+      sessionStorage.removeItem(pastSlot(entry))
+      remember(entry, state)
+    }
     return true
   } catch {
     // A stale snapshot must not resurrect another crop or old advice on F5.
@@ -111,63 +178,59 @@ export async function bootstrap(): Promise<{ catalog: Catalog; view?: View }> {
   configureMetrics(catalog.config)
   const prev = read()
   if (location.pathname !== '/calendar') return { catalog }
-  const crop = catalog.crops.find((c) => c.crop_id === prev?.crop_id)
-  if (!prev || !crop || (!catalog.places.some((p) => p.cell_id === prev.cell_id) && !center(prev.cell_id))) {
+  if (!prev || !knownPair(catalog, prev)) {
     history.replaceState(null, '', '/')
     return { catalog }
   }
+  return {
+    catalog,
+    view: await reopen(catalog, prev, { compare: history.state?.compare === true, renewed: catalog.renewed }),
+  }
+}
+
+export async function reopen(
+  catalog: Catalog,
+  prev: Saved,
+  { compare = false, renewed = false, abort }: { compare?: boolean; renewed?: boolean; abort?: AbortSignal },
+): Promise<View> {
+  const crop = catalog.crops.find((c) => c.crop_id === prev.crop_id)!
   const pair = { crop_id: prev.crop_id, ...siteOf(siteKey(prev)) }
-  const restoreId = !catalog.renewed && prev.calendar_id
+  const restoreId = !renewed && uuid(prev.calendar_id) && prev.calendar_id
   let cal: Calendar
   try {
     cal = await api.calendar(
       pair,
       catalog.config.mode,
-      undefined,
+      abort,
       undefined,
       restoreId ? { calendar_id: restoreId } : undefined,
     )
   } catch (e) {
-    if (!restoreId || !(e instanceof ApiError) || ![404, 409, 422].includes(e.status)) throw e
+    if (abort || !restoreId || !(e instanceof ApiError) || ![404, 409, 422].includes(e.status)) throw e
     cal = await api.calendar(pair, catalog.config.mode)
-    return { catalog, view: { ...fresh(pair, cal), expired: true } }
+    return { ...fresh(pair, cal), expired: true }
   }
   const view = fresh(pair, cal)
   view.restored = !!restoreId
-  const expired = () => ({ catalog, view: { ...view, expired: true } })
-  if (catalog.renewed) return expired()
-  if (
-    typeof prev.date !== 'string' ||
-    !/^2027-\d\d-\d\d$/.test(prev.date) ||
-    monthOf(prev.date) !== prev.month ||
-    prev.month < 1 ||
-    prev.month > 12 ||
-    dayOf(prev.date) < 1 ||
-    dayOf(prev.date) > new Date(2027, prev.month, 0).getDate()
-  )
-    return { catalog, view }
+  if (renewed) return { ...view, expired: true }
+  if (!validDate(prev)) return view
   const saved = view.saved
-  // Compare is navigation context. It is not part of the stored calculation.
-  view.compare = history.state?.compare === true
+  view.compare = compare
+  if (restoreId && prev.requested === true && !crop.forecast_available) saved.requested = true
   saved.date = prev.date
   saved.month = prev.month
   for (const layer of Object.keys(defaultLayers) as (keyof Layers)[]) {
     if (typeof prev.layers?.[layer] === 'boolean') saved.layers[layer] = prev.layers[layer]
   }
-  if (
-    typeof prev.forecast_id !== 'string' ||
-    !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(prev.forecast_id)
-  )
-    return { catalog, view }
+  if (!restoreId || !uuid(prev.forecast_id)) return view
   let f: Forecast
   try {
-    f = await api.restore(prev.forecast_id)
+    f = await api.restore(prev.forecast_id, abort)
   } catch (e) {
-    if (e instanceof ApiError && e.status === 404)
-      return { catalog, view: { ...fresh(pair, cal), expired: true } }
+    if (e instanceof ApiError && e.status === 404) return { ...fresh(pair, cal), expired: true }
     throw e
   }
-  if (!matchesForecast(f, pair, cal, crop)) return { catalog, view: { ...fresh(pair, cal), expired: true } }
+  if (!matchesForecast(f, pair, cal, crop)) return { ...fresh(pair, cal), expired: true }
   view.forecast = f
   saved.forecast_id = f.forecast_id
   const opened = new Set(Array.isArray(prev.opened) ? prev.opened : [])
@@ -176,7 +239,7 @@ export async function bootstrap(): Promise<{ catalog: Catalog; view?: View }> {
     saved.opened = saved.opened.filter((start) =>
       f.availability?.some((a) => a.issue_id === f.disease_id && a.week_start === start && a.can_open_advice),
     )
-    return { catalog, view }
+    return view
   }
   view.missing = []
   await Promise.all(
@@ -188,5 +251,5 @@ export async function bootstrap(): Promise<{ catalog: Catalog; view?: View }> {
       }
     }),
   )
-  return { catalog, view }
+  return view
 }

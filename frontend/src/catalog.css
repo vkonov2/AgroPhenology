@@ -732,3 +732,83 @@
     border-bottom: var(--rule);
   }
 }
+
+/* Recently opened calendars, local to the current tab and visit. */
+.planner .recent-trigger {
+  order: 3;
+  flex: none;
+  margin-left: auto;
+  min-height: 42px;
+  padding-inline: 8px;
+  gap: 7px;
+  border-radius: 22px;
+}
+.recent-crops {
+  display: grid;
+  gap: 9px;
+}
+.recent-crops p {
+  color: var(--muted);
+  font-size: 15px;
+  margin-bottom: 6px;
+  text-wrap: pretty;
+}
+.recent-choice {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  text-align: left;
+  width: 100%;
+  color: var(--forest);
+  background: var(--tile);
+  border: 1px solid var(--line);
+  padding: 12px;
+  border-radius: 18px;
+  overflow-wrap: anywhere;
+  transition:
+    border-color 0.18s,
+    background-color 0.18s;
+}
+.recent-choice .botanical {
+  width: 50px;
+  height: 50px;
+}
+.recent-choice strong {
+  display: block;
+  font-size: 17px;
+}
+.recent-choice small {
+  display: block;
+  font-weight: 480;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.35;
+}
+.recent-choice[aria-disabled='true'] {
+  cursor: wait;
+}
+.recent-choice:focus-visible {
+  border-color: var(--green);
+}
+@media (hover: hover) {
+  .recent-choice:hover,
+  .recent-trigger:hover {
+    border-color: var(--green);
+    background-color: color-mix(in srgb, var(--tile), var(--green) 8%);
+  }
+}
+@media (max-width: 720px) {
+  .planner .recent-trigger {
+    font-size: 14px;
+    padding-inline: 5px;
+  }
+  .recent-choice {
+    gap: 9px;
+    padding: 10px;
+  }
+  .recent-choice .botanical {
+    width: 42px;
+    height: 42px;
+  }
+}
