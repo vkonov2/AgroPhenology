@@ -1,5 +1,15 @@
-/** Small, local cut-paper illustrations. Coordinates are relative to the fruit's centre. */
+import { useId } from 'react'
+import { fruit } from './Botanical'
+
+/** Reuse the crop picker drawings in the basket, including the calendar-only crops. */
 function Fruit({ crop }: { crop: string }) {
+  const drawing = fruit[crop as keyof typeof fruit]
+  if (drawing)
+    return (
+      <svg x="-22" y="-22" width="44" height="44" viewBox="0 0 64 64">
+        {drawing}
+      </svg>
+    )
   switch (crop) {
     case 'strawberry':
       return (
@@ -35,7 +45,12 @@ function Fruit({ crop }: { crop: string }) {
         <>
           <path d="M-5 17Q-17 12-9 4Q-2-2 0-14C2-24 17-21 14-9Q12 9-5 17" fill="#3a8239" />
           <path d="M-7 11Q4 3 7-13" stroke="#94bf40" strokeLinecap="round" strokeWidth="6" fill="none" />
-          <path stroke="#295b31" strokeWidth="2" strokeLinecap="round" d="M2-6h1M6 1h1M-5 6h1M9-11h1M-2 11h1" />
+          <path
+            stroke="#295b31"
+            strokeWidth="2"
+            strokeLinecap="round"
+            d="M2-6h1M6 1h1M-5 6h1M9-11h1M-2 11h1"
+          />
         </>
       )
     case 'apple':
@@ -59,26 +74,61 @@ function Fruit({ crop }: { crop: string }) {
       )
   }
 }
-export function SeasonArt({ planting, crop }: { planting: boolean; crop: string }) {
+export function SeasonArt({
+  planting,
+  crop,
+  compact = false,
+}: {
+  planting: boolean
+  crop: string
+  compact?: boolean
+}) {
+  const gradient = useId()
+  const leaves = 'url(#' + gradient + ')'
   return (
-    <svg viewBox="0 0 154 82" className="season-art" aria-hidden>
+    <svg
+      viewBox={compact ? '19 -3 120 96' : '0 0 154 82'}
+      className={compact ? 'season-sketch' : 'season-art'}
+      aria-hidden
+      focusable="false"
+    >
       <defs>
-        <linearGradient id={planting ? 'lime' : 'pine'} x2="0.15" y2="1">
+        <linearGradient id={gradient} x2="0.15" y2="1">
           <stop stopColor={planting ? '#b3d25d' : '#8cc8a0'} />
           <stop offset="1" stopColor={planting ? '#548d46' : '#378265'} />
         </linearGradient>
       </defs>
-      <circle cx="80" cy="59" r="47" fill={planting ? '#ecf7c1' : '#ecf6d8'} />
-      <path d="M7 82Q36 42 78 67Q120 40 155 82" fill={planting ? '#bcd898' : '#9dceb0'} />
-      <path d="M0 82Q46 69 88 74Q96 62 145 82" fill={planting ? '#81b879' : '#62a581'} />
+      {compact ? (
+        <>
+          <circle cx="80" cy="46" r="42" fill={planting ? '#e4f4aa' : '#ffda82'} opacity=".54" />
+          <ellipse cx="79" cy="81" rx="50" ry="5" fill="#795627" opacity=".19" />
+          <path
+            className="dewdrop"
+            fill={planting ? '#66a130' : '#d77910'}
+            d="M44 4q1 10 10 11-9 1-10 11-1-10-10-11Q43 14 44 4M121 11q1 6 6 7-5 1-6 7-1-6-6-7 5-1 6-7"
+          />
+        </>
+      ) : (
+        <>
+          <circle cx="80" cy="59" r="47" fill={planting ? '#ecf7c1' : '#ecf6d8'} />
+          <path d="M7 82Q36 42 78 67Q120 40 155 82" fill={planting ? '#bcd898' : '#9dceb0'} />
+          <path d="M0 82Q46 69 88 74Q96 62 145 82" fill={planting ? '#81b879' : '#62a581'} />
+        </>
+      )}
       {planting ? (
         <g className="seedling">
-          <path d="M78 79Q79 38 71 31" stroke="#407148" strokeWidth="3.5" fill="none" />
-          <path d="M77 58Q48 64 39 32Q67 28 77 58" fill="url(#lime)" />
-          <path d="M76 58L52 42" fill="none" stroke="#4f763b" strokeWidth="1.7" />
-          <path d="M76 42Q75 10 112 9Q111 39 76 42" fill="url(#lime)" />
-          <path d="M76 43Q90 25 102 19" fill="none" stroke="#4f763b" strokeWidth="2" />
-          <path d="M77 42Q55 31 63 13Q83 24 77 42" fill="#69a763" />
+          <g className="shoot">
+            <path d="M78 79Q79 38 71 31" stroke="#407148" strokeWidth="3.5" fill="none" />
+            <g className="first-leaf">
+              <path d="M77 58Q48 64 39 32Q67 28 77 58" fill={leaves} />
+              <path d="M76 58L52 42" fill="none" stroke="#4f763b" strokeWidth="1.7" />
+            </g>
+            <g className="top-leaf">
+              <path d="M76 42Q75 10 112 9Q111 39 76 42" fill={leaves} />
+              <path d="M76 43Q90 25 102 19" fill="none" stroke="#4f763b" strokeWidth="2" />
+              <path d="M77 42Q55 31 63 13Q83 24 77 42" fill="#69a763" />
+            </g>
+          </g>
           <path d="M46 81Q74 57 105 81" fill="#815826" />
           <path d="M62 73l4-1m22 2 3 1m-14 1 4 1" strokeWidth="2" strokeLinecap="round" stroke="#c79854" />
           <g className="drops" fill="#70b9c2">
@@ -89,11 +139,13 @@ export function SeasonArt({ planting, crop }: { planting: boolean; crop: string 
       ) : (
         <g className="basket">
           <path d="M49 55a30 30 0 0 1 60 0" stroke="#b6752f" strokeWidth="5" fill="none" />
-          <path d="M55 58Q17 40 36 32Q31 14 44 25Q51 20 54 37Q60 40 55 58" fill="url(#pine)" />
+          <path d="M55 58Q17 40 36 32Q31 14 44 25Q51 20 54 37Q60 40 55 58" fill={leaves} />
           <path d="M45 30l13 27" stroke="#27593d" strokeWidth="2" />
           <path d="M104 39Q116 15 122 26L111 40Q120 29 131 37L108 48" fill="#428157" />
-          <g transform="translate(80 34) rotate(14)">
-            <Fruit crop={crop} />
+          <g className="picked">
+            <g transform="translate(80 34) rotate(14)">
+              <Fruit crop={crop} />
+            </g>
           </g>
           <g transform="translate(56 45) rotate(-35)">
             <Fruit crop={crop} />

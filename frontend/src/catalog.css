@@ -37,11 +37,13 @@
   padding: 12px 16px;
   border-radius: 20px;
   border: 1px solid var(--line);
-  background: linear-gradient(115deg, #e7f2d2, #f4f8e9);
+  background:
+    radial-gradient(ellipse at 9% 90%, #d2eeb7, transparent 53%), linear-gradient(115deg, #eff9da, #f4f8e9);
   color: var(--ink);
 }
 .season-item.harvest {
-  background: linear-gradient(115deg, #f9edcd, #fff8eb);
+  background:
+    radial-gradient(ellipse at 10% 94%, #ffd994ad, transparent 57%), linear-gradient(115deg, #fff2ca, #fff8eb);
 }
 .evening .season-item {
   background: linear-gradient(115deg, #21463e, #1c3e45);
@@ -58,7 +60,86 @@
   color: var(--forest);
   font-weight: 650;
 }
-.season-heading svg,
+.season-heading .season-sketch {
+  width: 68px;
+  height: auto;
+  flex: none;
+  overflow: visible;
+  pointer-events: none;
+}
+.season-heading {
+  text-wrap: balance;
+}
+@media (min-width: 1151px) {
+  .season-heading {
+    width: 218px;
+    max-width: 100%;
+    font-size: 17px;
+    line-height: 1.18;
+  }
+}
+@media (max-width: 1150px) {
+  .season-heading .season-sketch {
+    width: 45px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .season-sketch .shoot {
+    transform-origin: 78px 78px;
+  }
+  .season-sketch .first-leaf {
+    transform-origin: 77px 58px;
+  }
+  .season-sketch .top-leaf {
+    transform-origin: 76px 42px;
+  }
+  .planner:not([data-restored]) .season-sketch .shoot {
+    animation: sprout 540ms 100ms var(--spring) backwards;
+  }
+  .planner:not([data-restored]) .season-sketch .first-leaf {
+    animation: unfurl-leaf 440ms 320ms var(--spring) backwards;
+  }
+  .planner:not([data-restored]) .season-sketch .top-leaf {
+    animation: unfurl-leaf 460ms 440ms var(--spring) backwards;
+  }
+  .planner:not([data-restored]) .season-sketch .picked {
+    animation: pick-fruit 580ms 280ms ease-out backwards;
+  }
+  .planner:not([data-restored]) .season-sketch .dewdrop {
+    animation: sun-fleck 680ms 470ms ease-out backwards;
+  }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .season-item:is(:hover, :focus-within) .season-sketch .seedling,
+  .season-item:is(:hover, :focus-within) .season-sketch .basket {
+    transform-origin: 79px 78px;
+    animation: sway 750ms ease-in-out;
+  }
+}
+@keyframes unfurl-leaf {
+  from {
+    transform: scale(0.08) rotate(-32deg);
+  }
+}
+@keyframes pick-fruit {
+  from {
+    opacity: 0;
+    transform: translateY(-18px);
+  }
+  52% {
+    opacity: 1;
+    transform: translateY(3px);
+  }
+  77% {
+    transform: translateY(-2px);
+  }
+}
+@keyframes sun-fleck {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+}
 .season-item button svg,
 .reference svg {
   flex: none;
@@ -496,8 +577,8 @@
     font-size: 13px;
     padding: 0 3px;
   }
-  .season-heading svg {
-    width: 17px;
+  .season-heading .season-sketch {
+    width: clamp(24px, 8.5vw, 37px);
   }
   .season-item button {
     font-size: 14px;

@@ -29,6 +29,7 @@ import {
 } from './dates'
 import type { Layers } from './session'
 import { Materials } from './Materials'
+import { SeasonArt } from './SeasonArt'
 
 export const groups = {
   planting: { label: 'Посев и посадка', short: 'Посадка', Icon: Sprout },
@@ -156,14 +157,14 @@ export function SeasonDates({ calendar, jump }: { calendar: Calendar; jump: Jump
       {earlier && <EarlierPlanting row={earlier} year={calendar.year} />}
       <div className="season-pairs">
         {(['planting', 'harvest'] as const).map((kind) => {
-          const { Icon, label } = groups[kind]
+          const { label } = groups[kind]
           const rows = calendar.layers
             .filter((e) => e.year_offset === 0 && e.kind === kind)
             .sort((a, b) => a.start.localeCompare(b.start))
           return (
             <div key={kind} className={'season-item ' + kind} role="group" aria-label={label}>
               <div className="season-heading">
-                <Icon size={20} />
+                <SeasonArt compact planting={kind === 'planting'} crop={calendar.crop_id} />
                 {label}
               </div>
               <SeasonOptions rows={rows} jump={jump} />

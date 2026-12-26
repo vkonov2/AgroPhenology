@@ -94,7 +94,7 @@ const leaf = (
   </>
 )
 
-const fruit = {
+export const fruit = {
   winter_garlic: (
     <CropIcon tones={['#fffdf7', '#f7e6e3', '#b989ac']}>
       <path d="M33 25L27 6l8-2 2 22" fill="#c59f61" />
