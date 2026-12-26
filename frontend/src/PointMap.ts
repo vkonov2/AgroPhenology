@@ -2,11 +2,13 @@ import * as L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { bounds, rings, type Point } from './geo'
 
+export type MapStatus = 'loading' | 'ready' | 'unavailable'
+
 export function makeMap(
   el: HTMLElement,
   start: Point | undefined,
   pick: (p: Point) => void,
-  unavailable: (bad: boolean) => void,
+  status: (value: MapStatus) => void,
 ) {
   const { south, west, north, east } = bounds
   const area: L.LatLngBoundsLiteral = [
@@ -45,7 +47,8 @@ export function makeMap(
     return loaded.has([zoom, tile.x, tile.y].join('/'))
   }
   function checkView() {
-    if (!layer.isLoading()) unavailable(!hasTile(map.getCenter()))
+    if (hasTile(map.getCenter())) status('ready')
+    else status(layer.isLoading() ? 'loading' : 'unavailable')
   }
   layer.on('tileload', (e: L.TileEvent) => loaded.add(key(e.coords)))
   layer.on('tileunload', (e: L.TileEvent) => loaded.delete(key(e.coords)))
@@ -78,20 +81,40 @@ export function makeMap(
   const marker = L.layerGroup().addTo(map)
   function select(p: L.LatLng) {
     if (hasTile(p)) {
-      unavailable(false)
+      status('ready')
       pick(p)
-    } else if (!layer.isLoading()) unavailable(true)
+    } else status(layer.isLoading() ? 'loading' : 'unavailable')
   }
   map.on('click', (e: L.LeafletMouseEvent) => select(e.latlng))
+  const arrows: Record<string, L.PointTuple> = {
+    ArrowLeft: [-1, 0],
+    ArrowRight: [1, 0],
+    ArrowUp: [0, -1],
+    ArrowDown: [0, 1],
+  }
   map.on('keydown', (e: L.LeafletKeyboardEvent) => {
-    if (e.originalEvent.key === 'Enter' && e.originalEvent.target === el) {
-      e.originalEvent.preventDefault()
+    const key = e.originalEvent
+    if (key.target !== el || key.ctrlKey || key.altKey || key.metaKey) return
+    if (key.key === 'Enter') {
+      key.preventDefault()
       select(map.getCenter())
+    } else if (Object.hasOwn(arrows, key.key)) {
+      // Анимация Leaflet продолжается после быстрого Enter и сдвигает метку от центра.
+      // Сохраняем шаг карты, Shift и ограничения области, но завершаем сдвиг сразу.
+      L.DomEvent.stop(key)
+      const step = (map.options.keyboardPanDelta ?? 80) * (key.shiftKey ? 3 : 1)
+      const offset = L.point(arrows[key.key]).multiplyBy(step)
+      map.panTo(map.unproject(map.project(map.getCenter()).add(offset)), { animate: false })
     }
   })
   const observer = new ResizeObserver(() => map.invalidateSize({ animate: false }))
   observer.observe(el)
   return {
+    retry() {
+      // Перезапрашиваем только подложку. Оставляем масштаб, центр и метку на месте.
+      status('loading')
+      layer.redraw()
+    },
     show(cell: Point | undefined, pin?: Point, keepView = false) {
       marker.clearLayers()
       if (!cell) return

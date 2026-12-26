@@ -76,7 +76,7 @@ export function siteTitle(site: Site) {
   const p = center(site.cell_id)
   if (!p) return ''
   const nearest = towns.reduce((a, b) => (distance(p, a) < distance(p, b) ? a : b))
-  return 'Вблизи г. ' + nearest.title
+  return 'Ориентир — ' + nearest.title
 }
 export const cities = towns.map((t) => {
   const key = first.get(t.cell_id) === t ? t.cell_id : siteKey({ cell_id: t.cell_id, town: t.index })
@@ -86,8 +86,8 @@ export const cities = towns.map((t) => {
 const decimal = '[+-]?\\d{1,3}(?:[.]\\d{1,14})?'
 const pair = new RegExp('^(' + decimal + ')(?:\\s*[,;]\\s*|\\s+)(' + decimal + ')$')
 export function parsePoint(text: string): Point | undefined {
-  let value = text.trim()
-  if (/^\d+,\d+[;\s]+\d+,\d+$/.test(value)) value = value.replaceAll(',', '.')
+  // При десятичной запятой пару разделяют пробелом, точкой с запятой или запятой с пробелом.
+  const value = text.trim().replace(/^(\d+),(\d+)(?:\s*;\s*|,\s+|\s+)(\d+),(\d+)$/, '$1.$2, $3.$4')
   const result = pair.exec(value)
   if (!result) return
   return { lat: Number(result[1]), lng: Number(result[2]) }

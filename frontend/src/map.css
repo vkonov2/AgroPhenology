@@ -89,8 +89,19 @@ dialog:has(.geo) .modal-head {
   border: 1px solid var(--line);
 }
 .geo-guide {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
   color: var(--muted);
   line-height: 1.43;
+}
+.geo-keys,
+.geo:has(.geo-window:focus-visible) .geo-touch {
+  display: none;
+}
+.geo:has(.geo-window:focus-visible) .geo-keys {
+  display: inline;
 }
 .geo .geo-window {
   position: relative;
@@ -101,6 +112,8 @@ dialog:has(.geo) .modal-head {
   border: 1px solid var(--line);
   border-radius: 16px;
   background: var(--tile);
+  background-image: radial-gradient(var(--line) 1px, transparent 1px);
+  background-size: 15px 15px;
 }
 .geo .geo-window.leaflet-container {
   cursor: crosshair;
@@ -108,6 +121,37 @@ dialog:has(.geo) .modal-head {
 .geo .geo-window:focus-visible {
   outline: 3px solid #20769a;
   outline-offset: 2px;
+}
+.evening .geo .geo-window:focus-visible {
+  outline-color: #a7dafb;
+}
+/* Enter ставит точку в центр карты. Кольцо не заслоняет выбранную метку. */
+.geo-window:focus-visible::after {
+  content: '';
+  position: absolute;
+  z-index: 650;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 30px;
+  height: 30px;
+  border: 2px solid #125440;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 2px white,
+    inset 0 0 0 2px white;
+  pointer-events: none;
+}
+.geo-retry {
+  min-height: 38px;
+  gap: 5px;
+  padding: 4px 8px;
+  color: var(--green);
+  background: var(--tile);
+  border-radius: 10px;
+}
+.geo-retry:hover {
+  background: var(--line);
 }
 .geo .leaflet-container .leaflet-control-attribution {
   font-size: 12px;
@@ -117,10 +161,27 @@ dialog:has(.geo) .modal-head {
 .geo .leaflet-control-attribution a {
   color: #125440;
 }
-.geo .leaflet-control-zoom a {
+.geo-window .leaflet-bar.leaflet-control-zoom {
+  border: 1px solid #183e3340;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 2px 6px #19372929;
+}
+.geo-window .leaflet-bar.leaflet-control-zoom a {
   display: block;
-  font-size: 21px;
+  font-size: 22px;
+  width: 38px;
+  height: 38px;
+  line-height: 38px;
+  border-color: #183e3340;
   color: #183e33;
+}
+.geo-window .leaflet-bar.leaflet-control-zoom a.leaflet-disabled {
+  color: #73827d;
+}
+.geo-window .leaflet-bar.leaflet-control-zoom a:focus-visible {
+  outline: 3px solid #20769a;
+  outline-offset: -3px;
 }
 .geo-entry {
   display: grid;
@@ -136,6 +197,13 @@ dialog:has(.geo) .modal-head {
   font-size: 16px;
   width: 100%;
   min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+.geo-entry input[aria-invalid='true'] {
+  border-color: #953928;
+}
+.evening .geo-entry input[aria-invalid='true'] {
+  border-color: #ffcd98;
 }
 .geo-summary [role='status'] {
   /* Смена подсказки на название в две строки не сдвигает карту под пальцем. */
@@ -182,6 +250,10 @@ dialog:has(.geo) .modal-head {
     gap: 9px;
     font-size: 13px;
   }
+  .geo-guide {
+    width: 100%;
+    justify-content: space-between;
+  }
   .geo-locate,
   .geo-summary .primary {
     width: 100%;
@@ -206,5 +278,42 @@ dialog:has(.geo) .modal-head {
   }
   .geo .geo-window {
     height: clamp(162px, 26dvh, 190px);
+  }
+}
+/* В альбомной ориентации карта перехватывает жест прокрутки.
+   Ставим подтверждение рядом с картой, чтобы до него можно было дотянуться. */
+@media (min-width: 561px) and (max-height: 555px) {
+  dialog:has(.geo) {
+    width: min(840px, calc(100% - 24px));
+  }
+  dialog:has(.geo) .modal-inner {
+    padding: 0 14px 12px;
+  }
+  dialog:has(.geo) .modal-head {
+    padding: 8px 0 4px;
+  }
+  dialog:has(.geo) .modal-head h2 {
+    font-size: 22px;
+  }
+  .geo {
+    grid-template-columns: minmax(0, 1fr) clamp(210px, 36%, 290px);
+    grid-template-rows: auto auto 1fr;
+    gap: 8px 14px;
+  }
+  .geo-nav {
+    grid-column: 1 / -1;
+  }
+  .geo .geo-window {
+    grid-row: 2 / 4;
+    height: auto;
+    min-height: clamp(174px, 94dvh - 130px, 340px);
+  }
+  .geo-summary {
+    align-content: space-between;
+  }
+  .geo-summary .primary {
+    width: 100%;
+    min-height: 44px;
+    padding: 10px;
   }
 }

@@ -73,6 +73,7 @@ test('Карта • границы до округления и российс�
     await field.fill('55.8, 37.65')
     await expect(apply(page)).toBeEnabled()
     await field.fill(invalid)
+    await field.press('Enter')
     await expect(map(page)).toContainText(/вне зоны/i)
     await expect(apply(page)).toBeDisabled()
   }
@@ -83,6 +84,7 @@ test('Карта • границы до округления и российс�
   for (const invalid of ['https://yandex.ru/maps/?ll=37.65,55.8', '55.8', 'Москва', '37.65,55.8,1']) {
     await field.fill(invalid)
     await expect(apply(page)).toBeDisabled()
+    await field.press('Enter')
     await expect(map(page)).toContainText('Введите широту и долготу')
   }
   await field.press('Enter')
@@ -98,6 +100,37 @@ test('Карта • границы до округления и российс�
   await submit(page).click()
   await expect(calculate(page)).toBeEnabled()
   expect(new URL(log.forPath('calendar')[0].url()).searchParams.get('cell_id')).toBe('ru_28_51')
+})
+
+test('Карта • ввод по цифрам не считается ошибкой, проверка выполняется по Enter или выходу', async ({
+  page,
+}) => {
+  const log = observe(page)
+  await page.goto('/')
+  await button(page, 'На карте').click()
+  const field = coordinates(page)
+  const errors = () => log.bodies('events').filter((e) => e.name === 'error_view' && e.stage === 'map')
+  await field.pressSequentially('55,782716, 37,648642')
+  await expect(field).toHaveAttribute('aria-invalid', 'false')
+  await expect(apply(page)).toBeEnabled()
+  await expect(map(page)).toContainText('Москва')
+  expect(errors()).toHaveLength(0)
+  await field.fill('55,782716, ')
+  await expect(apply(page)).toBeDisabled()
+  await expect(field).toHaveAttribute('aria-invalid', 'false')
+  await field.press('Tab')
+  await expect(field).toHaveAttribute('aria-invalid', 'true')
+  await expect(field).toHaveAccessibleDescription(/Введите широту и долготу/)
+  await expect.poll(errors).toHaveLength(1)
+  await field.fill('55.782716, 37.648642')
+  await expect(field).toHaveAttribute('aria-invalid', 'false')
+  await field.press('Enter')
+  await expect(apply(page)).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(button(page, 'На карте')).toBeFocused()
+  await expect.poll(log.events).toContain('map_cancel')
+  expect(log.events()).not.toContain('location_selected')
+  expect(JSON.stringify(log.bodies('events'))).not.toMatch(exactPoint)
 })
 
 test('Карта • после сбоя при смене района остаётся ручной ввод, пустая карта не выбирает точку', async ({
@@ -145,6 +178,42 @@ test('Карта • на HTTP доступен ручной ввод без з�
   expect(await page.locator('html').getAttribute('data-gps-calls')).toBeNull()
 })
 
+test('Карта • повтор загрузки сохраняет масштаб, метку и район, выбор требует подтверждения', async ({
+  page,
+}) => {
+  const log = observe(page)
+  const pattern = 'https://tile.openstreetmap.org/**'
+  await page.goto('/')
+  await button(page, 'На карте').click()
+  const tiles = map(page).locator('.leaflet-container')
+  await expect(tiles.locator('.leaflet-tile-loaded').first()).toBeVisible()
+  await page.route(pattern, (r) => r.abort())
+  const field = coordinates(page)
+  await field.fill('55.7943584, 49.1114975')
+  const retry = button(page, 'Повторить загрузку карты')
+  await expect(retry).toBeVisible()
+  const before = await tiles.locator('path[stroke="#125d3f"]').boundingBox()
+  const marker = tiles.locator('path[fill="#12643d"]')
+  const original = await marker.boundingBox()
+  await page.unroute(pattern)
+  await retry.press('Enter')
+  await expect(retry).toHaveCount(0)
+  await expect(tiles).toBeFocused()
+  await expect(tiles.locator('.leaflet-tile-loaded').first()).toBeVisible()
+  await expect(tiles).toHaveAttribute('aria-busy', 'false')
+  await expect(field).toHaveValue('55.7943584, 49.1114975')
+  expect(await tiles.locator('path[stroke="#125d3f"]').boundingBox()).toEqual(before)
+  expect(await marker.boundingBox()).toEqual(original)
+  expect(log.events()).not.toContain('location_selected')
+  await apply(page).click()
+  await expect(place(page)).toHaveValue('Казань')
+  await expect.poll(log.events).toContain('location_selected')
+  expect(log.events().filter((e) => e === 'map_open')).toHaveLength(1)
+  expect(log.bodies('events').filter((e) => e.name === 'location_selected')).toMatchObject([
+    { method: 'manual' },
+  ])
+})
+
 test('Карта • координаты Истры совпадают с городом, повторный выбор открывает центр района', async ({
   page,
 }) => {
@@ -157,6 +226,7 @@ test('Карта • координаты Истры совпадают с го�
   await expect(place(page)).toHaveValue('Истра')
   await button(page, 'На карте').click()
   await expect(coordinates(page)).toHaveValue('55.90, 36.90')
+  await expect(map(page).getByText('Метка в центре района.')).toBeVisible()
   await page.keyboard.press('Escape')
   await submit(page).click()
   await expect(calculate(page)).toBeEnabled()
@@ -253,9 +323,55 @@ async function checkMapPin(page: Page, touch: boolean) {
 
 test('Карта • метка остаётся под курсором', async ({ page }) => checkMapPin(page, false))
 
+test('Карта • навигация стрелками показывает центр, Enter ставит метку без подтверждения выбора', async ({
+  page,
+}) => {
+  const log = observe(page)
+  await page.addInitScript(() => Object.defineProperty(window, 'isSecureContext', { value: false }))
+  await page.goto('/')
+  await button(page, 'На карте').press('Enter')
+  const tiles = map(page).locator('.leaflet-container')
+  await expect(tiles.locator('.leaflet-tile-loaded').first()).toBeVisible()
+  await map(page).getByRole('button', { name: 'Закрыть' }).press('Tab')
+  await expect(tiles).toBeFocused()
+  await expect(map(page).getByText(/Стрелки — двигать/)).toBeVisible()
+  expect(await tiles.evaluate((el) => getComputedStyle(el, '::after').content)).not.toBe('none')
+  await expect(apply(page)).toBeDisabled()
+  // Быстрый Enter должен выбрать новый центр, а не промежуточную точку анимации.
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('Enter')
+  await expect(tiles.locator('.leaflet-map-pane')).not.toHaveClass(/leaflet-pan-anim/)
+  expect(Number((await coordinates(page).inputValue()).split(',')[1])).toBeGreaterThan(38)
+  const pos = (await tiles.boundingBox())!
+  await expectPinAt(page, pos.x + pos.width / 2, pos.y + pos.height / 2)
+  expect(log.events()).not.toContain('location_selected')
+  await page.keyboard.press('Escape')
+  await expect(button(page, 'На карте')).toBeFocused()
+})
+
 test.describe('Карта на телефоне', () => {
   test.use({ viewport: { width: 360, height: 720 }, isMobile: mobileViewport, hasTouch: true })
   test('Метка остаётся в точке касания', async ({ page }) => checkMapPin(page, true))
+
+  test('В альбомной ориентации выбор и подтверждение помещаются рядом с картой', async ({ page }) => {
+    await page.setViewportSize({ width: 667, height: 375 })
+    await page.goto('/')
+    await button(page, 'Вечерняя тема').tap()
+    await button(page, 'На карте').tap()
+    const tiles = map(page).locator('.leaflet-container')
+    await expect(tiles.locator('.leaflet-tile-loaded').first()).toBeVisible()
+    await expect(tiles).toBeInViewport({ ratio: 1 })
+    const box = (await tiles.boundingBox())!
+    const x = Math.round(box.x + box.width / 2 + 25)
+    const y = Math.round(box.y + box.height / 2 - 25)
+    await page.touchscreen.tap(x, y)
+    await expectPinAt(page, x, y)
+    await expect(coordinates(page)).toBeInViewport({ ratio: 1 })
+    await expect(apply(page)).toBeInViewport({ ratio: 1 })
+    await apply(page).tap()
+    await expect(map(page)).toHaveCount(0)
+    await expect(place(page)).not.toHaveValue('')
+  })
 
   test('Пропажа ошибки частичной загрузки не сдвигает точку касания', async ({ page }) => {
     await page.route('https://tile.openstreetmap.org/7/77/40.png', (route) => route.abort())
