@@ -35,18 +35,17 @@ python3 -m unittest discover -s deploy/dacha -p test_package.py
 
 ### Проверка перед переключением версии
 
-Распакуйте обновление в отдельный каталог. Подготовьте настройки с отдельной меткой образа, сохраните рабочую версию для отката. Проверьте содержимое контейнера до замены работающего сайта. При совпадении размеров и времени изменения Docker может повторно использовать старые файлы. Упаковщик теперь задаёт для каждого выпуска время сборки с долями секунды. Проверка ниже сравнивает сами файлы приложения с манифестом на сервере.
+Распакуйте обновление в отдельный каталог. Сохраните рабочую версию для отката. Проверьте содержимое контейнера до замены работающего сайта. При совпадении размеров и времени изменения Docker может повторно использовать старые файлы. Упаковщик теперь задаёт для каждого выпуска время сборки с долями секунды.
+
+В варианте с аналитикой задайте в `.env` отдельную метку `DACHA_IMAGE=tsifrovaya-dacha-api:МЕТКА` без кавычек, заменив МЕТКА идентификатором выпуска. При сборке только сайта используйте фактическое имя образа для `api` из `docker compose config --images` в переменной `image`. Проверка ниже сравнивает файлы приложения с манифестом на сервере.
 
 ```sh
 set -e
 sha256sum --quiet -c SHA256SUMS
 docker compose build api
-image=$(docker compose config --format json | python3 -c '
-import json, sys
-config = json.load(sys.stdin)
-print(config["services"]["api"].get("image") or config["name"] + "-api")
-')
-test -n "$image"
+image=$(sed -n 's/^DACHA_IMAGE=//p' .env)
+image=${image:-tsifrovaya-dacha-api}
+docker compose config --images | grep -Fx -- "$image"
 awk '$2 ~ /^(backend|docs|frontend)\// {print}' SHA256SUMS |
   docker run --rm -i --network none --workdir /srv "$image" sha256sum --quiet -c -
 ```
