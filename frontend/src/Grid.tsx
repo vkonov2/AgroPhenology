@@ -25,12 +25,14 @@ import {
   monthOf,
   months,
   pretty,
-  range,
   rowsFor,
   shift,
   stamp,
   signal,
   firstSignal,
+  periodLabel,
+  withinSeason,
+  type Interval,
 } from './dates'
 
 const kinds = { planting: Sprout, harvest: ShoppingBasket, risk: AlertCircle, prevention: Eye }
@@ -41,10 +43,12 @@ const abbreviations = ['Янв', 'Фев', 'Мар', 'Апр', 'Май', 'Июн
 // months only once. Its Monday determines the group and the jump target.
 export function SeasonOverview({
   weeks,
+  coverage,
   date,
   jump,
 }: {
   weeks: Week[]
+  coverage?: Interval
   date: string
   jump: (date: string) => void
 }) {
@@ -55,22 +59,27 @@ export function SeasonOverview({
     if (!byMonth.has(key)) byMonth.set(key, [])
     byMonth.get(key)!.push(week)
   }
-  const hits = weeks.filter(signal).length
-  const missing = weeks.filter((w) => w.level === 'insufficient').length
-  const none = weeks.length - hits - missing
+  const included = weeks.filter((w) => withinSeason(w, coverage))
+  const outside = weeks.length - included.length
+  const hits = included.filter(signal).length
+  const missing = included.filter((w) => w.level === 'insufficient').length
+  const none = included.length - hits - missing
   return (
     <div className="season-overview" role="group" aria-label="Обзор по понедельникам">
       <div className="season-chart">
         {[...byMonth].map(([month, group]) => {
-          const target = firstSignal(group) ?? group.find((w) => w.level === 'insufficient') ?? group[0]
+          const visible = group.filter((w) => withinSeason(w, coverage))
+          const target = firstSignal(visible) ?? visible.find((w) => w.level === 'insufficient') ?? visible[0]
+          const go = (target && withinSeason(target, coverage)?.start) ?? group[0].start
           const current = group.some((w) => covers(w, date))
           const summary =
             '. Недель с сигналом — ' +
-            group.filter(signal).length +
+            visible.filter(signal).length +
             ', без оценки — ' +
-            group.filter((w) => w.level === 'insufficient').length +
+            visible.filter((w) => w.level === 'insufficient').length +
+            (visible.length < group.length ? ', вне расчёта — ' + (group.length - visible.length) : '') +
             '. Перейти к ' +
-            pretty(target.start)
+            pretty(go)
           return (
             <button
               type="button"
@@ -79,11 +88,15 @@ export function SeasonOverview({
               aria-description={months[month - 1] + ' 2027'}
               title={months[month - 1] + summary}
               aria-current={current ? 'true' : undefined}
-              onClick={() => jump(target.start)}
+              onClick={() => jump(go)}
             >
               <span className="season-marks" aria-hidden>
                 {group.map((w) => (
-                  <i key={w.start} data-mark={w.level} data-selected={covers(w, date) || undefined} />
+                  <i
+                    key={w.start}
+                    data-mark={withinSeason(w, coverage) ? w.level : 'outside'}
+                    data-selected={covers(w, date) || undefined}
+                  />
                 ))}
               </span>
               {abbreviations[month - 1]}
@@ -104,6 +117,12 @@ export function SeasonOverview({
           <i data-mark="insufficient" />
           <b>{missing}</b> без оценки
         </span>
+        {outside > 0 && (
+          <span>
+            <i data-mark="outside" />
+            <b>{outside}</b> вне расчёта
+          </span>
+        )}
       </div>
     </div>
   )
@@ -119,6 +138,8 @@ type Props = {
   reference: CalendarLayer[]
   available: boolean
   weeks?: Week[]
+  coverage?: Interval
+  floweringOnly?: boolean
   setLayer: (k: keyof Layers) => void
   select: (date: string, open: boolean) => void
 }
@@ -143,6 +164,8 @@ export function Grid({
   available,
   reference,
   weeks,
+  coverage,
+  floweringOnly,
   setLayer,
   select,
   markDemo,
@@ -175,6 +198,10 @@ export function Grid({
     return () => observer.disconnect()
   }, [])
   const rows = rowsFor(month)
+  const hasWeeks = weeks?.some((w) => {
+    const part = withinSeason(w, coverage)
+    return part && monthOf(part.start) <= month && monthOf(part.end) >= month
+  })
   const referenceMode = historical || !available
   const markers = referenceMode ? reference.filter((e) => e.year_offset === 0) : []
   const monthKinds = groupOrder.filter((kind) =>
@@ -246,7 +273,12 @@ export function Grid({
             const inMonth = (p: Period | Week | CalendarLayer) =>
               monthOf(p.start) <= num && monthOf(p.end) >= num
             const jobs = work.filter(inMonth).map((e) => e.title)
-            const risk = layers.risk && weeks?.some((w) => signal(w) && inMonth(w))
+            const risk =
+              layers.risk &&
+              weeks?.some((w) => {
+                const part = withinSeason(w, coverage)
+                return signal(w) && part && monthOf(part.start) <= num && num <= monthOf(part.end)
+              })
             const title = [m + ' 2027', ...jobs, ...(risk ? ['Есть сигнал'] : [])].join(' · ')
             return (
               <button
@@ -340,7 +372,7 @@ export function Grid({
                 <input type="checkbox" checked={layers.risk} onChange={() => setLayer('risk')} />
                 <span>
                   <AlertCircle size={16} />
-                  Сигналы по погоде
+                  Полосы риска
                   <Check size={14} />
                 </span>
               </label>
@@ -396,6 +428,9 @@ export function Grid({
           })}
         </div>
       )}
+      {floweringOnly && layers.risk && hasWeeks && (
+        <p className="flowering-note">Сигналы важны только во время цветения.</p>
+      )}
       <div className="weekdays" aria-hidden>
         {['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map((d) => (
           <span key={d}>{d}</span>
@@ -420,10 +455,14 @@ export function Grid({
       >
         {rows.map((row, i) => {
           const first = row.find(Boolean)!
-          const week = layers.risk && weeks?.find((w) => covers(w, first))
-          const isMissing = week && week.level === 'insufficient'
+          const week = layers.risk ? weeks?.find((w) => covers(w, first)) : undefined
+          const part = week && withinSeason(week, coverage)
+          const inView = part && row.find((day) => day && covers(part, day))
+          const partial = week && part && (week.start !== part.start || week.end !== part.end)
+          const selected = !!part && covers(part, date)
+          const isMissing = week?.level === 'insufficient'
           return (
-            <div key={i} className="week" data-active={week && covers(week, date) ? week.level : undefined}>
+            <div key={i} className="week" data-active={selected ? week?.level : undefined}>
               <div className="days">
                 {row.map((day, j) => {
                   if (!day) return <span key={j} />
@@ -436,13 +475,16 @@ export function Grid({
                     ...referenceDay.map((e) => e.title),
                     ...scheduled.map((e) => e.title + (layers[e.kind] ? '' : ' (метка скрыта)')),
                   ]
-                  if (week) names.push(levelText[week.level])
+                  const outside = layers.risk && coverage && !covers(coverage, day)
+                  if (outside) names.push('Вне периода расчёта')
+                  else if (week) names.push(levelText[week.level])
                   return (
                     <button
                       key={day}
                       type="button"
                       className="day"
                       data-date={day}
+                      data-outside={outside || undefined}
                       aria-label={names.join(', ')}
                       aria-pressed={date === day}
                       tabIndex={date === day ? 0 : -1}
@@ -482,40 +524,49 @@ export function Grid({
                   )
                 })}
               </div>
-              {week && (
+              {week && part && inView && (
                 <button
                   data-week={week.start}
-                  aria-pressed={covers(week, date)}
+                  aria-pressed={selected}
                   className={'band ' + week.level}
                   aria-label={
                     levelText[week.level] +
-                    (isMissing ? '' : ' ' + week.hits + ' из ' + week.valid) +
+                    (isMissing
+                      ? ''
+                      : ' ' + week.hits + ' из ' + week.valid + (historical ? ' прошлых сезонов' : '')) +
                     ', ' +
-                    range(week.start, week.end)
+                    periodLabel(part)
                   }
                   style={{ animationDelay: i * 65 + 'ms' }}
-                  onClick={() => select(first, true)}
+                  onClick={() => select(inView, true)}
                 >
                   {isMissing ? <CircleDashed /> : week.level === 'none' ? <Ban /> : <TriangleAlert />}
-                  {levelText[week.level]} <span className="band-gap" />
+                  <span className="band-text">
+                    {levelText[week.level]}
+                    {partial && <small>Только {periodLabel(part)}</small>}
+                  </span>
+                  <span className="band-gap" />
                   {!isMissing && (
                     <>
                       <span className="band-years" aria-hidden>
-                        {[2022, 2023, 2024, 2025, 2026].map((y) => (
-                          <i
-                            key={y}
-                            className={
-                              week.hit_years.includes(y)
-                                ? 'yes'
-                                : week.missing_years.includes(y)
-                                  ? 'absent'
-                                  : ''
-                            }
-                          />
-                        ))}
+                        {[2022, 2023, 2024, 2025, 2026]
+                          .filter((y) => !historical || !week.missing_years.includes(y))
+                          .map((y) => (
+                            <i
+                              key={y}
+                              className={
+                                week.hit_years.includes(y)
+                                  ? 'yes'
+                                  : week.missing_years.includes(y)
+                                    ? 'absent'
+                                    : ''
+                              }
+                            />
+                          ))}
                       </span>
                       <b>
                         {week.hits} из {week.valid}
+                        {historical && ' сезонов'}
                       </b>
                     </>
                   )}
@@ -526,16 +577,17 @@ export function Grid({
           )
         })}
       </div>
-      {(!weeks ||
-        !layers.risk ||
-        !weeks.some((w) => monthOf(w.start) === month || monthOf(w.end) === month)) && (
+      {(!weeks || !layers.risk || !hasWeeks) && (
         <p className="legend">
           {referenceMode
             ? !weeks
               ? 'Выберите дату, чтобы увидеть подробности.'
               : !layers.risk
-                ? 'Включите показ риска, чтобы увидеть подсказки.'
-                : 'Вне периода расчёта.'
+                ? 'Полосы риска скрыты. Их можно включить в метках календаря.'
+                : 'Вне периода расчёта.' +
+                  (coverage
+                    ? ' Расчёт доступен с ' + pretty(coverage.start) + ' по ' + pretty(coverage.end) + '.'
+                    : '')
             : work.some((e) => monthOf(e.start) <= month && monthOf(e.end) >= month)
               ? 'Выберите дату, чтобы посмотреть работы на день.'
               : 'На этот месяц нет работ в выбранных слоях.'}

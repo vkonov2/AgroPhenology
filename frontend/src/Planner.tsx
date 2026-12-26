@@ -28,6 +28,8 @@ import {
 import {
   covers,
   firstSignal,
+  periodLabel,
+  withinSeason,
   monthOf,
   pretty,
   range,
@@ -160,16 +162,20 @@ export function Planner({ view, catalog, interest, change }: Props) {
     notice?.scrollIntoView({ block: 'center', behavior: 'instant' })
   }, [error, historical])
   const week = forecast?.weeks.find((w) => covers(w, s.date))
+  const support = historical ? forecast?.coverage : undefined
+  const currentPart = week && withinSeason(week, support)
+  const inPeriod = currentPart && covers(currentPart, s.date)
+  const currentLabel = inPeriod ? periodLabel(currentPart) : pretty(s.date)
   const top = forecast && firstSignal(forecast.weeks)
+  const firstDay = top && withinSeason(top, support)?.start
   const events = [
     ...(!historical && available ? calendar.events : []),
     ...(historical
-      ? s.opened.map((start) => ({
-          kind: 'prevention' as const,
-          start,
-          end: start,
-          title: 'Осмотр растений',
-        }))
+      ? s.opened.map((monday) => {
+          // A shortened first week still keeps its original Monday as the saved key.
+          const date = support && monday < support.start ? support.start : monday
+          return { kind: 'prevention' as const, start: date, end: date, title: 'Осмотр растений' }
+        })
       : []),
     ...Object.values(advice).flatMap((a) => a.events ?? []),
   ]
@@ -275,7 +281,7 @@ export function Planner({ view, catalog, interest, change }: Props) {
     else if (monthOf(date) !== s.month) setDayPlan(false)
     if (!details) return
     const opened = forecast?.weeks.find((w) => covers(w, date))
-    if (forecast && opened)
+    if (forecast && opened && (!support || covers(support, date)))
       track('week_open', { ...fields, forecast_id: forecast.forecast_id, week_start: opened.start })
     if (small) open(true)
   }
@@ -347,12 +353,14 @@ export function Planner({ view, catalog, interest, change }: Props) {
       expire(false)
       const first = firstSignal(f.weeks)
       const keep = view.compare && (!historical || f.weeks.some((w) => covers(w, s.date)))
-      const selected = first && !keep ? first.start : s.date
+      const selected = first && !keep ? (withinSeason(first, f.coverage)?.start ?? s.date) : s.date
       if (first && !keep) select(selected, false)
       const shown = f.weeks.find((w) => covers(w, selected))
-      const summary = shown
-        ? range(shown.start, shown.end) + '. ' + (signal(shown) ? seasonCount(shown) : levelText[shown.level])
-        : 'Для этого периода риск не рассчитывался'
+      const part = shown && withinSeason(shown, f.coverage)
+      const summary =
+        shown && part && covers(part, selected)
+          ? periodLabel(part) + '. ' + (signal(shown) ? seasonCount(shown) : levelText[shown.level])
+          : 'Для этого периода риск не рассчитывался'
       say('Расчёт готов. ' + (first ? summary : seasonWithoutSignals(f)))
     } catch (e) {
       if (ctrl.signal.aborted) return
@@ -505,7 +513,7 @@ export function Planner({ view, catalog, interest, change }: Props) {
           calendar={calendar}
           date={s.date}
           dayOnly={small}
-          dateInTitle={small && !week}
+          dateInTitle={small && !inPeriod}
           layers={s.layers}
         />
       )}
@@ -530,7 +538,10 @@ export function Planner({ view, catalog, interest, change }: Props) {
       {!historical && <CalendarDays />}
       <span>
         {crop.disease_title}
-        <small>{week ? range(week.start, week.end) : pretty(s.date)}</small>
+        <small>
+          {historical && inPeriod && week && signal(week) && crop.crop_id !== 'strawberry' && 'Осмотр · '}
+          {currentLabel}
+        </small>
       </span>
       <ChevronRight size={18} />
     </button>
@@ -631,6 +642,8 @@ export function Planner({ view, catalog, interest, change }: Props) {
             weekAction={historical && weekAction}
             markDemo={small && calendar.mode === 'demo'}
             weeks={forecast?.weeks}
+            coverage={support}
+            floweringOnly={historical && crop.crop_id === 'strawberry'}
             date={s.date}
             layers={s.layers}
             events={events}
@@ -683,48 +696,63 @@ export function Planner({ view, catalog, interest, change }: Props) {
                   retry={() => calculate(true)}
                 />
               )}
-              {s.layers.risk && (
-                <SeasonOverview weeks={forecast.weeks} date={s.date} jump={(date) => jump(date, false)} />
+              {(historical || s.layers.risk) && (
+                <SeasonOverview
+                  weeks={forecast.weeks}
+                  coverage={support}
+                  date={s.date}
+                  jump={(date) => jump(date, false)}
+                />
               )}
-              {historical && small && !sheet && crop.crop_id === 'strawberry' && (
+              {(historical || s.layers.risk) && forecast.weeks.length > 0 && (
+                <p className="season-note">
+                  Недели сгруппированы по понедельникам. Чем выше столбик, тем чаще возникали условия для
+                  болезни в прошлые сезоны.{' '}
+                  {forecast.weeks.some((w) => w.level === 'insufficient' && withinSeason(w, support)) &&
+                    'Штриховка — недостаточно данных.'}
+                </p>
+              )}
+              {historical && crop.crop_id === 'strawberry' && (
                 <p className="season-note">Учитывайте сигнал только во время цветения земляники.</p>
               )}
-              {top ? (
+              {top && firstDay ? (
                 <>
                   {view.compare && (
-                    <button className="next" onClick={() => jump(top.start, true)}>
+                    <button className="next" onClick={() => jump(firstDay, true)}>
                       {top.level === 'frequent'
                         ? 'Первая неделя с частым сигналом'
                         : 'Первая неделя с сигналом'}{' '}
-                      · {pretty(top.start)} <ArrowRight size={16} />
+                      · {pretty(firstDay)} <ArrowRight size={16} />
                     </button>
                   )}
                   <div className="links">
                     {forecast.weeks
                       .filter((w) => signal(w) || w.level === 'insufficient')
-                      .map((w) => (
-                        <button
-                          key={w.start}
-                          data-level={w.level}
-                          aria-pressed={week === w}
-                          onClick={() => jump(w.start, true)}
-                        >
-                          {range(w.start, w.end)}
-                          <b>{w.level === 'insufficient' ? 'Без оценки' : w.hits + ' из ' + w.valid}</b>
-                        </button>
-                      ))}
+                      .map((w) => {
+                        const part = withinSeason(w, support)
+                        if (!part) return null
+                        return (
+                          <button
+                            key={w.start}
+                            data-level={w.level}
+                            aria-pressed={!!inPeriod && week === w}
+                            onClick={() => jump(part.start, true)}
+                          >
+                            {periodLabel(part)}
+                            <b>
+                              {w.level === 'insufficient'
+                                ? 'Без оценки'
+                                : w.hits + ' из ' + w.valid + (historical ? ' сезонов' : '')}
+                            </b>
+                          </button>
+                        )
+                      })}
                   </div>
                 </>
               ) : (
                 <p className="empty-season" tabIndex={-1}>
                   {seasonWithoutSignals(forecast)}
                 </p>
-              )}
-              {s.layers.risk && forecast.weeks.length > 0 && (
-                <small className="season-note">
-                  Чем выше столбик, тем чаще возникал риск в прошлые сезоны.{' '}
-                  {forecast.weeks.some((w) => w.level === 'insufficient') && 'Штриховка — недели без оценки.'}
-                </small>
               )}
               {Object.keys(failures)
                 .filter((k) => k !== week?.start && failures[k])
@@ -745,13 +773,7 @@ export function Planner({ view, catalog, interest, change }: Props) {
             ? details
             : sheet && (
                 <Dialog
-                  title={
-                    forecast && week
-                      ? range(week.start, week.end)
-                      : historical
-                        ? pretty(s.date)
-                        : 'Работы на день'
-                  }
+                  title={forecast && week ? currentLabel : historical ? pretty(s.date) : 'Работы на день'}
                   sheet
                   announcement={notice}
                   markDemo={calendar.mode === 'demo'}

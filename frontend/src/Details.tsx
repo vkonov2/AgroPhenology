@@ -31,7 +31,7 @@ import {
   type Choice,
   type Period,
 } from './api'
-import { covers, levelText, pretty, range, seasonCount, signal } from './dates'
+import { covers, levelText, periodLabel, pretty, range, seasonCount, signal, withinSeason } from './dates'
 import { Busy, Dialog, Failure, openDialogFrom } from './shared'
 import type { Layers } from './session'
 import { track, impression, type InterestContext } from './analytics'
@@ -320,7 +320,9 @@ function WeekSummary({ w, crop }: { w: Week; crop: string }) {
       </div>
       {!missing && (
         <h3 className="count">
-          В эту неделю условия повторялись в {w.hits} из {w.valid} прошлых сезонов
+          {w.hits
+            ? `В эту неделю условия повторялись в ${w.hits} из ${w.valid} прошлых сезонов`
+            : `Таких условий не было ни в одном из ${w.valid} прошлых сезонов`}
         </h3>
       )}
       <p className="explain">
@@ -334,6 +336,13 @@ function WeekSummary({ w, crop }: { w: Week; crop: string }) {
               ? 'Запланируйте осмотр на эту неделю. Сигнал не означает, что растения заболели.'
               : 'Условия могут измениться. Продолжайте осматривать растения.'}
       </p>
+      {w.valid < 5 && (
+        <p className="missing">
+          {missing
+            ? `Сезонов с данными — ${w.valid} из 5. Для оценки нужны хотя бы три.`
+            : `В расчёт вошли ${w.valid} из 5 сезонов. По остальным данных недостаточно.`}
+        </p>
+      )}
     </>
   )
 }
@@ -497,14 +506,15 @@ export function Details({
   const issue = info && calendar.issues.find((i) => i.issue_id === info.issue_id)
   const tasks = activities.filter((e) => covers(e, date))
   const support = f?.mode === 'historical' ? f.coverage : undefined
-  const outside = support && w && (w.end < support.start || w.start > support.end)
-  const partial = support && w && (w.start < support.start || w.end > support.end)
+  const part = w && withinSeason(w, support)
+  const outside = support && !covers(support, date)
+  const partial = w && part && (w.start !== part.start || w.end !== part.end)
   return (
     <section
       ref={panel}
       data-testid="details"
       className="card details"
-      data-level={w?.level}
+      data-level={outside ? undefined : w?.level}
       aria-label="Выбранный день и неделя"
     >
       {f?.mode !== 'historical' && (
@@ -525,25 +535,17 @@ export function Details({
       )}
       {f && (
         <div className="diagnosis">
-          <h2 className="period-title">{w ? range(w.start, w.end) : pretty(date)}</h2>
+          <h2 className="period-title">{part && !outside ? periodLabel(part) : pretty(date)}</h2>
           <h3 className="disease-name">{crop.disease_title}</h3>
           {f.mode === 'demo' && <p className="demo-text">Учебный пример. Использованы условные сигналы</p>}
           {outside && support ? (
             <p className="explain">
-              Для этой недели нет оценки. Выберите дату с {pretty(support.start)} по {pretty(support.end)}.
+              Вне периода расчёта. {part ? 'Для этого дня нет оценки.' : 'Для этой недели нет оценки.'}{' '}
+              Выберите дату с {pretty(support.start)} по {pretty(support.end)}.
             </p>
           ) : w ? (
             <>
-              {partial && support && (
-                <p className="explain">
-                  Оценка только за{' '}
-                  {range(
-                    w.start < support.start ? support.start : w.start,
-                    w.end > support.end ? support.end : w.end,
-                  )}
-                  .
-                </p>
-              )}
+              {partial && <p className="explain">В период расчёта входит только часть недели.</p>}
               {f.mode === 'demo' ? (
                 <DemoSeasonHistory key={w.start} w={w} />
               ) : (

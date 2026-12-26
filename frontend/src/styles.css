@@ -2969,6 +2969,22 @@ input::placeholder {
 .band .end-arrow {
   margin: 0;
 }
+.band-text {
+  text-align: left;
+}
+.band-text small {
+  display: block;
+  font-size: 0.96em;
+  font-weight: 500;
+}
+.flowering-note {
+  color: var(--forest);
+  font-weight: 570;
+  font-size: 14px;
+  padding: 5px 0 0;
+  text-align: center;
+  text-wrap: balance;
+}
 .band b {
   border: 0;
   padding-left: 2px;
@@ -3956,6 +3972,9 @@ input::placeholder {
   border-radius: 12px 12px 7px 7px;
   background: linear-gradient(0deg, #ffedc4a6, #fff6e07d);
 }
+.week[data-active] .day[data-outside] {
+  background: var(--surface);
+}
 .week[data-active='none'] .days,
 .week[data-active='insufficient'] .days {
   background: var(--tile);
@@ -4198,6 +4217,11 @@ input::placeholder {
 .season-key [data-mark='none'] {
   background: var(--blank);
   transform: scaleY(0.5);
+}
+.season-marks i[data-mark='outside'],
+.season-key span i[data-mark='outside'] {
+  height: 2px;
+  background: var(--hatch);
 }
 .jump-list .links button[data-level='insufficient'] {
   background: var(--tile);

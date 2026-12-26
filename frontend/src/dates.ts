@@ -1,9 +1,11 @@
-import type { Week, Period } from './api'
+import type { Week } from './api'
 
 export const months = 'Январь Февраль Март Апрель Май Июнь Июль Август Сентябрь Октябрь Ноябрь Декабрь'.split(
   ' ',
 )
-const genitive = 'января февраля марта апреля мая июня июля августа сентября октября ноября декабря'.split(' ')
+const genitive = 'января февраля марта апреля мая июня июля августа сентября октября ноября декабря'.split(
+  ' ',
+)
 const pad = (n: number) => String(n).padStart(2, '0')
 export const monthOf = (iso: string) => Number(iso.slice(5, 7))
 export const dayOf = (iso: string) => Number(iso.slice(8, 10))
@@ -30,7 +32,18 @@ export function rowsFor(month: number) {
     }),
   )
 }
-export const covers = (period: Period | Week, iso: string) => period.start <= iso && iso <= period.end
+export type Interval = Pick<Week, 'start' | 'end'>
+export const covers = (period: Interval, iso: string) => period.start <= iso && iso <= period.end
+
+// Coverage limits which dates a weekly result describes. Keep the original
+// Monday for event IDs, material lookup and the season chart.
+export function withinSeason(week: Week, coverage?: Interval): Interval | undefined {
+  if (!coverage) return week
+  const start = week.start < coverage.start ? coverage.start : week.start
+  const end = week.end > coverage.end ? coverage.end : week.end
+  return start <= end ? { start, end } : undefined
+}
+export const periodLabel = (period: Interval) => range(period.start, period.end)
 export const signal = (w: Week) => w.level !== 'insufficient' && w.level !== 'none'
 export const levelText = {
   frequent: 'Частый сигнал',
