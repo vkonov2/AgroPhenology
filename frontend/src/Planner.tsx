@@ -352,7 +352,7 @@ export function Planner({ view, catalog, interest, change }: Props) {
       reset(f)
       expire(false)
       const first = firstSignal(f.weeks)
-      const keep = view.compare && (!historical || f.weeks.some((w) => covers(w, s.date)))
+      const keep = view.compare
       const selected = first && !keep ? (withinSeason(first, f.coverage)?.start ?? s.date) : s.date
       if (first && !keep) select(selected, false)
       const shown = f.weeks.find((w) => covers(w, selected))
@@ -643,6 +643,7 @@ export function Planner({ view, catalog, interest, change }: Props) {
             markDemo={small && calendar.mode === 'demo'}
             weeks={forecast?.weeks}
             coverage={support}
+            signalDate={firstDay}
             floweringOnly={historical && crop.crop_id === 'strawberry'}
             date={s.date}
             layers={s.layers}
@@ -706,8 +707,8 @@ export function Planner({ view, catalog, interest, change }: Props) {
               )}
               {(historical || s.layers.risk) && forecast.weeks.length > 0 && (
                 <p className="season-note">
-                  Недели сгруппированы по понедельникам. Чем выше столбик, тем чаще возникали условия для
-                  болезни в прошлые сезоны.{' '}
+                  Недели сгруппированы по понедельникам. Чем выше оранжевый столбик, тем чаще возникали
+                  условия для болезни в прошлые сезоны.{' '}
                   {forecast.weeks.some((w) => w.level === 'insufficient' && withinSeason(w, support)) &&
                     'Штриховка — недостаточно данных.'}
                 </p>
@@ -721,7 +722,9 @@ export function Planner({ view, catalog, interest, change }: Props) {
                     <button className="next" onClick={() => jump(firstDay, true)}>
                       {top.level === 'frequent'
                         ? 'Первая неделя с частым сигналом'
-                        : 'Первая неделя с сигналом'}{' '}
+                        : historical && top.level === 'recurring'
+                          ? 'Первый повторяющийся сигнал'
+                          : 'Первая неделя с сигналом'}{' '}
                       · {pretty(firstDay)} <ArrowRight size={16} />
                     </button>
                   )}

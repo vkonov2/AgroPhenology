@@ -64,6 +64,7 @@ export function SeasonOverview({
   const hits = included.filter(signal).length
   const missing = included.filter((w) => w.level === 'insufficient').length
   const none = included.length - hits - missing
+  const inPeriod = !coverage || covers(coverage, date)
   return (
     <div className="season-overview" role="group" aria-label="Обзор по понедельникам">
       <div className="season-chart">
@@ -71,7 +72,7 @@ export function SeasonOverview({
           const visible = group.filter((w) => withinSeason(w, coverage))
           const target = firstSignal(visible) ?? visible.find((w) => w.level === 'insufficient') ?? visible[0]
           const go = (target && withinSeason(target, coverage)?.start) ?? group[0].start
-          const current = group.some((w) => covers(w, date))
+          const current = inPeriod && group.some((w) => covers(w, date))
           const summary =
             '. Недель с сигналом — ' +
             visible.filter(signal).length +
@@ -95,7 +96,7 @@ export function SeasonOverview({
                   <i
                     key={w.start}
                     data-mark={withinSeason(w, coverage) ? w.level : 'outside'}
-                    data-selected={covers(w, date) || undefined}
+                    data-selected={(inPeriod && covers(w, date)) || undefined}
                   />
                 ))}
               </span>
@@ -140,6 +141,7 @@ type Props = {
   weeks?: Week[]
   coverage?: Interval
   floweringOnly?: boolean
+  signalDate?: string
   setLayer: (k: keyof Layers) => void
   select: (date: string, open: boolean) => void
 }
@@ -166,6 +168,7 @@ export function Grid({
   weeks,
   coverage,
   floweringOnly,
+  signalDate,
   setLayer,
   select,
   markDemo,
@@ -324,7 +327,8 @@ export function Grid({
       {referenceMode ? (
         <div className="layer-switch">
           <div className="layers">
-            {weekAction || (
+            {weekAction}
+            {(!weekAction || monthKinds.length > 0) && (
               <div className="month-key" aria-label="Метки этого месяца" role="group">
                 {visibleKinds.map((k) => (
                   <span key={k}>
@@ -578,7 +582,7 @@ export function Grid({
         })}
       </div>
       {(!weeks || !layers.risk || !hasWeeks) && (
-        <p className="legend">
+        <div className="legend">
           {referenceMode
             ? !weeks
               ? 'Выберите дату, чтобы увидеть подробности.'
@@ -591,7 +595,20 @@ export function Grid({
             : work.some((e) => monthOf(e.start) <= month && monthOf(e.end) >= month)
               ? 'Выберите дату, чтобы посмотреть работы на день.'
               : 'На этот месяц нет работ в выбранных слоях.'}
-        </p>
+          {historical && signalDate && layers.risk && !hasWeeks && (
+            <button
+              type="button"
+              className="flat signal-link"
+              onClick={() => {
+                select(signalDate, false)
+                focusDay(signalDate)
+              }}
+            >
+              К неделе с сигналом · {pretty(signalDate)}
+              <ChevronRight size={16} />
+            </button>
+          )}
+        </div>
       )}
     </section>
   )
