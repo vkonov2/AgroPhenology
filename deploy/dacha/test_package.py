@@ -66,6 +66,17 @@ class PackageTest(unittest.TestCase):
         )
         return files
 
+    def test_same_size_changes_get_new_build_context_timestamps(self):
+        names = [INDEX, "backend/app/attribution.py", verify_release.CONTRACT]
+        with patch.object(package.time, "time", return_value=1800000000.125):
+            old = self.release("prior", dict.fromkeys(names, b"0.5.4"))
+        with patch.object(package.time, "time", return_value=1800000000.375):
+            current = self.release("current", dict.fromkeys(names, b"0.5.5"))
+        with tarfile.open(old) as first, tarfile.open(current) as second:
+            for name in names:
+                self.assertEqual(first.getmember(name).size, second.getmember(name).size)
+                self.assertLess(first.getmember(name).mtime, second.getmember(name).mtime)
+
     def test_public_check_verifies_both_maps_without_starting_visits(self):
         old = self.release("prior", build("aaaaaaaa"))
         files = build("bbbbbbbb") | {

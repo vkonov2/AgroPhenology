@@ -5,6 +5,7 @@ import hashlib
 import io
 import re
 import tarfile
+import time
 from html.parser import HTMLParser
 from pathlib import Path
 
@@ -129,9 +130,13 @@ def package(destination: Path, previous: Path | None = None):
     contents["SHA256SUMS"] = "".join(
         f"{hashlib.sha256(data).hexdigest()}  {name}\n" for name, data in contents.items()
     ).encode()
+    # TarInfo defaults to the Unix epoch. With identical sizes and timestamps
+    # BuildKit can reuse stale files when synchronizing a newer build context.
+    packaged_at = time.time()
     with tarfile.open(destination, "x:gz") as out:
         for name, data in contents.items():
             info = tarfile.TarInfo(name)
+            info.mtime = packaged_at
             info.size = len(data)
             info.mode = 0o644
             out.addfile(info, io.BytesIO(data))
