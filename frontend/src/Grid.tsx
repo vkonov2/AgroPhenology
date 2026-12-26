@@ -533,22 +533,13 @@ export function Grid({
                   data-week={week.start}
                   aria-pressed={selected}
                   className={'band ' + week.level}
-                  aria-label={
-                    levelText[week.level] +
-                    (isMissing
-                      ? ''
-                      : ' ' + week.hits + ' из ' + week.valid + (historical ? ' прошлых сезонов' : '')) +
-                    ', ' +
-                    periodLabel(part)
-                  }
                   style={{ animationDelay: i * 65 + 'ms' }}
                   onClick={() => select(inView, true)}
                 >
                   {isMissing ? <CircleDashed /> : week.level === 'none' ? <Ban /> : <TriangleAlert />}
                   <span className="band-text">
-                    {levelText[week.level]}
-                    {partial && <small>Только {periodLabel(part)}</small>}
-                  </span>
+                    {levelText[week.level]} {partial && <small>Только {periodLabel(part)}</small>}
+                  </span>{' '}
                   <span className="band-gap" />
                   {!isMissing && (
                     <>
@@ -574,6 +565,7 @@ export function Grid({
                       </b>
                     </>
                   )}
+                  {!partial && <span className="sr">, {periodLabel(part)}</span>}
                   <ChevronRight className="end-arrow" />
                 </button>
               )}

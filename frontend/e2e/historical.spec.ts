@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import {
   api,
@@ -391,7 +392,7 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await month(page).selectOption('9')
     const edge = page.locator('[data-week="2027-09-13"]')
     await expect(edge).toContainText('Только 13–18 сентября')
-    await expect(edge).toHaveAccessibleName(/4 из 4 прошлых сезонов, 13–18 сентября/)
+    await expect(edge).toHaveAccessibleName(/Только 13–18 сентября.*4 из 4 сезонов/)
     await expect(edge.locator('.band-years i')).toHaveCount(4)
     const outside = page.locator('[data-date="2027-09-19"]')
     await expect(outside).toHaveAccessibleName(/Вне периода расчёта/)
@@ -480,6 +481,29 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await expect(page.locator('.season-item.harvest')).toContainText('Осенние сорта')
     expect(log.forPath('forecast')).toHaveLength(0)
   })
+  test('Доступные подписи и контраст реального интерфейса в обеих темах', async ({ page }) => {
+    test.setTimeout(60_000)
+    const scan = async () => {
+      const { violations } = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+        .analyze()
+      expect(
+        violations.map(({ id, nodes }) => [id, nodes.slice(0, 3).map((n) => [n.target, n.failureSummary])]),
+      ).toEqual([])
+    }
+    await start(page, 'Яблоня')
+    await scan()
+    await result(page)
+    await month(page).selectOption('9')
+    await scan()
+    await button(page, 'Вечерняя тема').click()
+    await expect(button(page, 'Вечерняя тема')).toHaveAttribute('aria-pressed', 'true')
+    await page.setViewportSize({ width: 375, height: 667 })
+    await scan()
+    await page.locator('[data-week="2027-09-13"]').click()
+    await scan()
+  })
+
   test('История • при сбое пересчёта старый результат явно отмечен', async ({ page }) => {
     await page.setViewportSize({ width: 768, height: 990 })
     await start(page, 'Яблоня')
