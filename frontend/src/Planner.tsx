@@ -96,11 +96,11 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
   const offerSeen = () => impression('forecast_available_view', fields)
   const absentSeen = () => impression('forecast_unavailable_view', fields)
   const offerRef = useExposure<HTMLButtonElement>(
-    available && !forecast && !busy ? calendar.calendar_id : undefined,
+    available && !forecast && !busy ? calendar.calendar_id + small : undefined,
     offerSeen,
   )
   const absentRef = useExposure<HTMLParagraphElement>(
-    !available ? calendar.calendar_id : undefined,
+    !available ? calendar.calendar_id + small : undefined,
     absentSeen,
   )
   const [savedLocally, markSaved] = useState(true)
@@ -532,6 +532,20 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
       }}
     />
   )
+  function showWork(date: string, kinds: (keyof Saved['layers'])[] = []) {
+    if (kinds.length) {
+      set((previous) => {
+        const layers = { ...previous.layers }
+        for (const kind of kinds) layers[kind] = true
+        return { ...previous, layers }
+      })
+    }
+    open(false)
+    setDayPlan(false)
+    jump(date, false)
+  }
+  const planProps = { calendar, date: s.date, layers: s.layers, showWork: historical ? showWork : undefined }
+  const referenceOnly = historical && !available
   const details = (
     <>
       {((!historical && available) || forecast) && (
@@ -562,25 +576,17 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
         />
       )}
       {desktopDay && forecast && dayCard()}
-      {!small && question}
+      {!small && !referenceOnly && question}
       {(historical || !available) && !desktopDay && (
-        <ReferencePlan
-          calendar={calendar}
-          date={s.date}
-          dayOnly={small}
-          dateInTitle={small && !inPeriod}
-          layers={s.layers}
-        />
+        <ReferencePlan {...planProps} dayOnly={small} dateInTitle={small && !inPeriod} />
       )}
     </>
   )
   function dayCard() {
     return (
       <ReferencePlan
-        calendar={calendar}
-        date={s.date}
+        {...planProps}
         dayOnly
-        layers={s.layers}
         showMonth={() => {
           setDayPlan(false)
           focusDay(s.date)
@@ -704,7 +710,7 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
         </div>
       )}
       <div className="columns" ref={wrap}>
-        {small && offer}
+        {small && !referenceOnly && offer}
         <div className="calendar-column" data-results={historical && forecast ? 'risk' : undefined}>
           <Grid
             historical={historical}
@@ -724,16 +730,21 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
             keyboardDetails={historical && !small ? focusDetails : undefined}
             setLayer={(k) => set((p) => ({ ...p, layers: { ...p.layers, [k]: !p.layers[k] } }))}
           />
-          {small && (
+          {small && !referenceOnly && (
             <>
               {!historical && weekAction}
               {question}
             </>
           )}
-          {small && (historical || !available) && (
-            <ReferencePlan calendar={calendar} date={s.date} layers={s.layers} />
+          {((small && (historical || !available)) || (!historical && available)) && (
+            <ReferencePlan {...planProps} />
           )}
-          {!historical && available && <ReferencePlan calendar={calendar} date={s.date} layers={s.layers} />}
+          {small && referenceOnly && (
+            <>
+              {offer}
+              {question}
+            </>
+          )}
           {forecast && (
             <section
               className="jump-list card"
@@ -864,7 +875,7 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
           }}
         >
           {desktopDay && !forecast && dayCard()}
-          {!small && offer}
+          {!small && !referenceOnly && offer}
           {!small
             ? details
             : sheet && (
@@ -883,6 +894,12 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
                   {details}
                 </Dialog>
               )}
+          {!small && referenceOnly && (
+            <>
+              {offer}
+              {question}
+            </>
+          )}
         </aside>
       </div>
     </main>

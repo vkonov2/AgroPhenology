@@ -7,6 +7,7 @@ import {
   Eye,
   Flower2,
   Leaf,
+  ArrowUpRight,
   Printer,
   ShoppingBasket,
   Sprout,
@@ -14,7 +15,18 @@ import {
 import { type Calendar, type Crop, type Forecast, calendarFields } from './api'
 import { type CalendarLayer, type LayerKind } from './catalog'
 import { track } from './analytics'
-import { covers, dayOf, levelText, monthOf, months, pretty, range, rowsFor, withinSeason } from './dates'
+import {
+  covers,
+  dayOf,
+  levelText,
+  monthOf,
+  months,
+  pretty,
+  range,
+  rowsFor,
+  stamp,
+  withinSeason,
+} from './dates'
 import type { Layers } from './session'
 import { Materials } from './Materials'
 
@@ -148,41 +160,66 @@ function IssueMaterial({ calendar, id }: { calendar: Calendar; id: string }) {
     <Materials key={calendar.calendar_id + id} calendar={calendar} issue={issue} availability={info} />
   ) : null
 }
+function PeriodLabel({ row: l }: { row: CalendarLayer }) {
+  return (
+    <>
+      {' '}
+      {l.kind === 'harvest' && l.title === groups.harvest.label ? (
+        <>
+          <strong>{variantLabel(l) ?? periodText(l)}</strong>
+          {l.variant && <small>{periodText(l)}</small>}
+          {l.condition && <small>{l.condition}</small>}
+        </>
+      ) : l.kind === 'care' && l.title === groups.care.label && l.condition && !l.variant ? (
+        <>
+          <strong>{l.condition}</strong>
+          <small>{periodText(l)}</small>
+        </>
+      ) : (
+        <>
+          <strong>{l.title}</strong>
+          {l.variant && l.variant !== 'Через рассаду' && l.variant !== 'Прямой посев' && (
+            <span> · {l.variant}</span>
+          )}
+          <small>
+            {periodText(l)}
+            {l.condition && <> · {l.condition}</>}
+          </small>
+        </>
+      )}
+    </>
+  )
+}
+
 function PeriodRows({
   rows,
   selected,
   calendar,
+  jump,
 }: {
   rows: CalendarLayer[]
   selected?: string
   calendar?: Calendar
+  jump?: Jump
 }) {
   return (
     <ul className="period-list">
       {rows.map((l, i) => (
-        <li key={i} data-selected={(selected && l.start <= selected && selected <= l.end) || undefined}>
-          {l.kind === 'harvest' && l.title === groups.harvest.label ? (
-            <>
-              <strong>{variantLabel(l) ?? periodText(l)}</strong>
-              {l.variant && <small>{periodText(l)}</small>}
-              {l.condition && <small>{l.condition}</small>}
-            </>
-          ) : l.kind === 'care' && l.title === groups.care.label && l.condition && !l.variant ? (
-            <>
-              <strong>{l.condition}</strong>
-              <small>{periodText(l)}</small>
-            </>
+        <li key={i} data-selected={(selected && covers(l, selected)) || undefined}>
+          {jump ? (
+            <button
+              className="period-jump"
+              type="button"
+              onClick={() => jump(l.start)}
+              aria-description="Показать срок в календаре"
+            >
+              <span>
+                <PeriodLabel row={l} />
+              </span>
+              <ArrowUpRight size={17} />
+            </button>
           ) : (
-            <>
-              <strong>{l.title}</strong>
-              {l.variant && l.variant !== 'Через рассаду' && l.variant !== 'Прямой посев' && (
-                <span> · {l.variant}</span>
-              )}
-              <small>
-                {periodText(l)}
-                {l.condition && <> · {l.condition}</>}
-              </small>
-            </>
+            <PeriodLabel row={l} />
           )}
           {calendar && l.issue_id && <IssueMaterial calendar={calendar} id={l.issue_id} />}
         </li>
@@ -191,7 +228,7 @@ function PeriodRows({
   )
 }
 
-function Care({ rows, calendar }: { rows: CalendarLayer[]; calendar: Calendar }) {
+function Care({ rows, calendar, jump }: { rows: CalendarLayer[]; calendar: Calendar; jump?: Jump }) {
   const [open, setOpen] = useState(false)
   return (
     <div className="care-info">
@@ -207,7 +244,7 @@ function Care({ rows, calendar }: { rows: CalendarLayer[]; calendar: Calendar })
         Уход и подкормки
         <ChevronDown size={16} />
       </button>
-      {open && <PeriodRows rows={rows} />}
+      {open && <PeriodRows rows={rows} jump={jump} />}
     </div>
   )
 }
@@ -413,6 +450,57 @@ export function MonthSheet({
   )
 }
 
+type ShowWork = (date: string, reveal?: LayerKind[]) => void
+
+function WorkLink({
+  calendar,
+  date,
+  layers,
+  hidden,
+  showWork,
+  dayOnly,
+}: {
+  calendar: Calendar
+  date: string
+  layers: Layers
+  hidden: CalendarLayer[]
+  showWork: ShowWork
+  dayOnly: boolean
+}) {
+  const rows = calendar.layers.filter((row) => row.year_offset === 0 && layers[row.kind])
+  if (hidden.length || !rows.length) {
+    return (
+      <button
+        className="flat work-link"
+        onClick={() => showWork(date, hidden.length ? hidden.map((row) => row.kind) : groupOrder)}
+      >
+        {hidden.length
+          ? dayOnly
+            ? 'Показать метки этого дня'
+            : 'Показать метки этого месяца'
+          : 'Показать все метки работ'}
+        <ChevronRight size={16} />
+      </button>
+    )
+  }
+  // Prefer upcoming work. In late autumn and winter, offer the latest
+  // past period within this year without inventing a date in the next one.
+  const next = rows.filter((row) => row.start > date).sort((a, b) => a.start.localeCompare(b.start))[0]
+  const target = next ?? rows.sort((a, b) => b.end.localeCompare(a.end))[0]
+  const { Icon } = groups[target.kind]
+  return (
+    <button className="work-link period-jump" onClick={() => showWork(next ? target.start : target.end)}>
+      <Icon size={20} />
+      <span>
+        <small>{next ? 'Дальше по календарю' : 'Ранее в этом году'}</small>
+        <strong>{target.title}</strong>
+        <small>{periodText(target)}</small>
+      </span>
+      <ChevronRight size={18} />
+    </button>
+  )
+}
+
 export function ReferencePlan({
   calendar,
   date,
@@ -420,6 +508,7 @@ export function ReferencePlan({
   dayOnly = false,
   dateInTitle = false,
   showMonth,
+  showWork,
 }: {
   calendar: Calendar
   date: string
@@ -427,11 +516,16 @@ export function ReferencePlan({
   dayOnly?: boolean
   dateInTitle?: boolean
   showMonth?: () => void
+  showWork?: ShowWork
 }) {
   const month = monthOf(date)
   const rows = rowsForMonth(calendar, month).filter((l) => !dayOnly || covers(l, date))
   const active = rows.filter((l) => layers[l.kind])
   const withoutDates = undatedIssues(calendar)
+  const jump =
+    !dayOnly && showWork
+      ? (start: string) => showWork(monthOf(start) < month ? stamp(month) : start)
+      : undefined
   return (
     <section className="card reference" key={dayOnly ? date : month} aria-label="Справочный календарь">
       <div className="plan-title">
@@ -458,10 +552,20 @@ export function ReferencePlan({
             : 'На этот период в календаре нет событий.'}
         </p>
       )}
+      {!active.length && showWork && (
+        <WorkLink
+          calendar={calendar}
+          date={date}
+          layers={layers}
+          hidden={rows}
+          dayOnly={dayOnly}
+          showWork={showWork}
+        />
+      )}
       {groupOrder.map((kind) => {
         const entries = active.filter((l) => l.kind === kind)
         if (!entries.length) return null
-        if (kind === 'care') return <Care key={kind} calendar={calendar} rows={entries} />
+        if (kind === 'care') return <Care key={kind} calendar={calendar} rows={entries} jump={jump} />
         const { Icon, label } = groups[kind]
         return (
           <div key={kind} className={'reference-group reference-' + kind}>
@@ -469,7 +573,12 @@ export function ReferencePlan({
               <Icon size={16} />
               {label}
             </h4>
-            <PeriodRows calendar={calendar} rows={entries} selected={dayOnly ? undefined : date} />
+            <PeriodRows
+              calendar={calendar}
+              jump={jump}
+              rows={entries}
+              selected={dayOnly ? undefined : date}
+            />
           </div>
         )
       })}

@@ -597,7 +597,7 @@ export function Grid({
           )
         })}
       </div>
-      {(!weeks || !layers.risk || !hasWeeks) && (
+      {(!weeks || !layers.risk || !hasWeeks) && (!historical || weeks || visibleKinds.length > 0) && (
         <div className="legend">
           {referenceMode
             ? !weeks

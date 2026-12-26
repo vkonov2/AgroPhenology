@@ -937,3 +937,64 @@ aside :is(.period-title, .plan-title h3):focus-visible {
     line-height: 1.26;
   }
 }
+
+.period-jump {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  min-height: 46px;
+  width: 100%;
+  text-align: left;
+  justify-content: space-between;
+  overflow-wrap: anywhere;
+  border-radius: 12px;
+  color: var(--ink);
+  background: var(--tile);
+  font-weight: 460;
+  font-size: 15px;
+  line-height: 1.32;
+}
+.period-jump > span {
+  flex: 1;
+  min-width: 0;
+}
+.period-jump svg {
+  color: var(--green);
+}
+.period-jump :is(small, strong) {
+  display: block;
+}
+.period-jump small {
+  font-size: 14px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+.period-jump strong {
+  font-weight: 620;
+}
+.period-list .period-jump strong {
+  display: inline;
+}
+.work-link {
+  min-height: 44px;
+  margin-top: 12px;
+  color: var(--green);
+  text-align: left;
+  gap: 9px;
+}
+.work-link.period-jump {
+  padding: 12px;
+}
+.work-link strong {
+  font-size: 16px;
+  margin-block: 3px;
+}
+@media (hover: hover) {
+  .period-jump:hover {
+    background: color-mix(in srgb, var(--tile), var(--green) 8%);
+  }
+  .period-jump:hover svg:last-child {
+    transform: translate(1px, -1px);
+  }
+}
