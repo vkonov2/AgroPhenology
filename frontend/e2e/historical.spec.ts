@@ -9,7 +9,8 @@ import {
   choose,
   details,
   mobileViewport,
-  month,
+  goMonth,
+  expectMonth,
   observe,
   start,
   submit,
@@ -221,7 +222,7 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await expect(page.locator('.flowering-note')).toBeInViewport({ ratio: 1 })
     await expect(page.locator('.flowering-note')).toContainText('только во время цветения')
     await expect(page.locator('.interest h3')).toBeInViewport({ ratio: 1 })
-    await month(page).selectOption('5')
+    await goMonth(page, 5)
     await expect(page.locator('.dates .week')).toHaveCount(6)
     await page.locator('.open-week').click()
     await expect(page.locator('dialog[open]')).toHaveCount(1)
@@ -230,7 +231,7 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await page.setViewportSize(phone)
     await expect(page.locator('.calendar-column .interest')).toHaveCount(1)
     await expect(page.locator('dialog[open]')).toHaveCount(0)
-    await expect(month(page)).toHaveValue('5')
+    await expectMonth(page, 5)
   })
 
   for (const [title, crop, model, disease] of [
@@ -274,7 +275,7 @@ if (process.env.DACHA_HISTORICAL === '1') {
   test('История • одна модель и разные архивы, смена точки на карте, восстановление', async ({ page }) => {
     const log = observe(page)
     await start(page)
-    await expect(month(page)).toHaveValue('5')
+    await expectMonth(page, 5)
     await expect(page.getByRole('heading', { level: 2, name: 'Май', exact: true })).toBeVisible()
     await expect(page.locator('[data-date="2027-05-01"]')).toHaveAttribute('aria-pressed', 'true')
     const a = await result(page, true)
@@ -312,7 +313,7 @@ if (process.env.DACHA_HISTORICAL === '1') {
   test('Сравнение сохраняет даже зимнюю дату и ведёт к сигналу заявленного уровня', async ({ page }) => {
     await start(page)
     await result(page)
-    await month(page).selectOption('1')
+    await goMonth(page, 1)
     await change(page, 'place', 'Казань')
     const request = page.waitForResponse((response) => response.url().endsWith(api + 'forecast'))
     await calculate(page).click()
@@ -320,7 +321,7 @@ if (process.env.DACHA_HISTORICAL === '1') {
     const first = f.weeks.find((w) => w.level === 'recurring')!
     expect(f.weeks.some((w) => w.level === 'rare' && w.start < first.start)).toBe(true)
     await expect(details(page)).toContainText('Вне периода расчёта')
-    await expect(month(page)).toHaveValue('1')
+    await expectMonth(page, 1)
     await expect(page.locator('.next')).toContainText('Первый повторяющийся сигнал')
     await page.reload()
     await page.locator('.signal-link').press('Enter')
@@ -334,7 +335,7 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await choose(page, 'place', 'Долгопрудный')
     await submit(page).click()
     const f = await result(page)
-    await month(page).selectOption('7')
+    await goMonth(page, 7)
     const selected = page.locator('[data-date="2027-07-12"]')
     await selected.click()
     const labels = page.getByRole('checkbox', { name: 'Стадии роста' })
@@ -377,7 +378,7 @@ if (process.env.DACHA_HISTORICAL === '1') {
     const key = page.locator('.month-key')
     await expect(key).toBeVisible()
     await expect(key).toContainText('Посадка')
-    await month(page).selectOption('7')
+    await goMonth(page, 7)
     await expect(key).toContainText('Стадии роста')
     await expect(key).not.toContainText('Посадка')
     const stages = page.locator('.date-markers i.development')
@@ -402,7 +403,7 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await page.setViewportSize({ width: 360, height: 740 })
     await start(page, 'Яблоня')
     await result(page)
-    await month(page).selectOption('9')
+    await goMonth(page, 9)
     const edge = page.locator('[data-week="2027-09-13"]')
     await expect(edge).toContainText('Только 13–18 сентября')
     await expect(edge).toHaveAccessibleName(/Только 13–18 сентября.*4 из 4 сезонов/)
@@ -420,7 +421,7 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await expect(page.locator('.season-marks [data-selected]')).toHaveCount(1)
     await expect(details(page)).toContainText('В расчёт вошли 4 из 5 сезонов')
     await page.keyboard.press('Escape')
-    await month(page).selectOption('10')
+    await goMonth(page, 10)
     await expect(page.locator('.grid-card')).toContainText('Вне периода расчёта')
     await expect(page.locator('.grid-card')).not.toContainText('Недостаточно данных')
     await expect(page.locator('.season-marks i')).toHaveCount(30)
@@ -436,7 +437,7 @@ if (process.env.DACHA_HISTORICAL === '1') {
     const log = observe(page)
     await start(page)
     await result(page)
-    await month(page).selectOption('5')
+    await goMonth(page, 5)
     await page.locator('[data-date="2027-05-24"]').click()
     await expect(details(page)).toContainText('Вне периода расчёта')
     await expect(page.locator('.season-marks [data-selected]')).toHaveCount(0)
@@ -483,7 +484,7 @@ if (process.env.DACHA_HISTORICAL === '1') {
       await page.evaluate(() => window.dispatchEvent(new Event('afterprint')))
       await expect(sheet).toHaveCount(0)
     }
-    await month(page).selectOption('7')
+    await goMonth(page, 7)
     await print()
     await expect(sheet.locator('h1')).toContainText('Июль 2027')
     await expect(sheet.locator('.paper-signal')).toHaveCount(0)
@@ -491,7 +492,7 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await close()
     expect(log.forPath('forecast')).toHaveLength(0)
     await result(page)
-    await month(page).selectOption('5')
+    await goMonth(page, 5)
     await page.getByRole('checkbox', { name: 'Стадии роста' }).uncheck()
     await print()
     await expect(sheet).toContainText('Фитофтороз картофеля')
@@ -502,15 +503,15 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await expect(sheet.locator('.paper-mark.development')).toHaveCount(0)
     await expect(sheet.locator('.paper-day-marks .planting')).toHaveCount(15)
     await close()
-    await expect(month(page)).toHaveValue('5')
-    await month(page).selectOption('8')
+    await expectMonth(page, 5)
+    await goMonth(page, 8)
     await print()
     const weeks = sheet.locator('tbody .paper-signal')
     await expect(weeks.first()).toContainText('26 июля – 1 августа')
     await expect(weeks.last()).toContainText('30 августа – 5 сентября')
     await expect(sheet.locator('.paper-day-marks .harvest')).toHaveCount(12)
     await close()
-    await expect(month(page)).toHaveValue('8')
+    await expectMonth(page, 8)
     await expect(page.getByRole('checkbox', { name: 'Стадии роста' })).not.toBeChecked()
     await page.getByRole('checkbox', { name: 'Полосы риска' }).uncheck()
     await print()
@@ -531,7 +532,7 @@ if (process.env.DACHA_HISTORICAL === '1') {
       const f = await result(page)
       const frequent = f.weeks.filter((w) => w.level === 'frequent')
       expect(frequent.length).toBeGreaterThan(0)
-      await month(page).selectOption('7')
+      await goMonth(page, 7)
       await page.locator('[data-date="2027-07-12"]').click()
       await button(page, 'Весь сезон').press('Enter')
       const title = page.getByRole('heading', { name: 'Недели сезона' })
@@ -610,7 +611,7 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await start(page, 'Яблоня')
     await scan()
     await result(page)
-    await month(page).selectOption('9')
+    await goMonth(page, 9)
     await scan()
     await button(page, 'Вечерняя тема').click()
     await expect(button(page, 'Вечерняя тема')).toHaveAttribute('aria-pressed', 'true')
@@ -631,7 +632,7 @@ if (process.env.DACHA_HISTORICAL === '1') {
         const previous = button(page, 'Предыдущая неделя')
         const next = button(page, 'Следующая неделя')
         const card = page.locator(width < 960 ? 'dialog.sheet' : 'aside .details')
-        await month(page).selectOption('7')
+        await goMonth(page, 7)
         await page.locator('[data-date="2027-07-29"]').click()
         await expect(card).toContainText('26 июля – 1 августа')
         await next.press('Enter')
@@ -644,7 +645,7 @@ if (process.env.DACHA_HISTORICAL === '1') {
           await page.keyboard.press('Escape')
           await expect(page.locator('[data-date="2027-07-29"]')).toBeFocused()
         }
-        await month(page).selectOption('9')
+        await goMonth(page, 9)
         await page.locator('[data-date="2027-09-12"]').click()
         await next.click()
         await expect(card).toContainText('13–18 сентября')
@@ -672,7 +673,7 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await page.setViewportSize({ width: 390, height: 844 })
     await start(page, 'Яблоня')
     await result(page)
-    await month(page).selectOption('8')
+    await goMonth(page, 8)
     await page.locator('[data-date="2027-08-31"]').click()
     const arrow = button(page, 'Следующая неделя')
     const first = (await arrow.boundingBox())!
@@ -683,7 +684,7 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await expect(page.locator('dialog.sheet')).toContainText('13–18 сентября')
     await page.keyboard.press('Escape')
     await page.setViewportSize({ width: 960, height: 540 })
-    await month(page).selectOption('8')
+    await goMonth(page, 8)
     const aug = page.locator('[data-date="2027-08-31"]')
     await aug.click()
     await aug.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
@@ -720,7 +721,7 @@ if (process.env.DACHA_HISTORICAL === '1') {
       await choose(page, 'crop', 'Перец')
       await choose(page, 'place', 'Истра')
       await submit(page).click()
-      await month(page).selectOption('8')
+      await goMonth(page, 8)
       const card = page.locator(width < 960 ? 'dialog .reference' : 'aside .reference')
       await page.locator('[data-date="2027-08-18"]').press('Enter')
       await expect(card).toContainText('Фитофтороз')
@@ -748,7 +749,7 @@ if (process.env.DACHA_HISTORICAL === '1') {
   test('Справочные сроки отделены от расчёта по погоде района', async ({ page }) => {
     await start(page)
     await result(page)
-    await month(page).selectOption('7')
+    await goMonth(page, 7)
     await page.locator('[data-date="2027-07-12"]').click()
     const panel = details(page)
     const info = panel.getByRole('button', { name: /О сроках наблюдения · Фитофтороз/i })
@@ -791,7 +792,7 @@ if (process.env.DACHA_HISTORICAL === '1') {
       const recent = button(page, 'Недавние календари')
       await expect(recent).toHaveCount(0)
       const f = await result(page)
-      await month(page).selectOption('7')
+      await goMonth(page, 7)
       const day = page.locator('[data-date="2027-07-12"]')
       await day.click()
       if (width < 960) {
@@ -806,7 +807,7 @@ if (process.env.DACHA_HISTORICAL === '1') {
       await submit(page).click()
       await expect(page.locator('.pair')).toContainText('Перец')
       await expect(page.locator('.jump-list')).toHaveCount(0)
-      await month(page).selectOption('9')
+      await goMonth(page, 9)
       await button(page, 'Мне нужен расчёт для этой культуры').click()
       await recent.press('Enter')
       const dialog = page.getByRole('dialog')
@@ -824,7 +825,7 @@ if (process.env.DACHA_HISTORICAL === '1') {
       expect(log.forPath('forecast/' + f.forecast_id)).toHaveLength(1)
       await page.goBack()
       await expect(page.locator('.pair')).toContainText('Казань')
-      await expect(month(page)).toHaveValue('9')
+      await expectMonth(page, 9)
       await expect(page.locator('.reference-offer')).toContainText('Спасибо')
       await page.goForward()
       await expect(day).toHaveAttribute('aria-pressed', 'true')
@@ -916,12 +917,12 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await start(page)
     const previous = button(page, 'Назад')
     const next = button(page, 'Вперёд')
-    await month(page).selectOption('2')
+    await goMonth(page, 2)
     await previous.press('Enter')
     await expect(previous).toBeFocused()
     await expect(previous).toBeDisabled()
     await previous.press('Enter')
-    await expect(month(page)).toHaveValue('1')
+    await expectMonth(page, 1)
     const day = (md: string) => page.locator('[data-date="2027-' + md + '"]')
     await day('01-01').focus()
     for (const [key, md] of [
@@ -935,12 +936,12 @@ if (process.env.DACHA_HISTORICAL === '1') {
       await expect(day(md)).toBeFocused()
       await expect(day(md)).toHaveAttribute('aria-pressed', 'true')
     }
-    await month(page).selectOption('11')
+    await goMonth(page, 11)
     await next.press('Enter')
     await expect(next).toBeFocused()
     await expect(next).toBeDisabled()
     await next.press('Enter')
-    await expect(month(page)).toHaveValue('12')
+    await expectMonth(page, 12)
     await day('12-31').press('PageDown')
     await expect(day('12-31')).toBeFocused()
     expect(log.forPath('forecast')).toHaveLength(0)
@@ -954,7 +955,7 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await page.setViewportSize({ width: 1024, height: 650 })
     await start(page, 'Яблоня')
     await result(page)
-    await month(page).selectOption('7')
+    await goMonth(page, 7)
     const day = page.locator('[data-date="2027-07-12"]')
     await day.press('Enter')
     const heading = details(page).locator('.period-title')
@@ -977,7 +978,7 @@ if (process.env.DACHA_HISTORICAL === '1') {
     const log = observe(page)
     await start(page)
     await result(page)
-    await month(page).selectOption('7')
+    await goMonth(page, 7)
     const day = page.locator('[data-date="2027-07-12"]')
     await day.click()
     await change(page, 'place', 'Коломна')
@@ -1037,7 +1038,7 @@ if (process.env.DACHA_HISTORICAL === '1') {
         const box = (await plan.boundingBox())!
         expect((await page.locator('.reference-offer').boundingBox())!.y).toBeGreaterThan(box.y + box.height)
         expect((await page.locator('.interest').boundingBox())!.y).toBeGreaterThan(box.y + box.height)
-        await month(page).selectOption('1')
+        await goMonth(page, 1)
         const next = plan.locator('.work-link')
         await expect(next).toContainText('Посев на рассаду')
         await expect(next).toContainText('20 февраля – 10 марта')
@@ -1048,15 +1049,15 @@ if (process.env.DACHA_HISTORICAL === '1') {
         await expect(day('02-20')).toBeFocused()
         await expect(day('02-20')).toBeInViewport({ ratio: 1 })
         await expect(page.getByRole('dialog')).toHaveCount(0)
-        await month(page).selectOption('12')
+        await goMonth(page, 12)
         await expect(next).toContainText('Ранее в этом году')
         await next.click()
         await expect(page.locator('.day[aria-pressed=true] .date-markers')).toBeVisible()
-        await month(page).selectOption('8')
+        await goMonth(page, 8)
         await expect(plan.locator('.reference-harvest')).toContainText('конец июля – начало сентября')
         await plan.locator('.reference-harvest .period-jump').click()
         await expect(day('08-01')).toBeFocused()
-        await month(page).selectOption('2')
+        await goMonth(page, 2)
         if (width < 960) await button(page, 'Метки').click()
         await page.getByRole('checkbox', { name: 'Посев и посадка' }).uncheck()
         await page.getByRole('checkbox', { name: 'Сбор урожая' }).uncheck()
@@ -1093,7 +1094,7 @@ if (process.env.DACHA_HISTORICAL === '1') {
             await button(p, 'Пока нет').click()
             await expect(p.locator('.interest')).toContainText('Ответ сохранён')
             await change(p, 'crop', 'Яблоня')
-            await month(p).selectOption('8')
+            await goMonth(p, 8)
             await expect(button(p, 'Недавние календари')).toBeVisible()
             return log
           }),
@@ -1104,7 +1105,7 @@ if (process.env.DACHA_HISTORICAL === '1') {
           new Promise<void>((resolve) => setTimeout(resolve, Math.max(0, at + offset - Date.now())))
         console.log('Два визита с сохранённым расчётом. Ждём по часам сервера.')
         await waitUntil(ttl * 0.6)
-        await month(active).selectOption('9')
+        await goMonth(active, 9)
         await waitUntil(ttl + (lifetime === 1 ? 6000 : 60_000))
         console.log(
           Math.round((Date.now() - at) / 1000),
@@ -1115,7 +1116,7 @@ if (process.env.DACHA_HISTORICAL === '1') {
         await expect(button(idle, 'Недавние календари')).toHaveCount(0)
         await expect(idle.locator('.interest,.jump-list')).toHaveCount(0)
         await expect(active.locator('.expiry')).toHaveCount(0)
-        await expect(month(active)).toHaveValue('9')
+        await expectMonth(active, 9)
         await button(active, 'Недавние календари').click()
         await active.locator('.recent-choice').click()
         await expect(active.locator('.interest')).toContainText('Пока нет')
@@ -1144,12 +1145,12 @@ if (process.env.DACHA_HISTORICAL === '1') {
         await expect(retry).toBeVisible()
         await expect(page.locator('.get-risk')).toContainText('Календарём можно пользоваться')
         await expect(page.locator('.interest,.jump-list,.inspection,.band')).toHaveCount(0)
-        await month(page).selectOption('8')
+        await goMonth(page, 8)
         if (width < 960) await button(page, 'Метки').click()
         const layer = page.getByRole('checkbox', { name: 'Стадии роста' })
         await layer.uncheck()
         await page.reload()
-        await expect(month(page)).toHaveValue('8')
+        await expectMonth(page, 8)
         await retry.press('Enter')
         await expect(page.locator('.jump-list')).toBeVisible()
         if (width < 960) await button(page, 'Метки').click()
@@ -1215,4 +1216,131 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await expect(page.locator('.pair h1')).toHaveText('Яблоня')
     await expect(page.locator('.interest,.jump-list,.band')).toHaveCount(0)
   })
+  for (const [width, height] of [
+    [320, 568],
+    [390, 844],
+    [667, 375],
+    [1280, 800],
+  ]) {
+    test('Выбор месяца • обзор года, фильтры, клавиатура и возврат · ' + width, async ({ page }) => {
+      const log = observe(page)
+      await page.setViewportSize({ width, height })
+      await page.goto('/')
+      await choose(page, 'crop', 'Перец')
+      await choose(page, 'place', 'Истра')
+      await submit(page).click()
+      const trigger = button(page, /Выбрать месяц/)
+      await trigger.press('Enter')
+      const dialog = page.getByRole('dialog', { name: 'Выберите месяц' })
+      const tile = (n: number) => dialog.locator('[data-month="' + n + '"]')
+      await expect(dialog.locator('[data-month]')).toHaveCount(12)
+      await expect(tile(2)).toBeFocused()
+      await expect(tile(2)).toHaveAttribute('aria-pressed', 'true')
+      await expect(tile(2)).toHaveAccessibleDescription(/Посев и посадка/)
+      await expect(tile(1).locator('i')).toHaveCount(0)
+      await expect(tile(2).locator('.planting')).toHaveCount(1)
+      await expect(dialog.locator('small')).toHaveCount(0)
+      await expect(dialog.locator('.month-tiles')).toBeVisible()
+      expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
+      await page.keyboard.press('End')
+      await expect(tile(12)).toBeFocused()
+      await page.keyboard.press('Escape')
+      await expect(trigger).toBeFocused()
+      await expectMonth(page, 2)
+      await trigger.click()
+      await page.keyboard.press('ArrowDown')
+      const down = height === 375 ? 6 : 5
+      await expect(tile(down)).toBeFocused()
+      await page.keyboard.press('Enter')
+      await expectMonth(page, down)
+      await expect(trigger).toBeFocused()
+      if (width < 960) await button(page, 'Метки').click()
+      await page.getByRole('checkbox', { name: 'Посев и посадка' }).uncheck()
+      await trigger.click()
+      await expect(tile(2).locator('i')).toHaveCount(0)
+      await expect(tile(8).locator('.harvest')).toHaveCount(1)
+      await page.keyboard.press('Escape')
+      await goMonth(page, 1)
+      await expect(page.locator('[data-date="2027-01-01"]')).toHaveAttribute('aria-pressed', 'true')
+      await simpleCopy(page)
+      expect(log.forPath('forecast')).toHaveLength(0)
+      expect(log.events()).not.toContain('week_open')
+    })
+  }
+  test('Выбор месяца • сигналы после расчёта учитывают границы и выключение слоя', async ({ page }) => {
+    const log = observe(page)
+    await start(page)
+    await result(page)
+    const trigger = button(page, /Выбрать месяц/)
+    await trigger.click()
+    const tile = (n: number) => page.locator('.month-tiles [data-month="' + n + '"]')
+    await expect(tile(4)).toContainText('Вне расчёта')
+    await expect(tile(7)).toContainText('Есть сигнал')
+    await expect(tile(10)).toContainText('Вне расчёта')
+    await tile(7).click()
+    await page.getByRole('checkbox', { name: 'Полосы риска' }).uncheck()
+    await trigger.click()
+    await expect(page.locator('.month-tiles small')).toHaveCount(0)
+    await expect(page.locator('.month-guide')).toContainText('Посадка')
+    await page.keyboard.press('Escape')
+    await expectMonth(page, 7)
+    expect(log.forPath('forecast')).toHaveLength(1)
+    expect(log.events()).not.toContain('week_open')
+  })
+  // An opt-in cross-check against the dates rendered in each of 168 months.
+  if (process.env.DACHA_YEAR_MATRIX === '1') {
+    test('Год и сетка • 14 культур × 12 месяцев, сохранение выбора и границы расчёта', async ({ page }) => {
+      test.setTimeout(300_000)
+      const log = observe(page)
+      await page.goto('/')
+      await page.setViewportSize({ width: 390, height: 844 })
+      const crops: { title: string; forecast_available: boolean }[] = await (
+        await page.request.get(api + 'crops')
+      ).json()
+      expect(crops).toHaveLength(14)
+      for (const [index, c] of crops.entries()) {
+        if (index) await button(page, 'Изменить').click()
+        await choose(page, 'crop', c.title)
+        if (!index) await choose(page, 'place', 'Истра')
+        await submit(page).click()
+        await expect(page.locator('.pair h1')).toHaveText(c.title)
+        if (c.forecast_available) {
+          await calculate(page).click()
+          await expect(page.locator('.jump-list')).toBeVisible()
+        }
+        for (let n = 1; n <= 12; n++) {
+          await button(page, /Выбрать месяц/).click()
+          const option = page.locator('.month-tiles [data-month="' + n + '"]')
+          const year = await option.evaluate((el) => ({
+            marks: [...el.querySelectorAll('i')].map((i) => i.className).sort(),
+            weather: el.querySelector('small')?.textContent || '',
+          }))
+          await option.click()
+          await expectMonth(page, n)
+          const rendered = await page.locator('.dates').evaluate((el) => ({
+            marks: [...new Set([...el.querySelectorAll('.date-markers i')].map((i) => i.className))].sort(),
+            days: el.querySelectorAll('[data-date]').length,
+            signal: !!el.querySelector('.band.frequent,.band.recurring,.band.rare'),
+            missing: !!el.querySelector('.band.insufficient'),
+            available: !!el.querySelector('.band'),
+          }))
+          const label = c.title + ' ' + n
+          expect(rendered.days, label).toBe(new Date(2027, n, 0).getDate())
+          expect(year.marks, label).toEqual(rendered.marks)
+          const weather = !c.forecast_available
+            ? ''
+            : rendered.signal
+              ? 'Есть сигнал'
+              : rendered.missing
+                ? 'Мало данных'
+                : rendered.available
+                  ? 'Без сигнала'
+                  : 'Вне расчёта'
+          expect(year.weather, label).toBe(weather)
+        }
+      }
+      expect(log.forPath('forecast')).toHaveLength(6)
+      expect(log.events()).not.toContain('week_open')
+    })
+  }
 }

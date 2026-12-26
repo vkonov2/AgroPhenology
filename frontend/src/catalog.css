@@ -295,33 +295,33 @@
   background: var(--tile);
   border-color: var(--line);
 }
-.detailed-calendar {
+:is(.detailed-calendar, .month-index) {
   --plant: #33854d;
   --grow: #7657aa;
   --pick: #b16b04;
   --care: #186a9d;
   --watch: #b93857;
 }
-.evening .detailed-calendar {
+.evening :is(.detailed-calendar, .month-index) {
   --plant: #98d795;
   --grow: #d4adff;
   --pick: #ffce6f;
   --care: #7fc8ff;
   --watch: #ff97ad;
 }
-.detailed-calendar .planting {
+:is(.detailed-calendar, .month-index) .planting {
   --shade: var(--plant);
 }
-.detailed-calendar .development {
+:is(.detailed-calendar, .month-index) .development {
   --shade: var(--grow);
 }
-.detailed-calendar .harvest {
+:is(.detailed-calendar, .month-index) .harvest {
   --shade: var(--pick);
 }
-.detailed-calendar .care {
+:is(.detailed-calendar, .month-index) .care {
   --shade: var(--care);
 }
-.detailed-calendar .observation {
+:is(.detailed-calendar, .month-index) .observation {
   --shade: var(--watch);
 }
 .layer-list .layer input:checked + span svg:first-child {
@@ -346,25 +346,25 @@
   --symbol: clamp(6px, 1.8vw, 8px);
   pointer-events: none;
 }
-:is(.date-markers, .layer-switch) i {
+:is(.date-markers, .layer-switch, .month-index) i {
   width: var(--symbol, 9px);
   height: var(--symbol, 9px);
   flex: none;
   background: var(--shade);
   border-radius: 50%;
 }
-:is(.date-markers, .layer-switch) i.observation {
+:is(.date-markers, .layer-switch, .month-index) i.observation {
   border: 2px solid var(--shade);
   background: transparent;
 }
-:is(.date-markers, .layer-switch) i.harvest {
+:is(.date-markers, .layer-switch, .month-index) i.harvest {
   border-radius: 1px;
 }
-:is(.date-markers, .layer-switch) i.development {
+:is(.date-markers, .layer-switch, .month-index) i.development {
   border-radius: 1px;
   transform: rotate(45deg) scale(0.8);
 }
-:is(.date-markers, .layer-switch) i.care {
+:is(.date-markers, .layer-switch, .month-index) i.care {
   clip-path: polygon(50% 0, 100% 100%, 0 100%);
 }
 @media (min-width: 960px) {
@@ -1030,4 +1030,182 @@ aside :is(.period-title, .plan-title h3):focus-visible {
 }
 .season-condition {
   text-wrap: balance;
+}
+
+/* The year opens from the month itself, keeping the date grid in view. */
+.pick-month:has(.pick-period) {
+  padding: 0;
+}
+.pick-period {
+  padding-inline: 10px 7px;
+  min-height: 42px;
+  gap: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  border-radius: 12px;
+}
+.pick-month:has(.pick-period):focus-within {
+  outline: none;
+}
+.month-index {
+  display: grid;
+  gap: 15px;
+}
+.month-index p {
+  font-size: 15px;
+  color: var(--muted);
+}
+.month-index .month-note {
+  font-size: 14px;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+.month-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+}
+.month-tiles button {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  align-content: center;
+  gap: 7px;
+  min-width: 0;
+  min-height: 66px;
+  padding: 11px 3px;
+  border: 1px solid var(--line);
+  background: var(--tile);
+  border-radius: 16px;
+  overflow-wrap: anywhere;
+  color: var(--forest);
+  font-size: clamp(14px, 4vw, 16px);
+  line-height: 1.2;
+  transition:
+    border-color 0.15s,
+    background-color 0.15s,
+    transform 0.15s;
+}
+.month-tiles strong {
+  font-weight: 620;
+}
+.month-tiles button[aria-pressed='true'] {
+  border-color: var(--green);
+  box-shadow: inset 0 0 0 1px var(--green);
+  background-color: color-mix(in srgb, var(--surface), var(--green) 12%);
+}
+.month-tiles button:focus-visible {
+  outline-offset: 1px;
+}
+.month-tiles small {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 480;
+}
+.month-tiles small[data-signal] {
+  color: #894000;
+  font-weight: 640;
+}
+.evening .month-tiles small[data-signal] {
+  color: #ffd098;
+}
+.month-index :is(.work-marks, .month-guide, .month-guide span) {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--muted);
+}
+.month-index .work-marks {
+  height: 12px;
+  --symbol: 8px;
+}
+.month-index .month-guide {
+  font-size: 14px;
+  flex-wrap: wrap;
+  gap: 6px 15px;
+}
+@media (hover: hover) {
+  .month-tiles button:hover {
+    border-color: var(--green);
+    transform: translateY(-1px);
+  }
+}
+@media (max-width: 385px), (max-height: 670px) {
+  .month-tiles {
+    gap: 6px;
+  }
+  .month-index {
+    gap: 10px;
+  }
+  .month-tiles button {
+    padding: 8px 1px;
+    min-height: 56px;
+    gap: 5px;
+    border-radius: 12px;
+  }
+  .month-tiles .work-marks {
+    --symbol: 7px;
+    gap: 5px;
+  }
+  .month-tiles small {
+    font-size: 11.5px;
+  }
+  .month-index .month-guide {
+    font-size: 13px;
+    gap: 4px 11px;
+  }
+  .month-index .month-note {
+    font-size: 13px;
+  }
+}
+@media (max-width: 350px) {
+  .modal-inner:has(.month-index) {
+    padding-inline: 13px;
+  }
+  .month-tiles small svg {
+    display: none;
+  }
+}
+@media (max-height: 500px) and (min-width: 520px) {
+  .month-tiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .month-index {
+    gap: 9px;
+  }
+}
+@media (max-height: 500px) {
+  .modal-inner:has(.month-index) .modal-head {
+    position: sticky;
+    top: 0;
+    padding-block: 6px;
+    z-index: 1;
+  }
+  .month-tiles button {
+    scroll-margin-block: 65px 6px;
+  }
+}
+
+@media (min-width: 960px) {
+  .month-site {
+    display: none;
+  }
+}
+@media (max-height: 605px) {
+  .modal-inner:has(.month-index) .modal-head {
+    padding-block: 7px;
+  }
+  .modal-inner:has(.month-index) {
+    padding-bottom: 12px;
+  }
+  .month-tiles button {
+    padding-block: 6px;
+    gap: 4px;
+  }
+  .month-index {
+    gap: 8px;
+  }
 }

@@ -772,7 +772,7 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
         <div className="calendar-column" data-results={historical && forecast ? 'risk' : undefined}>
           <Grid
             historical={historical}
-            siteLabel={small && historical ? crop.title + ' · ' + place : undefined}
+            siteLabel={historical ? [crop.title, place].filter(Boolean).join(' · ') : undefined}
             reference={calendar.layers}
             available={available}
             weekAction={historical && weekAction}

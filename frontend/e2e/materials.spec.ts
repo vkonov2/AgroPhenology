@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { api, band, calculate, date, details, month, observe, start } from './garden'
+import { api, band, calculate, date, details, goMonth, observe, start } from './garden'
 
 if (process.env.DACHA_MATERIALS === '1') {
   test.beforeEach(async ({ page, context, baseURL }) => {
@@ -26,7 +26,7 @@ if (process.env.DACHA_MATERIALS === '1') {
       await start(page)
       await calculate(page).click()
       await expect(page.locator('.interest')).toBeVisible()
-      await month(page).selectOption('7')
+      await goMonth(page, 7)
       await band(page, '07-12').click()
       const panel = details(page)
       const advice = panel.getByRole('button', { name: 'Показать профилактику' })
@@ -101,7 +101,7 @@ if (process.env.DACHA_MATERIALS === '1') {
   test('Справочная карточка до расчёта без привязки к неделе и препарату', async ({ page }) => {
     const log = observe(page)
     await start(page)
-    await month(page).selectOption('7')
+    await goMonth(page, 7)
     const ref = page.locator('.reference')
     await ref.getByRole('button', { name: /О проблеме · Фитофтороз/i }).click()
     await expect(ref.locator('.material-copy')).toContainText('[ТЕСТ]')

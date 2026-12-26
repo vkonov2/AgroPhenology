@@ -22,6 +22,24 @@ export const mobileViewport = process.env.PW_ENGINE !== 'firefox'
 export const crop = (p: Page) => p.getByRole('combobox', { name: /Что выращиваете/ })
 export const place = (p: Page) => p.getByRole('combobox', { name: /Где находится участок/ })
 export const month = (p: Page) => p.getByRole('combobox', { name: 'Месяц' })
+const monthNames = 'Январь Февраль Март Апрель Май Июнь Июль Август Сентябрь Октябрь Ноябрь Декабрь'.split(
+  ' ',
+)
+export async function goMonth(p: Page, n: number) {
+  const box = p.locator('.pick-month')
+  await box.waitFor()
+  if (await box.locator('select').count()) return void (await month(p).selectOption(String(n)))
+  await box.getByRole('button').click()
+  await p
+    .getByRole('dialog', { name: 'Выберите месяц' })
+    .getByRole('button', { name: monthNames[n - 1], exact: true })
+    .click()
+  await expectMonth(p, n)
+}
+export async function expectMonth(p: Page, n: number) {
+  await expect(p.locator('.pick-month h2')).toHaveText(monthNames[n - 1])
+}
+
 export const button = (p: Page, name: string | RegExp) =>
   p.getByRole('button', { name, exact: typeof name === 'string' })
 export const layer = (p: Page, name: string) => p.getByRole('checkbox', { name, exact: true })

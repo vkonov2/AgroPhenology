@@ -6,7 +6,8 @@ import {
   checkPublicCopy,
   choose,
   crop,
-  month,
+  goMonth,
+  expectMonth,
   observe,
   place,
   submit,
@@ -89,13 +90,13 @@ test('Назад и вперёд открывают именно свой кал
   await choose(page, 'crop', 'Перец')
   await choose(page, 'place', 'Истра')
   await submit(page).click()
-  await month(page).selectOption('8')
+  await goMonth(page, 8)
   await page.locator('[data-date="2027-08-22"]').click()
   await page.locator('.brand').click()
   await choose(page, 'crop', 'Слива')
   await choose(page, 'place', 'Казань')
   await submit(page).click()
-  await month(page).selectOption('9')
+  await goMonth(page, 9)
   await page.goBack()
   await expect(crop(page)).toHaveValue('Слива')
   await page.goBack()
@@ -107,7 +108,7 @@ test('Назад и вперёд открывают именно свой кал
   await page.goForward()
   await expect(page.locator('.pair')).toContainText('Слива')
   await expect(page.locator('.pair')).toContainText('Казань')
-  await expect(month(page)).toHaveValue('9')
+  await expectMonth(page, 9)
   expect(log.forPath('forecast')).toHaveLength(0)
 })
 
@@ -189,7 +190,7 @@ for (const width of [360, 768, 1440]) {
     await submit(page).press('Enter')
     await expect(page.locator('.season-plan')).toContainText('20 февраля – 10 марта')
     await expect(page.locator('.pair')).toContainText('Москва')
-    await expect(page.getByLabel('Месяц', { exact: true })).toHaveValue('2')
+    await expectMonth(page, 2)
     await page.locator('[data-date="2027-02-20"]').press('Enter')
     await expect(page.locator(width < 960 ? 'dialog .reference' : '.reference')).toContainText(
       'Посев на рассаду',

@@ -17,7 +17,7 @@ import type { Week, Period } from './api'
 import type { CalendarLayer } from './catalog'
 import { groups, groupOrder } from './Reference'
 import type { Layers } from './session'
-import { DemoBadge, canAnimate } from './shared'
+import { DemoBadge, canAnimate, Dialog, openDialogFrom } from './shared'
 import {
   covers,
   dayOf,
@@ -38,6 +38,146 @@ import {
 const kinds = { planting: Sprout, harvest: ShoppingBasket, risk: AlertCircle, prevention: Eye }
 const labels = { planting: 'Посадка', harvest: 'Сбор', risk: 'Риск', prevention: 'Профилактика' }
 const abbreviations = ['Янв', 'Фев', 'Мар', 'Апр', 'Май', 'Июн', 'Июл', 'Авг', 'Сен', 'Окт', 'Ноя', 'Дек']
+
+function yearSummary(work: (CalendarLayer | Period)[], weeks?: Week[], coverage?: Interval) {
+  return months.map((label, i) => {
+    const num = i + 1
+    const inMonth = (p: Interval) => monthOf(p.start) <= num && monthOf(p.end) >= num
+    const entries = work.filter(inMonth)
+    const kinds = groupOrder.filter((kind) => entries.some((e) => e.kind === kind))
+    const periods = weeks?.filter((week) => {
+      const part = withinSeason(week, coverage)
+      return part && inMonth(part)
+    })
+    const risk = !!periods?.some(signal)
+    const weather = !periods
+      ? ''
+      : !periods.length
+        ? 'Вне расчёта'
+        : risk
+          ? 'Есть сигнал'
+          : periods.some((w) => w.level === 'insufficient')
+            ? 'Мало данных'
+            : 'Без сигнала'
+    const title = [label + ' 2027', ...entries.map((e) => e.title), ...(risk ? ['Есть сигнал'] : [])].join(
+      ' · ',
+    )
+    return { num, label, kinds, weather, risk, title, withWork: entries.length > 0 }
+  })
+}
+
+function MonthPicker({
+  siteLabel,
+  floweringOnly,
+  year,
+  month,
+  move,
+}: {
+  year: ReturnType<typeof yearSummary>
+  siteLabel?: string
+  floweringOnly?: boolean
+  month: number
+  move: (num: number) => void
+}) {
+  const [open, show] = useState(false)
+  const tiles = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (!open) return
+    const active = tiles.current?.querySelector<HTMLButtonElement>('[aria-pressed=true]')
+    active?.focus({ preventScroll: true })
+    active?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+  }, [open])
+  const keys = groupOrder.filter((kind) => year.some((row) => row.kinds.includes(kind)))
+  function arrow(e: KeyboardEvent<HTMLButtonElement>, num: number) {
+    if (e.altKey || e.ctrlKey || e.metaKey || !tiles.current) return
+    const cols = getComputedStyle(tiles.current).gridTemplateColumns.split(' ').length
+    const target = (
+      {
+        ArrowUp: num - cols,
+        ArrowDown: num + cols,
+        ArrowLeft: num - 1,
+        ArrowRight: num + 1,
+        Home: 1,
+        End: 12,
+      } as Record<string, number>
+    )[e.key]
+    if (target === undefined) return
+    e.preventDefault()
+    const to = tiles.current.children[target - 1]
+    if (to instanceof HTMLButtonElement) to.focus()
+  }
+  return (
+    <>
+      <h2 aria-label={months[month - 1]}>
+        <button
+          type="button"
+          className="pick-period"
+          aria-label={'Выбрать месяц · ' + months[month - 1]}
+          aria-haspopup="dialog"
+          onClick={openDialogFrom(show)}
+        >
+          {months[month - 1]} <ChevronDown size={20} />
+        </button>
+      </h2>
+      {open && (
+        <Dialog title="Выберите месяц" onClose={() => show(false)}>
+          <div className="month-index">
+            <p className="ym-hide-content">{siteLabel} · 2027</p>
+            <div className="month-tiles" ref={tiles}>
+              {year.map(({ label, num, kinds, weather, risk }) => {
+                const description = kinds.map((k) => groups[k].label).join(', ') || 'Нет выбранных меток'
+                return (
+                  <button
+                    type="button"
+                    key={num}
+                    aria-pressed={num === month}
+                    data-month={num}
+                    aria-label={label}
+                    aria-description={description + (weather ? '. ' + weather : '')}
+                    onKeyDown={(e) => arrow(e, num)}
+                    onClick={() => {
+                      show(false)
+                      move(num)
+                    }}
+                  >
+                    <strong>{label}</strong>
+                    <span className="work-marks" aria-hidden>
+                      {kinds.length ? kinds.map((k) => <i key={k} className={k} />) : '—'}
+                    </span>
+                    {weather && (
+                      <small data-signal={risk || undefined}>
+                        {risk && <TriangleAlert size={12} />}
+                        {weather}
+                      </small>
+                    )}
+                  </button>
+                )
+              })}
+            </div>
+            {keys.length ? (
+              <div className="month-guide">
+                {keys.map((k) => (
+                  <span key={k}>
+                    <i className={k} aria-hidden />
+                    {groups[k].short}
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <p>Метки скрыты. Их можно включить в календаре.</p>
+            )}
+            {year.some((m) => m.risk) && (
+              <p className="month-note">
+                Откройте месяц с сигналом, чтобы выбрать неделю для осмотра.
+                {floweringOnly && ' Для земляники важны только недели цветения.'}
+              </p>
+            )}
+          </div>
+        </Dialog>
+      )}
+    </>
+  )
+}
 
 // Unlike the calendar grid, a season summary counts the week spanning two
 // months only once. Its Monday determines the group and the jump target.
@@ -216,6 +356,7 @@ export function Grid({
   )
   const visibleKinds = monthKinds.filter((kind) => layers[kind])
   const work = [...events, ...markers].filter((e) => layers[e.kind])
+  const year = yearSummary(work, layers.risk ? weeks : undefined, coverage)
   const move = (where: number) => {
     if (where < 1 || where > 12 || where === month) return
     setDirection(where > month ? 1 : -1)
@@ -264,17 +405,29 @@ export function Grid({
         <div className="month-name">
           <div className="month-title">
             <div className="pick-month">
-              <h2>
-                {months[month - 1]}
-                <ChevronDown size={20} />
-              </h2>
-              <select value={month} aria-label="Месяц" onChange={(e) => move(Number(e.target.value))}>
-                {months.map((m, i) => (
-                  <option key={m} value={i + 1}>
-                    {m}
-                  </option>
-                ))}
-              </select>
+              {historical ? (
+                <MonthPicker
+                  month={month}
+                  year={year}
+                  move={move}
+                  siteLabel={siteLabel}
+                  floweringOnly={floweringOnly}
+                />
+              ) : (
+                <>
+                  <h2>
+                    {months[month - 1]}
+                    <ChevronDown size={20} />
+                  </h2>
+                  <select value={month} aria-label="Месяц" onChange={(e) => move(Number(e.target.value))}>
+                    {months.map((m, i) => (
+                      <option key={m} value={i + 1}>
+                        {m}
+                      </option>
+                    ))}
+                  </select>
+                </>
+              )}
             </div>
             <time className="calendar-year" dateTime="2027">
               2027
@@ -284,26 +437,15 @@ export function Grid({
           {siteLabel && <span className="month-site ym-hide-content">{siteLabel}</span>}
         </div>
         <div className="year-rail" role="group" aria-label="Быстрый переход по году">
-          {months.map((m, i) => {
-            const num = i + 1
-            const inMonth = (p: Period | Week | CalendarLayer) =>
-              monthOf(p.start) <= num && monthOf(p.end) >= num
-            const jobs = work.filter(inMonth).map((e) => e.title)
-            const risk =
-              layers.risk &&
-              weeks?.some((w) => {
-                const part = withinSeason(w, coverage)
-                return signal(w) && part && monthOf(part.start) <= num && num <= monthOf(part.end)
-              })
-            const title = [m + ' 2027', ...jobs, ...(risk ? ['Есть сигнал'] : [])].join(' · ')
+          {year.map(({ num, label, title, withWork, risk }, i) => {
             return (
               <button
-                key={m}
+                key={label}
                 type="button"
                 title={title}
                 aria-description={title}
                 aria-pressed={month === num}
-                className={(jobs.length ? 'with-work ' : '') + (risk ? 'with-risk' : '')}
+                className={(withWork ? 'with-work ' : '') + (risk ? 'with-risk' : '')}
                 tabIndex={month === num ? 0 : -1}
                 onKeyDown={(e) => {
                   const next = num + (e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0)
