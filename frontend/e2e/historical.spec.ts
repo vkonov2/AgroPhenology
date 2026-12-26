@@ -1629,4 +1629,135 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await expect(answer(page)).not.toContainText('из другой вкладки')
     expect(log.bodies('interest').map((body) => body.expected_version)).toEqual([0, 1])
   })
+
+  // Independent of the fixture in serve_pilot. Opt in only on a local,
+  // isolated server with the four fixed source files in PROVIDERS.md.
+  if (process.env.DACHA_ARCHIVE_CHECK === '1') {
+    const nodes = [
+      {
+        place: 'Истра',
+        era: 'f327540a4f65ac144cc20424e002c4af5caa623fc09421083b18a04eaa04b52b',
+        power: '9600868c91d963e213b83f807ef2e1fad3086d7d57be054ed04a3303acc59d91',
+      },
+      {
+        place: 'Казань',
+        era: 'bb6998ea4d0a0ee2f40ab90cc335fb833f418d24ac7a8c48031697b3ad4ed264',
+        power: 'd68042fa042540fcc952a7d6681d267109880053b0d31254063f793bc68f06f9',
+      },
+    ]
+    for (const [title, counts] of [
+      [
+        'Картофель',
+        [
+          [12, 4, 14],
+          [9, 7, 14],
+        ],
+      ],
+      [
+        'Яблоня',
+        [
+          [18, 6, 6],
+          [19, 5, 6],
+        ],
+      ],
+      [
+        'Огурец',
+        [
+          [30, 0, 0],
+          [28, 2, 0],
+        ],
+      ],
+      [
+        'Лук',
+        [
+          [26, 4, 0],
+          [13, 17, 0],
+        ],
+      ],
+      [
+        'Земляника садовая',
+        [
+          [24, 6, 0],
+          [23, 7, 0],
+        ],
+      ],
+      [
+        'Томат',
+        [
+          [18, 12, 0],
+          [17, 13, 0],
+        ],
+      ],
+    ] as const) {
+      test('Контроль архива • ' + title + ' • обе сетки по 30 недель', async ({ page }) => {
+        test.setTimeout(80000)
+        const log = observe(page)
+        const width = Number(process.env.DACHA_ARCHIVE_WIDTH || 390)
+        await page.setViewportSize({ width, height: 844 })
+        await start(page, title)
+        for (const [i, node] of nodes.entries()) {
+          if (i) await change(page, 'place', node.place)
+          await expect(page.locator('.pair')).toContainText(node.place)
+          const reply = page.waitForResponse('**' + api + 'forecast')
+          await calculate(page).click()
+          const raw = await reply
+          expect(raw.status()).toBe(200)
+          const f: Forecast = await raw.json()
+          expect(f.mode).toBe('historical')
+          expect(f.data_version).toBe(
+            title === 'Яблоня' ? 'power-ag-utc-v1:' + node.power : 'era5-msk-v1:' + node.era,
+          )
+          expect(f.weeks).toHaveLength(30)
+          expect([
+            f.weeks.filter((w) => w.hits > 0 && w.valid >= 3).length,
+            f.weeks.filter((w) => w.level === 'none').length,
+            f.weeks.filter((w) => w.level === 'insufficient').length,
+          ]).toEqual(counts[i])
+          await expect(page.locator('.jump-list')).toBeVisible()
+          await simpleCopy(page)
+          // A week crossing a month boundary can appear twice, always with
+          // the same counts. No band may extend past the supported dates.
+          const seen = new Set<string>()
+          for (let month = 4; month <= 10; month++) {
+            await goMonth(page, month)
+            const displayed = await page.locator('.band').evaluateAll((rows) =>
+              rows.map((el) => ({
+                key: el.getAttribute('data-week')!,
+                level: [...el.classList].filter((c) => c !== 'band')[0],
+                count: el.querySelector('b')?.innerText ?? '',
+              })),
+            )
+            const date = '2027-' + String(month).padStart(2, '0')
+            const last = date + '-' + new Date(2027, month, 0).getDate()
+            const expected = f.weeks.filter(
+              (w) =>
+                w.start <= last &&
+                w.end >= date + '-01' &&
+                w.end >= f.coverage!.start &&
+                w.start <= f.coverage!.end &&
+                f.coverage!.start <= last &&
+                f.coverage!.end >= date + '-01',
+            )
+            expect(displayed).toEqual(
+              expected.map((w) => ({
+                key: w.start,
+                level: w.level,
+                count: w.level === 'insufficient' ? '' : w.hits + ' из ' + w.valid + ' сезонов',
+              })),
+            )
+            displayed.forEach((b) => seen.add(b.key))
+          }
+          expect(seen.size).toBe(
+            f.weeks.filter((w) => w.end >= f.coverage!.start && w.start <= f.coverage!.end).length,
+          )
+          await goMonth(page, 7)
+          await page.reload()
+          await expectMonth(page, 7)
+          await expect(page.locator('.jump-list')).toBeVisible()
+        }
+        expect(log.forPath('forecast')).toHaveLength(2)
+        expect(log.events()).not.toContain('week_open')
+      })
+    }
+  }
 }
