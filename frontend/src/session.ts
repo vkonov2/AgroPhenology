@@ -59,12 +59,16 @@ function readSlot(key: string): Snapshot | undefined {
     return
   }
 }
-const pastSlot = (key: string) => 'dacha-back:' + key
+const pastPrefix = 'dacha-back:'
+const pastSlot = (key: string) => pastPrefix + key
 
 const uuid = (id: unknown): id is string =>
   typeof id === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id)
 const recentKey = 'dacha-recent'
 const pairKey = (pair: Pair) => pair.crop_id + ':' + pair.cell_id
+const sameCalendar = (a: Saved, b: Saved) =>
+  uuid(a.calendar_id) && a.calendar_id === b.calendar_id && a.crop_id === b.crop_id && a.cell_id === b.cell_id
+const resultOf = ({ forecast_id, opened, requested }: Saved) => ({ forecast_id, opened, requested })
 function validDate(prev: Saved) {
   return (
     typeof prev.date === 'string' &&
@@ -123,6 +127,25 @@ function remember(entry: string, state: Saved) {
   }
 }
 
+// Один календарь можно снова открыть через «Недавние». При изменении результата
+// обновляем только его ссылку и отметки в истории. Так они не устареют даже
+// после вытеснения пары из короткого списка, без отдельного кеша прогнозов.
+function syncResult(previous: Saved, state: Saved) {
+  if (!visitKey() || !sameCalendar(previous, state)) return
+  const result = resultOf(state)
+  if (JSON.stringify(resultOf(previous)) === JSON.stringify(result)) return
+  try {
+    for (const key of Object.keys(sessionStorage)) {
+      if (!key.startsWith(pastPrefix)) continue
+      const old = readSlot(key)
+      if (uuid(old?.entry) && key === pastSlot(old.entry) && sameCalendar(old, state))
+        sessionStorage.setItem(key, JSON.stringify({ ...old, ...result }))
+    }
+  } catch {
+    // Нехватка места для копии не должна удалять подтверждённый текущий результат.
+  }
+}
+
 export function persist(state: Saved) {
   const entry: string | undefined = history.state?.calendarEntry
   try {
@@ -133,7 +156,7 @@ export function persist(state: Saved) {
     if (entry && (previous?.entry !== entry || previous.calendar_id !== state.calendar_id)) {
       sessionStorage.removeItem(pastSlot(entry))
       remember(entry, state)
-    }
+    } else if (entry && previous) syncResult(previous, state)
     return true
   } catch {
     // A stale snapshot must not resurrect another crop or old advice on F5.
@@ -151,7 +174,11 @@ function read(): Saved | undefined {
   const latest = readSlot('dacha')
   if (!entry || latest?.entry === entry) return latest
   const previous = readSlot(pastSlot(entry))
-  return previous?.entry === entry ? previous : undefined
+  if (!previous || previous.entry !== entry) return
+  // У уже открытых вкладок могли остаться старые записи. Дата, слои и местная
+  // подпись принадлежат конкретной записи истории, а не последнему расчёту.
+  const current = recentEntries().find((item) => sameCalendar(item, previous))
+  return current ? { ...previous, ...resultOf(current) } : previous
 }
 export function fresh(pair: Pair, calendar: Calendar, last?: Saved): View {
   const compare = last?.crop_id === pair.crop_id && last.cell_id !== pair.cell_id

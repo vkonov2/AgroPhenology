@@ -112,6 +112,104 @@ test('Назад и вперёд открывают именно свой кал
   expect(log.forPath('forecast')).toHaveLength(0)
 })
 
+if (process.env.DACHA_HISTORICAL === '1') {
+  const countActions = (log: ReturnType<typeof observe>, name: string) => {
+    // Невручённая запись при уходе со страницы повторяется с прежним ID.
+    const actions = log.bodies('events').filter((event) => event.name === name)
+    return new Set(actions.map((event) => event.event_id)).size
+  }
+  test('История одного календаря • последняя проверенная версия расчёта при разных днях и слоях', async ({
+    page,
+  }) => {
+    test.setTimeout(60_000)
+    const log = observe(page)
+    const layer = page.getByRole('checkbox', { name: 'Стадии роста' })
+    const pair = page.locator('.pair')
+    const saved = () => page.evaluate(() => JSON.parse(sessionStorage.dacha))
+    const chooseDay = async (month: number, iso: string) => {
+      await goMonth(page, month)
+      await page.locator('[data-date="' + iso + '"]').click()
+    }
+    await page.goto('/')
+    await choose(page, 'crop', 'Картофель')
+    await choose(page, 'place', 'Истра')
+    await submit(page).click()
+    await chooseDay(8, '2027-08-22')
+    await layer.uncheck()
+    const first = await saved()
+    await button(page, 'Изменить').click()
+    await choose(page, 'place', 'Казань')
+    await submit(page).click()
+    await button(page, 'Недавние календари').click()
+    await page.locator('.recent-choice').filter({ hasText: 'Истра' }).click()
+    await expect(pair).toContainText('Истра')
+    const run = async (label: string | RegExp) => {
+      const response = page.waitForResponse('**' + api + 'forecast')
+      await button(page, label).click()
+      const id = (await (await response).json()).forecast_id
+      await expect.poll(async () => (await saved()).forecast_id).toBe(id)
+      return id
+    }
+    const initial = await run(/Рассчитать риск/)
+    const latest = await run('Пересчитать')
+    expect(latest).not.toBe(initial)
+    await chooseDay(9, '2027-09-10')
+    await layer.check()
+
+    await page.goBack()
+    await expect(pair).toContainText('Казань', { timeout: 10000 })
+    await expect(calculate(page)).toBeEnabled()
+    await page.goBack()
+    await expect(pair).toContainText('Истра')
+    await expect(page.locator('[data-date="2027-08-22"]')).toHaveAttribute('aria-pressed', 'true')
+    await expect(layer).not.toBeChecked()
+    expect(await saved()).toMatchObject({ calendar_id: first.calendar_id, forecast_id: latest })
+    await expect(button(page, 'Пересчитать')).toBeVisible()
+    await page.goForward()
+    await expect(pair).toContainText('Казань', { timeout: 10000 })
+    await page.goForward()
+    await expect(page.locator('[data-date="2027-09-10"]')).toHaveAttribute('aria-pressed', 'true')
+    await expect(layer).toBeChecked()
+    expect(log.forPath('forecast/' + initial)).toHaveLength(0)
+    expect(log.forPath('forecast/' + latest)).toHaveLength(2)
+    expect(log.forPath('forecast')).toHaveLength(2)
+    for (const name of ['forecast_click', 'forecast_view']) expect(countActions(log, name)).toBe(2)
+    expect(await page.evaluate(() => JSON.stringify(sessionStorage))).not.toMatch(/weather_cell|hit_years/)
+  })
+
+  test('История одного календаря • запрос расчёта сохраняется только до конца визита', async ({
+    page,
+    context,
+  }) => {
+    const log = observe(page)
+    const request = button(page, 'Мне нужен расчёт для этой культуры')
+    await page.goto('/')
+    await choose(page, 'crop', 'Перец')
+    await choose(page, 'place', 'Истра')
+    await submit(page).click()
+    await button(page, 'Изменить').click()
+    await choose(page, 'crop', 'Кабачок')
+    await submit(page).click()
+    await button(page, 'Недавние календари').click()
+    await page.locator('.recent-choice').filter({ hasText: 'Перец' }).click()
+    await expect(page.locator('.pair')).toContainText('Перец')
+    await request.click()
+    await expect(page.locator('.reference-offer')).toContainText('Спасибо')
+    await page.goBack()
+    await expect(page.locator('.pair')).toContainText('Кабачок')
+    await expect(request).toBeVisible()
+    await page.goBack()
+    await expect(page.locator('.pair')).toContainText('Перец')
+    await expect(request).toHaveCount(0)
+    await expect(page.locator('.reference-offer')).toContainText('Спасибо')
+    await context.clearCookies()
+    await page.reload()
+    await expect(request).toBeVisible()
+    await expect(button(page, 'Недавние календари')).toHaveCount(0)
+    expect(countActions(log, 'forecast_request_interest')).toBe(1)
+  })
+}
+
 test('У нового растения нет запроса погоды, ответ сохраняется и меняется без пересчёта', async ({ page }) => {
   const log = observe(page)
   await page.goto('/')
