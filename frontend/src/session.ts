@@ -6,6 +6,7 @@ import {
   type Advice,
   type Pair,
   type Calendar,
+  type Crop,
   type Choice,
   type Forecast,
 } from './api'
@@ -43,6 +44,7 @@ export type View = {
   restored?: boolean
   expired?: boolean
   missing?: string[]
+  restoreFailed?: boolean
 }
 export type Catalog = Awaited<ReturnType<typeof api.boot>>
 
@@ -223,24 +225,29 @@ export async function reopen(
     if (typeof prev.layers?.[layer] === 'boolean') saved.layers[layer] = prev.layers[layer]
   }
   if (!restoreId || !uuid(prev.forecast_id)) return view
-  let f: Forecast
-  try {
-    f = await api.restore(prev.forecast_id, abort)
-  } catch (e) {
-    if (e instanceof ApiError && e.status === 404) return { ...fresh(pair, cal), expired: true }
-    throw e
+  let restored: Awaited<ReturnType<typeof readForecast>>
+  const prior = {
+    forecast_id: prev.forecast_id,
+    opened: Array.isArray(prev.opened)
+      ? prev.opened.filter((date) => typeof date === 'string' && /^2027-\d\d-\d\d$/.test(date))
+      : [],
   }
-  if (!matchesForecast(f, pair, cal, crop)) return { ...fresh(pair, cal), expired: true }
-  view.forecast = f
-  saved.forecast_id = f.forecast_id
-  const opened = new Set(Array.isArray(prev.opened) ? prev.opened : [])
-  saved.opened = f.weeks.filter((w) => signal(w) && opened.has(w.start)).map((w) => w.start)
-  if (f.mode === 'historical') {
-    saved.opened = saved.opened.filter((start) =>
-      f.availability?.some((a) => a.issue_id === f.disease_id && a.week_start === start && a.can_open_advice),
-    )
+  try {
+    restored = await readForecast(prior, pair, cal, crop, abort)
+  } catch (e) {
+    // When reload can fetch the calendar but not its result, keep the day
+    // and the pointer for another GET. Never display unchecked observations.
+    // The Recent dialog already has a usable calendar behind it and can retry.
+    if (abort || cal.mode !== 'historical' || !crop.forecast_available) throw e
+    Object.assign(saved, prior)
     return view
   }
+  if (!restored) return { ...view, restoreFailed: true }
+  const { f, opened } = restored
+  view.forecast = f
+  saved.forecast_id = f.forecast_id
+  saved.opened = opened
+  if (f.mode === 'historical') return view
   view.missing = []
   await Promise.all(
     saved.opened.map(async (start) => {
@@ -252,4 +259,34 @@ export async function reopen(
     }),
   )
   return view
+}
+
+export async function readForecast(
+  prior: { forecast_id: string; opened: string[] },
+  pair: Pair,
+  calendar: Calendar,
+  crop: Crop,
+  abort?: AbortSignal,
+) {
+  let f: Forecast
+  try {
+    f = await api.restore(prior.forecast_id, abort)
+  } catch (e) {
+    if (e instanceof ApiError && [403, 404, 409, 422].includes(e.status)) return
+    throw e
+  }
+  if (f?.forecast_id !== prior.forecast_id || !matchesForecast(f, pair, calendar, crop)) return
+  const allowed = new Set(prior.opened)
+  const opened = f.weeks
+    .filter(
+      (w) =>
+        signal(w) &&
+        allowed.has(w.start) &&
+        (f.mode !== 'historical' ||
+          f.availability?.some(
+            (a) => a.issue_id === f.disease_id && a.week_start === w.start && a.can_open_advice,
+          )),
+    )
+    .map((w) => w.start)
+  return { f, opened }
 }

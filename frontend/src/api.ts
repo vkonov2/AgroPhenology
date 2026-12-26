@@ -73,6 +73,7 @@ export type Forecast = Pair & {
 export function matchesForecast(f: Forecast, pair: Pair, calendar: Calendar, crop: Crop) {
   if (
     !crop.forecast_available ||
+    !Array.isArray(f?.weeks) ||
     (f.calendar_id && f.calendar_id !== calendar.calendar_id) ||
     f.crop_id !== pair.crop_id ||
     f.disease_id !== crop.disease_id ||
@@ -276,7 +277,12 @@ export const api = {
       signal,
       inspect,
     )
-    if (cal.mode !== mode || cal.crop_id !== crop_id || cal.year !== 2027)
+    if (
+      cal.mode !== mode ||
+      cal.crop_id !== crop_id ||
+      cal.year !== 2027 ||
+      ('calendar_id' in context && cal.calendar_id !== context.calendar_id)
+    )
       throw new ApiError(503, 'SOURCE_UNAVAILABLE')
     return cal
   },

@@ -39,7 +39,7 @@ import {
   weekdayOf,
   levelText,
 } from './dates'
-import { persist, type Catalog, type Saved, type View } from './session'
+import { persist, readForecast, type Catalog, type Saved, type View } from './session'
 import { Dialog, DemoBadge, PairForm, Failure, Busy, LiveMessage, canAnimate, openDialogFrom } from './shared'
 import { Details, Interest, WeekControls, type VisitInterest } from './Details'
 import { Grid, focusDay, SeasonOverview } from './Grid'
@@ -93,10 +93,14 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
   }, [forecast?.forecast_id])
   const [advice, records] = useState(view.advice)
   const [busy, wait] = useState(false)
+  const [reading, setReading] = useState(false)
+  const [restoreFailed, setRestoreFailed] = useState(!!view.restoreFailed)
+  const retryResult = !forecast && !!s.forecast_id && historical
+  const lastRead = useRef('')
   const offerSeen = () => impression('forecast_available_view', fields)
   const absentSeen = () => impression('forecast_unavailable_view', fields)
   const offerRef = useExposure<HTMLButtonElement>(
-    available && !forecast && !busy ? calendar.calendar_id + small : undefined,
+    available && !forecast && !busy && !reading ? calendar.calendar_id + small : undefined,
     offerSeen,
   )
   const absentRef = useExposure<HTMLParagraphElement>(
@@ -190,7 +194,7 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
   const canFilter = historical && frequentCount > 0 && frequentCount < listedWeeks.length
   const events = [
     ...(!historical && available ? calendar.events : []),
-    ...(historical
+    ...(historical && forecast
       ? s.opened.map((monday) => {
           // A shortened first week still keeps its original Monday as the saved key.
           const date = support && monday < support.start ? support.start : monday
@@ -205,6 +209,12 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
   // A request may finish between frames. Only act on the newly rendered
   // result, never on the previous calendar or on a restored snapshot.
   useLayoutEffect(() => {
+    if (forecast && forecast.forecast_id === lastRead.current) {
+      lastRead.current = ''
+      if (!document.querySelector('dialog[open]') && document.activeElement === document.body)
+        focusDay(s.date)
+      return
+    }
     if (!forecast || forecast.forecast_id !== justCalculated.current) return
     justCalculated.current = ''
     impression('forecast_view', {
@@ -338,6 +348,7 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
     })
   }
   function reset(f?: Forecast) {
+    setRestoreFailed(false)
     setDayPlan(false)
     setFrequentOnly(false)
     activeId.current = f?.forecast_id
@@ -353,6 +364,42 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
       layers: { ...prev.layers, risk: true, prevention: true },
     }))
   }
+  async function retryRead() {
+    if (current.current || !s.forecast_id || renewal !== 'ready') return
+    const ctrl = (current.current = new AbortController())
+    setReading(true)
+    fail('')
+    say('')
+    try {
+      const recovered = await readForecast(
+        { forecast_id: s.forecast_id, opened: s.opened },
+        pair,
+        calendar,
+        crop,
+        ctrl.signal,
+      )
+      if (ctrl.signal.aborted) return
+      if (!recovered) {
+        setRestoreFailed(true)
+        set((p) => ({ ...p, forecast_id: undefined, opened: [] }))
+        return
+      }
+      const { f, opened } = recovered
+      lastRead.current = f.forecast_id
+      activeId.current = f.forecast_id
+      set((p) => ({ ...p, opened }))
+      result(f)
+      say('Сохранённый расчёт открыт.')
+    } catch (e) {
+      if (!ctrl.signal.aborted) {
+        say('Не удалось открыть сохранённый расчёт. Проверьте соединение и повторите попытку.')
+        track('error_view', { ...fields, stage: 'forecast', error_code: errorCode(e) })
+      }
+    } finally {
+      current.current = null
+      setReading(false)
+    }
+  }
   async function calculate(retry = false) {
     if (!available || current.current || renewal !== 'ready') return
     const ctrl = (current.current = new AbortController())
@@ -363,7 +410,7 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
     try {
       let active = calendar
       // При пересчёте другая вкладка уже могла начать новый визит.
-      if (forecast && !retry) {
+      if ((forecast || retryResult) && !retry) {
         const old = visitKey()
         const fresh = await api.receipt(ctrl.signal)
         if (ctrl.signal.aborted) return
@@ -465,6 +512,14 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
       state={interest}
     />
   )
+  function offerMessage() {
+    if (!historical) return 'Посмотрим, в какие недели условия повторялись в прошлые годы'
+    if (busy) return 'Составляем календарь. Первый расчёт может занять до минуты.'
+    if (reading) return 'Открываем сохранённый расчёт…'
+    if (retryResult) return 'Не удалось открыть сохранённый расчёт. Календарём можно пользоваться.'
+    if (restoreFailed) return 'Прежний расчёт недоступен. Можно рассчитать риск заново.'
+    return 'По прошлым сезонам подскажем, когда стоит осмотреть растения.'
+  }
   const offer = !available ? (
     <section className="card reference-offer">
       <p ref={absentRef}>Для этой культуры пока доступен только справочный календарь.</p>
@@ -491,17 +546,20 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
         <div className="cta">
           <span className="eyebrow">{historical ? 'План осмотров на 2027 год' : 'Риск заболевания'}</span>
           <h2>{crop.disease_title}</h2>
-          <p role="status">
-            {historical
-              ? busy
-                ? 'Составляем календарь. Первый расчёт может занять до минуты.'
-                : 'По прошлым сезонам подскажем, когда стоит осмотреть растения.'
-              : 'Посмотрим, в какие недели условия повторялись в прошлые годы'}
-          </p>
+          <p role="status">{offerMessage()}</p>
+          {retryResult && (
+            <button
+              className="primary read-result"
+              disabled={busy || reading || renewal !== 'ready'}
+              onClick={retryRead}
+            >
+              {reading ? <Busy /> : <RefreshCw size={17} />} Загрузить ещё раз
+            </button>
+          )}
           <button
             ref={offerRef}
-            className="primary"
-            disabled={busy || renewal !== 'ready'}
+            className={retryResult ? 'flat new-result' : 'primary'}
+            disabled={busy || reading || renewal !== 'ready'}
             onClick={() => calculate()}
           >
             {busy ? (
@@ -511,7 +569,7 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
               </>
             ) : (
               <>
-                {riskAction(crop.crop_id)}
+                {retryResult ? 'Новый расчёт' : riskAction(crop.crop_id)}
                 <ArrowRight size={19} />
               </>
             )}

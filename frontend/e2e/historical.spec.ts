@@ -1072,4 +1072,147 @@ if (process.env.DACHA_HISTORICAL === '1') {
       },
     )
   }
+  const lifetime = Number(process.env.DACHA_TTL_MINUTES)
+  if (lifetime === 1 || lifetime === 30) {
+    test('Недавние • реальный срок двух вкладок с разной активностью', async ({ browser, baseURL }) => {
+      const ttl = lifetime * 60_000
+      test.setTimeout(ttl + 110_000)
+      // Independent cookies, server-side time. Neither page polls for activity.
+      const pages = await Promise.all(
+        [0, 1].map(() =>
+          browser.newPage({ baseURL, viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' }),
+        ),
+      )
+      try {
+        const logs = await Promise.all(
+          pages.map(async (p) => {
+            await p.route(/^https:/, (r) => r.abort())
+            const log = observe(p)
+            await start(p)
+            await result(p)
+            await button(p, 'Пока нет').click()
+            await expect(p.locator('.interest')).toContainText('Ответ сохранён')
+            await change(p, 'crop', 'Яблоня')
+            await month(p).selectOption('8')
+            await expect(button(p, 'Недавние календари')).toBeVisible()
+            return log
+          }),
+        )
+        const [idle, active] = pages
+        const at = Date.now()
+        const waitUntil = (offset: number) =>
+          new Promise<void>((resolve) => setTimeout(resolve, Math.max(0, at + offset - Date.now())))
+        console.log('Два визита с сохранённым расчётом. Ждём по часам сервера.')
+        await waitUntil(ttl * 0.6)
+        await month(active).selectOption('9')
+        await waitUntil(ttl + (lifetime === 1 ? 6000 : 60_000))
+        console.log(
+          Math.round((Date.now() - at) / 1000),
+          'с. Проверка календарей по истечении времени бездействия.',
+        )
+        await Promise.all(pages.map((p) => p.reload()))
+        await expect(idle.locator('.expiry')).toBeVisible()
+        await expect(button(idle, 'Недавние календари')).toHaveCount(0)
+        await expect(idle.locator('.interest,.jump-list')).toHaveCount(0)
+        await expect(active.locator('.expiry')).toHaveCount(0)
+        await expect(month(active)).toHaveValue('9')
+        await button(active, 'Недавние календари').click()
+        await active.locator('.recent-choice').click()
+        await expect(active.locator('.interest')).toContainText('Пока нет')
+        await expect(active.locator('.jump-list')).toBeVisible()
+        for (const log of logs) {
+          expect(log.forPath('forecast')).toHaveLength(1)
+          expect(log.forPath('interest')).toHaveLength(1)
+        }
+      } finally {
+        await Promise.all(pages.map((p) => p.close()))
+      }
+    })
+  }
+  for (const width of [390, 1280]) {
+    test(
+      'Восстановление • временный отказ чтения оставляет календарь и дату, повтор без пересчёта · ' + width,
+      async ({ page }) => {
+        const log = observe(page)
+        await page.setViewportSize({ width, height: 844 })
+        await start(page)
+        const f = await result(page)
+        const path = api + 'forecast/' + f.forecast_id
+        await page.route('**' + path, (r) => r.fulfill({ status: 503, json: {} }), { times: 2 })
+        await page.reload()
+        const retry = button(page, 'Загрузить ещё раз')
+        await expect(retry).toBeVisible()
+        await expect(page.locator('.get-risk')).toContainText('Календарём можно пользоваться')
+        await expect(page.locator('.interest,.jump-list,.inspection,.band')).toHaveCount(0)
+        await month(page).selectOption('8')
+        if (width < 960) await button(page, 'Метки').click()
+        const layer = page.getByRole('checkbox', { name: 'Стадии роста' })
+        await layer.uncheck()
+        await page.reload()
+        await expect(month(page)).toHaveValue('8')
+        await retry.press('Enter')
+        await expect(page.locator('.jump-list')).toBeVisible()
+        if (width < 960) await button(page, 'Метки').click()
+        await expect(layer).not.toBeChecked()
+        await expect(page.locator('[data-date="2027-08-01"]')).toHaveAttribute('aria-pressed', 'true')
+        expect(log.forPath('forecast/' + f.forecast_id)).toHaveLength(3)
+        expect(log.forPath('forecast')).toHaveLength(1)
+        for (const name of ['calendar_view', 'forecast_click', 'forecast_view'])
+          expect(
+            log.events().filter((n) => n === name),
+            name,
+          ).toHaveLength(1)
+        expect(log.events()).not.toContain('week_open')
+      },
+    )
+  }
+  test('Восстановление • подмена ID результата при той же паре не попадает в календарь', async ({ page }) => {
+    const log = observe(page)
+    await start(page)
+    const f = await result(page)
+    const path = api + 'forecast/' + f.forecast_id
+    await page.route('**' + path, (r) =>
+      r.fulfill({ json: { ...f, forecast_id: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee' } }),
+    )
+    await page.reload()
+    await expect(calculate(page)).toBeEnabled()
+    await expect(page.locator('.get-risk')).toContainText('Прежний расчёт недоступен')
+    await expect(page.locator('.interest,.jump-list,.inspection,.band')).toHaveCount(0)
+    expect(log.forPath('forecast')).toHaveLength(1)
+    await result(page)
+    expect(log.forPath('forecast')).toHaveLength(2)
+  })
+  test('Восстановление • запоздалый результат не заменяет календарь другой культуры', async ({ page }) => {
+    const log = observe(page)
+    await start(page)
+    const f = await result(page)
+    const path = '**' + api + 'forecast/' + f.forecast_id
+    await page.route(path, (r) => r.abort(), { times: 1 })
+    await page.reload()
+    await expect(button(page, 'Загрузить ещё раз')).toBeVisible()
+    let release!: () => void
+    const hold = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    await page.route(path, async (r) => {
+      await hold
+      await r.fulfill({ json: f })
+    })
+    const sent = page.waitForRequest(path)
+    await button(page, 'Загрузить ещё раз').click()
+    await sent
+    await expect(button(page, 'Новый расчёт')).toBeDisabled()
+    try {
+      await change(page, 'crop', 'Яблоня')
+    } finally {
+      release()
+    }
+    await expect(page.locator('.pair h1')).toHaveText('Яблоня')
+    await expect(calculate(page)).toBeEnabled()
+    await expect(page.locator('.interest,.jump-list,.band')).toHaveCount(0)
+    expect(log.forPath('forecast')).toHaveLength(1)
+    await page.reload()
+    await expect(page.locator('.pair h1')).toHaveText('Яблоня')
+    await expect(page.locator('.interest,.jump-list,.band')).toHaveCount(0)
+  })
 }

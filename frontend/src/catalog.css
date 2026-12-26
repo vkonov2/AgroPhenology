@@ -998,3 +998,36 @@ aside :is(.period-title, .plan-title h3):focus-visible {
     transform: translate(1px, -1px);
   }
 }
+
+.get-risk .cta .new-result {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 4px;
+}
+@media (min-width: 721px) and (max-width: 959px) {
+  .get-risk .cta .new-result {
+    grid-column: 2;
+    grid-row: 3;
+  }
+}
+
+@media (max-width: 720px) {
+  .columns .get-risk .cta:has(.read-result) {
+    flex-direction: column;
+    gap: 6px;
+  }
+  .columns .get-risk .cta:has(.read-result) h2 {
+    display: block;
+    text-align: center;
+    margin: 3px 0;
+  }
+  .columns .get-risk .cta:has(.read-result) .failure {
+    order: 1;
+  }
+  .columns .get-risk .new-result {
+    margin-top: 0;
+  }
+}
+.season-condition {
+  text-wrap: balance;
+}
