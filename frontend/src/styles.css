@@ -6,7 +6,8 @@
   font-weight: 100 900;
   font-display: swap;
   src: url('./fonts/onest-normal-marks.woff2') format('woff2');
-  unicode-range: U+0020-0040, U+005B-0060, U+007B-007E, U+00A0, U+00AB, U+00B7, U+00BB, U+2000-206F, U+2212;
+  unicode-range:
+    U+0020-0040, U+0043, U+005B-0060, U+007B-007E, U+00A0, U+00AB, U+00B0, U+00B7, U+00BB, U+2000-206F, U+2212;
 }
 @font-face {
   font-family: 'Literata Variable';
@@ -4183,6 +4184,7 @@ input::placeholder {
 }
 
 /* Match the crop illustration to its destination before the two seasonal shortcuts settle. */
+.planner[data-restored],
 .planner[data-arrival] {
   animation: none;
 }

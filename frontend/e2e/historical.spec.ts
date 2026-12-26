@@ -64,6 +64,19 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await simpleCopy(page)
   })
 
+  test('При возврате на календарь градусы Цельсия обходятся без полной латиницы', async ({ page }) => {
+    const latins: string[] = []
+    page.on('request', (req) => {
+      if (/onest-latin-wght-normal.*\.woff2/.test(req.url())) latins.push(req.url())
+    })
+    await start(page)
+    await page.reload()
+    await expect(page.locator('.planner[data-restored] .season-condition')).toContainText('+8 °C')
+    await expect(page.locator('.planner')).toHaveCSS('animation-name', 'none')
+    await page.evaluate(() => document.fonts.ready)
+    expect(latins).toHaveLength(0)
+  })
+
   test('Короткая справка и одна карта на телефоне', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 667 })
     await page.addInitScript(() => Object.defineProperty(window, 'isSecureContext', { value: false }))

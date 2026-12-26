@@ -594,6 +594,7 @@ export function Planner({ view, catalog, interest, change }: Props) {
   return (
     <main
       className="wrap planner"
+      data-restored={view.restored || undefined}
       onClickCapture={noteInteraction}
       onChangeCapture={noteInteraction}
       onTouchEndCapture={noteInteraction}
