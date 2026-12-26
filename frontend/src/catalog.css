@@ -1194,7 +1194,7 @@ aside :is(.period-title, .plan-title h3):focus-visible {
 @media (hover: hover) {
   .month-tiles button:hover {
     border-color: var(--green);
-    transform: translateY(-1px);
+    box-shadow: inset 0 0 0 1px var(--green);
   }
 }
 @media (max-width: 385px), (max-height: 670px) {

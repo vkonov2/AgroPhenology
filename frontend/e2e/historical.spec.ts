@@ -361,6 +361,30 @@ if (process.env.DACHA_HISTORICAL === '1') {
     expect(log.events()).not.toContain('location_change')
   })
 
+  for (const motion of ['reduce', 'no-preference'] as const) {
+    test('Нижний край кнопки расчёта остаётся под указателем · ' + motion, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: motion })
+      await start(page)
+      const target = calculate(page)
+      await target.scrollIntoViewIfNeeded()
+      await page.evaluate(() => document.fonts.ready)
+      await target.hover({ trial: true })
+      const box = (await target.boundingBox())!
+      const x = box.x + box.width / 2
+      const y = Math.floor(box.y + box.height - 1)
+      await page.mouse.move(x, y)
+      const stays = await target.evaluate(async (button, point) => {
+        for (let frame = 0; frame < 12; frame++) {
+          await new Promise(requestAnimationFrame)
+          if (!button.contains(document.elementFromPoint(point.x, point.y))) return false
+        }
+        return true
+      }, { x, y })
+      expect(stays).toBe(true)
+      await page.mouse.click(x, y)
+      await expect(details(page)).toBeVisible()
+    })
+  }
   test('История • выбранное число видно на низком экране при расчёте с клавиатуры', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 660 })
     await page.goto('/')

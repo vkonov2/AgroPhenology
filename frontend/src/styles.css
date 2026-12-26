@@ -290,16 +290,17 @@ small {
   z-index: -1;
 }
 .primary:not(:disabled):hover {
-  transform: translateY(-2px);
   box-shadow: 0 8px 22px #1d5e3630;
   background-position: 100% 0;
 }
-.primary:not(:disabled):hover::after {
-  animation: glint 0.85s ease-out;
-}
-.primary:hover:not(:disabled) .lucide-arrow-right,
-.summary:hover > svg {
-  transform: translateX(4px);
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .primary:not(:disabled):hover::after {
+    animation: glint 0.85s ease-out;
+  }
+  .primary:hover:not(:disabled) .lucide-arrow-right,
+  .summary:hover > svg {
+    transform: translateX(4px);
+  }
 }
 .secondary {
   border: 1px solid #c5d9c6;
@@ -1049,7 +1050,6 @@ dialog .fields {
 }
 .season-summary button:hover {
   box-shadow: 0 6px 20px #28492012;
-  transform: translateY(-2px);
 }
 .season-summary button:hover::before {
   transform: rotate(-2deg) scale(1.23);
