@@ -36,6 +36,7 @@ import {
   riskAction,
   signal,
   seasonCount,
+  weekdayOf,
   levelText,
 } from './dates'
 import { persist, type Catalog, type Saved, type View } from './session'
@@ -113,6 +114,15 @@ export function Planner({ view, catalog, interest, change }: Props) {
   const resuming = useRef(false)
   const [sheet, open] = useState(false)
   const [dayPlan, setDayPlan] = useState(false)
+  const wrap = useRef<HTMLDivElement>(null)
+  const [preferredWeekday, setPreferredWeekday] = useState<number>()
+  useLayoutEffect(() => {
+    if (small || preferredWeekday === undefined) return
+    // On short desktop screens the pinned crop header can hide the first
+    // row of the next month. Keep focus on the arrow, not on the grid.
+    const row = wrap.current?.querySelector('.day[aria-pressed="true"]')?.closest('.week')
+    row?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+  }, [preferredWeekday, small, s.date])
   const desktopDay = dayPlan && !small && (historical || !available)
   useEffect(() => {
     // A later return to the narrow layout must not reopen a previous week.
@@ -132,7 +142,6 @@ export function Planner({ view, catalog, interest, change }: Props) {
   const current = useRef<AbortController | null>(null)
   const activeId = useRef(forecast?.forecast_id)
   const inFlight = useRef(new Set<string>())
-  const wrap = useRef<HTMLDivElement>(null)
   const context = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     if (!desktopDay) return
@@ -275,7 +284,8 @@ export function Planner({ view, catalog, interest, change }: Props) {
       activeId.current = undefined
     }
   }, [crop])
-  function select(date: string, details: boolean) {
+  function select(date: string, details: boolean, weekday?: number) {
+    setPreferredWeekday(weekday)
     say('')
     set((prev) => ({ ...prev, month: monthOf(date), date }))
     if (details && !small) setDayPlan(true)
@@ -484,9 +494,9 @@ export function Planner({ view, catalog, interest, change }: Props) {
     <WeekControls
       forecast={forecast}
       week={week}
-      date={s.date}
+      weekday={preferredWeekday ?? weekdayOf(s.date)}
       open={(date, announcement) => {
-        select(date, true)
+        select(date, true, preferredWeekday ?? weekdayOf(s.date))
         say(announcement)
       }}
     />

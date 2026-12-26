@@ -159,14 +159,24 @@ function PeriodRows({
     <ul className="period-list">
       {rows.map((l, i) => (
         <li key={i} data-selected={(selected && l.start <= selected && selected <= l.end) || undefined}>
-          <strong>{l.title}</strong>
-          {l.variant && l.variant !== 'Через рассаду' && l.variant !== 'Прямой посев' && (
-            <span> · {variantLabel(l)}</span>
+          {l.kind === 'harvest' && l.title === groups.harvest.label ? (
+            <>
+              <strong>{variantLabel(l) ?? periodText(l)}</strong>
+              {l.variant && <small>{periodText(l)}</small>}
+              {l.condition && <small>{l.condition}</small>}
+            </>
+          ) : (
+            <>
+              <strong>{l.title}</strong>
+              {l.variant && l.variant !== 'Через рассаду' && l.variant !== 'Прямой посев' && (
+                <span> · {l.variant}</span>
+              )}
+              <small>
+                {periodText(l)}
+                {l.condition && <> · {l.condition}</>}
+              </small>
+            </>
           )}
-          <small>
-            {periodText(l)}
-            {l.condition && <> · {l.condition}</>}
-          </small>
           {calendar && l.issue_id && <IssueMaterial calendar={calendar} id={l.issue_id} />}
         </li>
       ))}

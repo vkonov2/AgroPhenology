@@ -9,6 +9,7 @@ const genitive = 'января февраля марта апреля мая и�
 const pad = (n: number) => String(n).padStart(2, '0')
 export const monthOf = (iso: string) => Number(iso.slice(5, 7))
 export const dayOf = (iso: string) => Number(iso.slice(8, 10))
+export const weekdayOf = (iso: string) => (new Date(2027, monthOf(iso) - 1, dayOf(iso), 12).getDay() + 6) % 7
 export const stamp = (month: number, day = 1) => `2027-${pad(month)}-${pad(day)}`
 export const pretty = (iso: string) => dayOf(iso) + ' ' + genitive[monthOf(iso) - 1]
 export function range(start: string, end: string) {
@@ -23,7 +24,7 @@ export function shift(iso: string, days: number) {
   return date.getFullYear() === 2027 ? stamp(date.getMonth() + 1, date.getDate()) : ''
 }
 export function rowsFor(month: number) {
-  const start = (new Date(2027, month - 1, 1, 12).getDay() + 6) % 7
+  const start = weekdayOf(stamp(month))
   const count = new Date(2027, month, 0, 12).getDate()
   return Array.from({ length: Math.ceil((start + count) / 7) }, (_, r) =>
     Array.from({ length: 7 }, (_, i) => {

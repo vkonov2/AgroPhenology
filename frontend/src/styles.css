@@ -3064,6 +3064,7 @@ input::placeholder {
   gap: 6px;
 }
 .week-heading {
+  align-items: flex-start;
   justify-content: space-between;
 }
 .week-heading .period-title {
@@ -3080,9 +3081,11 @@ input::placeholder {
   border-radius: 14px;
 }
 .week-controls .icon[aria-disabled='true'] {
-  opacity: 0.4;
   cursor: default;
   background: transparent;
+}
+.week-controls .icon[aria-disabled='true'] svg {
+  opacity: 0.45;
 }
 .week-summary {
   animation: reveal 0.22s ease-out;
@@ -3094,7 +3097,7 @@ input::placeholder {
   margin-top: 6px;
 }
 .sheet:has(.week-controls) {
-  min-height: min(86dvh, 570px);
+  height: min(86dvh, 700px);
 }
 .sheet:has(.week-controls) .modal-inner {
   align-content: start;
@@ -3691,15 +3694,16 @@ input::placeholder {
   .sheet .modal-head:has(.week-controls) {
     grid-template-columns: minmax(0, 1fr) auto auto;
     column-gap: 12px;
-    align-items: center;
+    align-items: start;
   }
   .sheet .modal-head:has(.week-controls) > .icon {
     grid-column: 3;
     grid-row: 1;
-    align-self: center;
+    align-self: start;
   }
   .sheet .modal-head:has(.week-controls) h2 {
     text-wrap: balance;
+    align-self: center;
     font-size: clamp(19px, 5.6vw, 25px);
   }
   .sheet .modal-head .week-controls {

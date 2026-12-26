@@ -468,12 +468,12 @@ type OpenWeek = (date: string, announcement: string) => void
 export function WeekControls({
   forecast,
   week,
-  date,
+  weekday,
   open,
 }: {
   forecast: Forecast
   week: Week
-  date: string
+  weekday: number
   open: OpenWeek
 }) {
   const index = forecast.weeks.indexOf(week)
@@ -495,8 +495,9 @@ export function WeekControls({
             aria-disabled={!part}
             onClick={() => {
               if (!part) return
-              // Preserve the chosen weekday unless the first or last week is shortened.
-              const next = shift(date, step * 7)
+              // Clamp only the displayed date. A round trip through a shortened
+              // first or last week must return to the original weekday.
+              const next = shift(other.start, weekday)
               const selected = next < part.start ? part.start : next > part.end ? part.end : next
               const level = signal(other) ? seasonCount(other) : levelText[other.level]
               open(selected, periodLabel(part) + '. ' + level)

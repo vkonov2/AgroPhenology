@@ -536,6 +536,8 @@ if (process.env.DACHA_HISTORICAL === '1') {
         await expect(next).toHaveAttribute('aria-disabled', 'true')
         await next.press('Enter')
         await expect(card).toContainText('13–18 сентября')
+        await previous.press('Enter')
+        await expect(page.locator('[data-date="2027-09-12"]')).toHaveAttribute('aria-pressed', 'true')
         await expect
           .poll(() =>
             log
@@ -543,12 +545,45 @@ if (process.env.DACHA_HISTORICAL === '1') {
               .filter((e) => e.name === 'week_open')
               .map((e) => e.week_start),
           )
-          .toEqual(['2027-07-26', '2027-08-02', '2027-07-26', '2027-09-06', '2027-09-13'])
+          .toEqual(['2027-07-26', '2027-08-02', '2027-07-26', '2027-09-06', '2027-09-13', '2027-09-06'])
         expect(log.forPath('forecast')).toHaveLength(1)
         expect(await card.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
       },
     )
   }
+
+  test('Стрелки недели остаются под пальцем, выбранная строка видна на низком экране', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await start(page, 'Яблоня')
+    await result(page)
+    await month(page).selectOption('8')
+    await page.locator('[data-date="2027-08-31"]').click()
+    const arrow = button(page, 'Следующая неделя')
+    const first = (await arrow.boundingBox())!
+    await page.mouse.click(first.x + 16, first.y + 16)
+    await expect(page.locator('dialog.sheet')).toContainText('6–12 сентября')
+    expect(Math.abs((await arrow.boundingBox())!.y - first.y)).toBeLessThan(2)
+    await page.mouse.click(first.x + 16, first.y + 16)
+    await expect(page.locator('dialog.sheet')).toContainText('13–18 сентября')
+    await page.keyboard.press('Escape')
+    await page.setViewportSize({ width: 960, height: 540 })
+    await month(page).selectOption('8')
+    const aug = page.locator('[data-date="2027-08-31"]')
+    await aug.click()
+    await aug.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+    await arrow.press('Enter')
+    await expect(arrow).toBeFocused()
+    const active = page.locator('[data-date="2027-09-07"]')
+    await expect(active).toBeInViewport({ ratio: 1 })
+    await expect
+      .poll(() =>
+        active.evaluate((element) => {
+          const { x, y, width, height } = element.getBoundingClientRect()
+          return element.contains(document.elementFromPoint(x + width / 2, y + height / 2))
+        }),
+      )
+      .toBe(true)
+  })
 
   test('История • при сбое пересчёта старый результат явно отмечен', async ({ page }) => {
     await page.setViewportSize({ width: 768, height: 990 })
