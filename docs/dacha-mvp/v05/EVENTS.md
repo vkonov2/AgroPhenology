@@ -1,4 +1,4 @@
-# Журнал посетителя «Цифровой дачи» 0.5.1
+# Журнал посетителя «Цифровой дачи» 0.5.2
 
 Выпуск аналитики — 2. Схемы запросов и ответов находятся в [OpenAPI](../openapi.json), серверные правила — в [telemetry.py](../../../backend/app/telemetry.py) и [journal.py](../../../backend/app/journal.py), типы браузера — в [analytics.ts](../../../frontend/src/analytics.ts). Как из записей получается отчёт, описано в [ANALYTICS.md](../ANALYTICS.md).
 
