@@ -97,7 +97,7 @@ function App() {
             Цифровая дача
           </a>
           <div className="header-actions">
-            <Twilight evening={evening} change={changeTime} paused={paused} />
+            <Twilight evening={evening} change={changeTime} paused={paused} garden={!planning} />
             <button
               className="how"
               disabled={!data}
@@ -158,7 +158,7 @@ function App() {
       )}
       {!planning && (
         <>
-          <Garden />
+          <Garden evening={evening} paused={paused} />
           <button
             className="icon motion"
             aria-label={paused ? 'Включить анимацию' : 'Приостановить анимацию'}

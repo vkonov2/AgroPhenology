@@ -5,14 +5,20 @@ export function Twilight({
   evening,
   change,
   paused,
+  garden,
 }: {
   evening: boolean
   change: (value: boolean) => void
   paused: boolean
+  garden: boolean
 }) {
   const [pending, setPending] = useState(false)
   const ref = useRef<HTMLButtonElement>(null)
   const image = useRef<HTMLImageElement | undefined>(undefined)
+  const needsSky = garden && !evening
+  useEffect(() => {
+    if (!garden) image.current = undefined
+  }, [garden])
   function prepare() {
     if (!image.current) {
       const sky = new Image()
@@ -22,13 +28,15 @@ export function Twilight({
     return image.current
   }
   useEffect(() => {
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', evening ? '#092536' : '#faf9f2')
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', evening ? '#092536' : '#faf9f2')
     document.documentElement.style.colorScheme = evening ? 'dark' : 'light'
   }, [evening])
 
   async function toggle() {
     if (pending) return
-    if (!evening) {
+    if (needsSky) {
       setPending(true)
       let timer: number | undefined
       try {
@@ -67,8 +75,7 @@ export function Twilight({
       aria-pressed={evening}
       aria-busy={pending}
       title={evening ? 'Вернуть дневную тему' : 'Включить вечернюю тему'}
-      onFocus={prepare}
-      onPointerEnter={prepare}
+      onPointerDown={needsSky ? prepare : undefined}
       onClick={toggle}
     >
       <span className="dial" aria-hidden>

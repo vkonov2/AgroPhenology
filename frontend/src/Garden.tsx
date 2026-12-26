@@ -1,4 +1,28 @@
-import { useEffect, useRef, type CSSProperties } from 'react'
+import { memo, useEffect, useRef, type CSSProperties } from 'react'
+
+// Keep the glints in the open sky, clear of the headline and the form.
+const stars = [
+  [3, 18],
+  [16, 13],
+  [22, 21],
+  [7, 31],
+  [12, 24],
+  [5, 40],
+  [13, 48],
+  [30, 7],
+  [36, 12],
+  [46, 5],
+  [53, 10],
+  [62, 4],
+  [70, 13],
+  [77, 9],
+  [82, 17],
+  [93, 14],
+  [96, 24],
+  [79, 36],
+  [89, 39],
+  [97, 44],
+]
 
 function Butterfly({ blue = false }: { blue?: boolean }) {
   return (
@@ -7,9 +31,29 @@ function Butterfly({ blue = false }: { blue?: boolean }) {
         <div key={side} className={'half ' + side}>
           <div className="wing">
             <svg viewBox="0 0 40 60">
-              <path d="M40 36C18-6-7-9 7 21q3 8 13 12c-24 8 6 36 20 7Z" stroke="#423329" strokeWidth="2" />
-              <path d="M8 5q-2 19 25 25Q18 8 8 5M18 40q-1 12 14 3Z" fill="white" opacity=".52" />
-              <path d="M5 8q-1 16 16 22L7 6M14 38q0 13 12 13l-12-16Z" fill="#493a25" />
+              <path
+                d="M40 36C27 12 12 1 5 4c-6 3 2 24 14 29C1 42 21 66 40 42Z"
+                stroke="#493529"
+                strokeWidth="3"
+              />
+              <path
+                d="M9 10Q22 15 34 31Q15 26 9 10M18 40Q26 38 35 42Q22 55 18 40"
+                fill="#fffdf3"
+                opacity=".6"
+              />
+              <path
+                d="M6 9Q14 31 39 36L19 33M15 38L39 37M24 50L37 39"
+                stroke="#633918"
+                strokeWidth="1.7"
+                fill="none"
+              />
+              <path
+                d="M6 8l5 11M17 48l5 4"
+                stroke="white"
+                strokeWidth="2.6"
+                strokeLinecap="round"
+                strokeDasharray=".5 5"
+              />
             </svg>
           </div>
         </div>
@@ -27,64 +71,85 @@ function Butterfly({ blue = false }: { blue?: boolean }) {
   )
 }
 
-/** A pointer moves the light on its own layer. No layout reads while the pointer moves. */
-export function Garden() {
+export const Garden = memo(function Garden({ evening, paused }: { evening: boolean; paused: boolean }) {
   const light = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    const reduce = matchMedia('(prefers-reduced-motion: reduce)')
-    let frame = 0
+    const glow = light.current
+    if (!glow || paused) return
+    const motion = matchMedia('(prefers-reduced-motion: no-preference) and (any-pointer: fine)')
+    let frame: number | undefined
+    let point: PointerEvent
     const move = (e: PointerEvent) => {
-      if (reduce.matches || e.pointerType !== 'mouse' || light.current?.closest('.paused')) return
-      cancelAnimationFrame(frame)
+      if (e.pointerType !== 'mouse' || (e.target instanceof Element && e.target.closest('dialog'))) return
+      point = e
+      if (frame !== undefined) return
       frame = requestAnimationFrame(() => {
-        if (light.current) light.current.style.transform = `translate3d(${e.clientX}px,${e.clientY}px,0)`
+        frame = undefined
+        glow.style.transform = `translate3d(${point.pageX}px,${point.pageY}px,0)`
       })
     }
-    window.addEventListener('pointermove', move, { passive: true })
-    return () => {
+    const stop = () => {
       window.removeEventListener('pointermove', move)
-      cancelAnimationFrame(frame)
+      if (frame !== undefined) cancelAnimationFrame(frame)
+      frame = undefined
     }
-  }, [])
+    const sync = () => {
+      if (motion.matches) window.addEventListener('pointermove', move, { passive: true })
+      else stop()
+    }
+    sync()
+    motion.addEventListener('change', sync)
+    return () => {
+      motion.removeEventListener('change', sync)
+      stop()
+    }
+  }, [paused])
   return (
     <div className="landscape" aria-hidden>
       <div className="sky" />
-      <div className="constellation">
-        {Array.from({ length: 42 }, (_, i) => (
-          <i
-            key={i}
-            style={{
-              left: ((i * 73.67 + 7) % 99) + '%',
-              top: ((i * i * 23.18 + 4) % 74) + '%',
-              animationDelay: -i * 0.91 + 's',
-            }}
-          />
-        ))}
-        <span className="meteor" />
-      </div>
+      {evening && (
+        <div className="constellation">
+          {stars.map(([x, y], i) => (
+            <i
+              key={i}
+              style={{
+                left: x + '%',
+                // On short screens keep a small, irregular gap below the masthead.
+                top: `max(${y}%, ${68 + ((i * 13) % 31)}px)`,
+                animationDelay: -i * 0.91 + 's',
+              }}
+            />
+          ))}
+          <span className="meteor" />
+        </div>
+      )}
       <div className="sunlight" ref={light} />
       <div className="sun">
         <div />
       </div>
       <div className="painting" />
-      <div className="flock">
-        {[0, 1, 2].map((i) => (
-          <svg key={i} viewBox="0 0 60 32">
-            <path d="M1 4Q18 3 30 23Q40 4 59 3Q43 9 30 29Q15 7 1 4" />
-          </svg>
-        ))}
-      </div>
-      <Butterfly />
-      <Butterfly blue />
+      {!evening && (
+        <>
+          <div className="flock">
+            {[0, 1, 2].map((i) => (
+              <svg key={i} viewBox="0 0 60 32">
+                <path d="M1 5Q17 2 30 19Q41 3 59 3Q43 9 33 23l1 7-4-3-4 3 1-7Q16 10 1 5" />
+              </svg>
+            ))}
+          </div>
+          <Butterfly />
+          <Butterfly blue />
+        </>
+      )}
       <div className="motes">
-        {Array.from({ length: 17 }, (_, i) => (
+        {Array.from({ length: 11 }, (_, i) => (
           <i
             key={i}
             style={
               {
-                '--x': ((i * 47) % 99) + '%',
-                '--y': ((i * 13) % 31) + '%',
-                '--delay': -i * 1.7 + 's',
+                '--x': ((i * 37 + 3) % 96) + '%',
+                '--y': ((i * 7 + 3) % 20) + '%',
+                '--delay': -i * 1.9 + 's',
               } as CSSProperties
             }
           />
@@ -92,4 +157,4 @@ export function Garden() {
       </div>
     </div>
   )
-}
+})

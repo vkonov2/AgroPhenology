@@ -21,6 +21,73 @@ test('Иллюстрации культур нужны только при вы�
   await expect(crop(page)).toHaveValue('Картофель')
 })
 
+test('Переход по Tab и смена темы после расчёта не запрашивают вечернюю панораму', async ({
+  page,
+  browserName,
+}) => {
+  const requests: string[] = []
+  page.on('request', (request) => {
+    if (request.url().endsWith('/garden-evening.webp')) requests.push(request.url())
+  })
+  await page.goto('/')
+  const theme = button(page, 'Вечерняя тема')
+  await page.locator('.brand').focus()
+  await page.keyboard.press(browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab')
+  await expect(theme).toBeFocused()
+  await choose(page, 'crop', 'Картофель')
+  await choose(page, 'place', 'Истра')
+  await submit(page).click()
+  await expect(calculate(page)).toBeEnabled()
+  expect(requests).toHaveLength(0)
+  // На широком экране перед расчётом видна миниатюра сада. В результате её нет.
+  await calculate(page).click()
+  await expect(page.locator('.garden-strip')).toHaveCount(0)
+  await expect(page.locator('.interest')).toBeVisible()
+  await theme.click()
+  await expect(theme).toHaveAttribute('aria-pressed', 'true')
+  await page.reload()
+  await expect(page.locator('.interest')).toBeVisible()
+  await expect(theme).toHaveAttribute('aria-pressed', 'true')
+  expect(requests).toHaveLength(0)
+})
+
+test('На паузе, в справке и при уменьшении движения свет не следует за мышью', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.goto('/')
+  await expect(crop(page)).toBeEnabled()
+  const position = () =>
+    page
+      .locator('.sunlight')
+      .evaluate(
+        (glow) =>
+          new Promise<string>((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve(glow.style.transform))),
+          ),
+      )
+  const move = async (x: number) => {
+    await page.mouse.move(x, 220)
+    return position()
+  }
+  const fine = await page.evaluate(() => matchMedia('(any-pointer: fine)').matches)
+  const start = await move(125)
+  if (fine) expect(start).not.toBe('')
+  await button(page, 'Как это работает').press('Enter')
+  await expect(page.locator('dialog[open]')).toBeVisible()
+  expect(await move(252)).toBe(start)
+  await page.keyboard.press('Escape')
+  await button(page, 'Приостановить анимацию').press('Enter')
+  expect(await move(290)).toBe(start)
+  await button(page, 'Включить анимацию').press('Enter')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await position()
+  expect(await move(301)).toBe(start)
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await position()
+  const end = await move(313)
+  if (fine) expect(end).not.toBe(start)
+  else expect(end).toBe('')
+})
+
 // An optional comparison, not a machine-dependent threshold in the acceptance tests.
 type Sample = { ready: number; lcp: number; cls: number; bytes: number }
 declare global {
@@ -122,7 +189,9 @@ if (process.env.DACHA_PERF === '1')
           await submit(page).click()
           await calculate(page).click()
           await expectInlineResult(page)
-          await expect(band(page, '07-12')).toContainText('4 из 5')
+          await expect(band(page, '07-12')).toContainText(
+            process.env.DACHA_HISTORICAL === '1' ? '3 из 5' : '4 из 5',
+          )
           await page.waitForTimeout(470)
           await page.reload()
           await expect(page.locator('.open-week')).toBeVisible({ timeout: 20000 })
