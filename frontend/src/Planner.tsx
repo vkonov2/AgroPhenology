@@ -184,9 +184,10 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
   useLayoutEffect(() => {
     if (!error || !historical || document.querySelector('dialog[open]')) return
     const notice = wrap.current?.querySelector<HTMLElement>('.jump-list .failure, .get-risk .failure')
-    if (document.activeElement === document.body)
-      notice?.querySelector('button')?.focus({ preventScroll: true })
+    const retry = wrap.current?.querySelector<HTMLButtonElement>('[data-forecast-retry]')
+    if (document.activeElement === document.body) retry?.focus({ preventScroll: true })
     notice?.scrollIntoView({ block: 'center', behavior: 'instant' })
+    retry?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
   }, [error, historical])
   const week = forecast?.weeks.find((w) => covers(w, s.date))
   const support = historical ? forecast?.coverage : undefined
@@ -411,10 +412,13 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
       setReading(false)
     }
   }
-  async function calculate(retry = false) {
+  async function calculate() {
     if (!available || current.current || renewal !== 'ready') return
     const ctrl = (current.current = new AbortController())
-    if (!retry) requestKey.current = newRequestId()
+    // Retry an uncertain POST under its original key. A failed preflight
+    // has no key yet and must first check the visit again.
+    const retry = !!error && !!requestKey.current
+    if (!retry) requestKey.current = ''
     wait(true)
     fail('')
     say('')
@@ -435,6 +439,7 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
         }
       }
       if (!retry) {
+        requestKey.current = newRequestId()
         const scope = calendarFields(active)
         impression('forecast_available_view', scope)
         track('forecast_click', { ...scope, request_id: requestKey.current })
@@ -573,12 +578,18 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
             ref={offerRef}
             className={retryResult ? 'flat new-result' : 'primary'}
             disabled={busy || reading || renewal !== 'ready'}
-            onClick={() => calculate()}
+            onClick={calculate}
+            data-forecast-retry={error ? true : undefined}
+            aria-describedby={error ? 'forecast-error' : undefined}
           >
             {busy ? (
               <>
                 <Busy />
                 Считаем…
+              </>
+            ) : error ? (
+              <>
+                <RefreshCw size={17} /> Повторить
               </>
             ) : (
               <>
@@ -587,7 +598,11 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
               </>
             )}
           </button>
-          {error && <Failure message={error} retry={() => calculate(true)} />}
+          {error && (
+            <div className="failure" id="forecast-error" role="alert">
+              {error}
+            </div>
+          )}
         </div>
       </section>
     )
@@ -842,15 +857,21 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
                   </h3>
                   {small && forecast.mode === 'demo' && <DemoBadge />}
                 </div>
-                <button disabled={busy} className="flat" onClick={() => calculate()}>
-                  {busy ? <Busy /> : <RefreshCw size={16} />}Пересчитать
+                <button
+                  disabled={busy}
+                  className="flat"
+                  onClick={calculate}
+                  data-forecast-retry={error ? true : undefined}
+                  aria-describedby={error ? 'forecast-error' : undefined}
+                >
+                  {busy ? <Busy /> : <RefreshCw size={16} />}
+                  {error ? 'Повторить' : 'Пересчитать'}
                 </button>
               </div>
               {error && (
-                <Failure
-                  message={historical ? error + ' На экране остался предыдущий расчёт.' : error}
-                  retry={() => calculate(true)}
-                />
+                <div className="failure" id="forecast-error" role="alert">
+                  {historical ? error + ' На экране остался предыдущий расчёт.' : error}
+                </div>
               )}
               {(historical || s.layers.risk) && (
                 <SeasonOverview

@@ -1399,4 +1399,55 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await expect(trigger).toBeFocused()
     await expect(page.locator('[data-date="2027-09-01"]')).toBeInViewport({ ratio: 1 })
   })
+
+  for (const width of [360, 1280]) {
+    test(
+      'Повтор расчёта • потеря ответа после сохранения и отказ до отправки · ' + width,
+      async ({ page }) => {
+        const log = observe(page)
+        await page.setViewportSize({ width, height: 720 })
+        await start(page)
+        let saved = ''
+        await page.route(
+          '**' + api + 'forecast',
+          async (r) => {
+            const reply = await r.fetch()
+            saved = (await reply.json()).forecast_id
+            return r.abort('connectionreset')
+          },
+          { times: 1 },
+        )
+        await calculate(page).press('Enter')
+        const retry = button(page, 'Повторить')
+        await expect(retry).toBeFocused()
+        await expect(retry).toBeInViewport({ ratio: 1 })
+        await expect(page.getByRole('alert')).toBeInViewport({ ratio: 1 })
+        await expect(page.locator('.get-risk button')).toHaveCount(1)
+        await retry.press('Enter')
+        await expect(page.locator('.jump-list')).toBeVisible()
+        expect(saved).toBeTruthy()
+        await expect.poll(() => page.evaluate(() => sessionStorage.dacha)).toContain(saved)
+        const before = log.forPath('crops').length
+        await page.route('**' + api + 'crops', (r) => r.fulfill({ status: 503, json: {} }), { times: 1 })
+        await button(page, 'Пересчитать').press('Enter')
+        await expect(retry).toBeFocused()
+        await expect(page.getByRole('alert')).toContainText('предыдущий расчёт')
+        await expect(page.getByRole('alert')).toBeInViewport({ ratio: 1 })
+        await expect(retry).toBeInViewport({ ratio: 1 })
+        expect(log.forPath('forecast')).toHaveLength(2)
+        const response = page.waitForResponse('**' + api + 'forecast')
+        await retry.press('Enter')
+        const after = (await (await response).json()).forecast_id
+        expect(after).not.toBe(saved)
+        await expect.poll(() => page.evaluate(() => sessionStorage.dacha)).toContain(after)
+        expect(log.forPath('crops')).toHaveLength(before + 2)
+        const bodies = log.bodies('forecast')
+        expect(bodies).toHaveLength(3)
+        expect(bodies[0]).toEqual(bodies[1])
+        expect(bodies[1].request_id).not.toEqual(bodies[2].request_id)
+        for (const event of ['forecast_click', 'forecast_view'])
+          await expect.poll(() => log.events().filter((n) => n === event)).toHaveLength(2)
+      },
+    )
+  }
 }
