@@ -8,7 +8,7 @@ import { Busy, Failure } from './shared'
 
 const why: Record<Availability['reason'], string> = {
   available: '',
-  not_reviewed: 'Проверенных рекомендаций по этой проблеме пока нет.',
+  not_reviewed: 'Проверенных рекомендаций по обработке пока нет.',
   version_mismatch: 'Для этого расчёта нет подходящих рекомендаций.',
   no_signal: 'В эту неделю сигнала нет.',
   insufficient_data: 'Недостаточно данных для совета по погоде.',

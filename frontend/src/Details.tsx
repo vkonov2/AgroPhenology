@@ -405,11 +405,20 @@ function InspectionHint({
   const phases = rows.filter((row) => row.kind === 'development' && overlaps(row))
   const typical = rows.filter((row) => row.kind === 'observation' && row.issue_id === forecast.disease_id)
   const outside = layers.observation && typical.length > 0 && !typical.some(overlaps)
+  // An archive signal can precede planting or follow the final harvest.
+  // Only condition the advice, keeping the historical evidence visible.
+  const seasonal = ['potato', 'tomato', 'onion', 'cucumber'].includes(calendar.crop_id)
+  const planting = rows.filter((r) => r.kind === 'planting' && r.phase_id !== 'seedlings')
+  const harvest = rows.filter((r) => r.kind === 'harvest')
+  const before = seasonal && planting.length > 0 && planting.every((r) => period.start < r.start)
+  const after = seasonal && harvest.length > 0 && harvest.every((r) => period.end > r.end)
   return (
     <>
       <div className="inspection-hint">
         <guide.Icon size={22} aria-hidden />
-        <strong>{guide.title}</strong>
+        <strong>
+          {before ? 'Если растения уже на грядке' : after ? 'Если урожай ещё не собран' : guide.title}
+        </strong>
         <p>{flowering ? guide.flowers : guide.check}</p>
         {!flowering && positive && layers.development && phases.length > 0 && (
           <p className="inspection-phase">

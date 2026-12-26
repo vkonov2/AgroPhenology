@@ -742,6 +742,46 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await checkPublicCopy(page)
   })
 
+  test('Карточка ухода открывается в пределах экрана, печать сохраняет элементы питания', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await start(page)
+    await result(page)
+    await goMonth(page, 7)
+    await page.locator('[data-date="2027-07-19"]').click()
+    const sheet = page.locator('dialog.sheet')
+    const open = sheet.getByRole('button', { name: 'Уход и подкормки' })
+    await open.focus()
+    await open.press('Enter')
+    const care = sheet.locator('.care-detail')
+    await expect(care).toContainText('клубней')
+    await expect(care.locator('dd')).toHaveText('калий')
+    await expect(care).toBeInViewport({ ratio: 1 })
+    await expect(open).toBeFocused()
+    await page.keyboard.press('Escape')
+    await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')))
+    await expect(page.locator('.paper-month .care-detail dd')).toHaveText('калий')
+    await page.evaluate(() => window.dispatchEvent(new Event('afterprint')))
+    await goMonth(page, 8)
+    await page.locator('[data-date="2027-08-20"]').click()
+    await open.click()
+    await expect(care).toContainText('перерыв')
+    await expect(care.locator('dd')).toHaveCount(0)
+  })
+
+  test('У лука осмотр зависит от фактической посадки и сбора, полосы продолжаются', async ({ page }) => {
+    await start(page, 'Лук')
+    await result(page)
+    for (const [month, md, text] of [
+      [4, '04-12', 'Если растения уже на грядке'],
+      [8, '08-16', 'Если урожай ещё не собран'],
+    ] as const) {
+      await goMonth(page, month)
+      await page.locator(`[data-date="2027-${md}"]`).click()
+      await expect(details(page).locator('.inspection-hint')).toContainText(text)
+      await expect(details(page).locator('.frequency')).toBeVisible()
+    }
+  })
+
   test('Срок ухода совпадает с условием на экране и в печати', async ({ page }) => {
     await start(page, 'Лук')
     await goMonth(page, 6)
