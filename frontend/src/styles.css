@@ -3076,13 +3076,19 @@ input::placeholder {
   font-size: 0.96em;
   font-weight: 500;
 }
-.flowering-note {
+.flowering-note,
+.weather-key {
   color: var(--forest);
   font-weight: 570;
   font-size: 14px;
   padding: 5px 0 0;
   text-align: center;
   text-wrap: balance;
+}
+.weather-key {
+  font-size: 13px;
+  line-height: 1.35;
+  font-weight: 540;
 }
 .band b {
   border: 0;
@@ -3201,6 +3207,28 @@ input::placeholder {
 }
 .week-summary .explain {
   margin-top: 6px;
+}
+.inspection-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin: 12px 0 8px;
+  padding: 11px 12px;
+  background: var(--tile);
+  color: var(--forest);
+  border-radius: 14px;
+  line-height: 1.4;
+  font-size: 15px;
+}
+.inspection-hint svg {
+  margin-top: 1px;
+  color: var(--green);
+  flex-shrink: 0;
+}
+.inspection-hint p {
+  margin-top: 2px;
+  font-size: 14px;
+  color: var(--muted);
 }
 .sheet:has(.week-controls) {
   height: min(86dvh, 700px);

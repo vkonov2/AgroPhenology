@@ -811,6 +811,54 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await checkPublicCopy(page)
   })
 
+  for (const width of [360, 1440]) {
+    test('Один доступ к срокам, отдельные подсказки для недели и дня · ' + width, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 })
+      const log = observe(page)
+      const day = (md: string) => page.locator(`[data-date="2027-${md}"]`)
+      const panel = page.locator(width < 960 ? 'dialog[open]' : 'aside')
+      const help = panel.getByRole('button', { name: /О сроках наблюдения · Фитофтороз/i })
+      const close = async () => {
+        if (width < 960) await page.keyboard.press('Escape')
+      }
+      await start(page)
+      await goMonth(page, 7)
+      await day('07-22').click()
+      await expect(help).toHaveCount(1)
+      await close()
+      await result(page)
+      const key = page.locator('.weather-key')
+      await expect(key).toBeVisible()
+      await day('07-05').click()
+      const hint = panel.locator('.inspection-hint')
+      await expect(hint).toContainText('Начните обход с этой культуры')
+      await expect(hint).toContainText('По календарю — цветение')
+      await expect(details(page)).toContainText('вне обычных сроков наблюдения')
+      await close()
+      await day('07-22').click()
+      await expect(help).toHaveCount(1)
+      await expect(panel.locator('.reference-observation')).toContainText('Фитофтороз')
+      await expect(details(page)).not.toContainText('вне обычных сроков наблюдения')
+      await expect(hint).toContainText('Запланируйте осмотр')
+      await help.press('Enter')
+      await expect(panel.locator('.material-copy')).toHaveCount(1)
+      await close()
+      if (width < 960) await button(page, 'Метки').click()
+      await page.getByRole('checkbox', { name: 'Стадии роста' }).uncheck()
+      await day('07-05').click()
+      await expect(hint).not.toContainText('цветение')
+      await close()
+      for (const md of ['05-24', '05-25', '06-02']) {
+        await goMonth(page, Number(md.slice(0, 2)))
+        await day(md).click()
+        await expect(details(page)).toBeVisible()
+        await expect(hint).toHaveCount(0)
+        await close()
+      }
+      expect(log.forPath('forecast')).toHaveLength(1)
+    })
+  }
+
   test('История • отказ источника, повтор и защита от подмены демо', async ({ page }) => {
     const log = observe(page)
     await start(page)

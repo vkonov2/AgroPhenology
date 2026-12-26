@@ -461,6 +461,18 @@
     padding-block: 2px;
   }
 }
+@media (max-width: 720px) and (max-height: 710px) {
+  /* Keep the same touch targets on short screens. Use the space between rows for the key. */
+  .calendar-column[data-results] .grid-card:has(.weather-key) {
+    padding-block: 4px;
+  }
+  .calendar-column[data-results] .weather-key {
+    padding: 2px 0 0;
+  }
+  .calendar-column[data-results] .weather-key ~ .dates .band {
+    margin-block: 0;
+  }
+}
 @media (max-width: 640px) {
   .season-plan {
     font-size: 13px;

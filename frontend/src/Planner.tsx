@@ -666,6 +666,12 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
     jump(date, false)
   }
   const planProps = { calendar, date: s.date, layers: s.layers, showWork: historical ? showWork : undefined }
+  const weekInfo =
+    forecast?.mode === 'historical' && inPeriod && week
+      ? forecast.availability?.find((a) => a.issue_id === forecast.disease_id && a.week_start === week.start)
+      : undefined
+  // The separate month plan under the mobile grid still needs its own materials.
+  const sharedIssue = weekInfo?.can_open_issue ? weekInfo.issue_id : undefined
   const referenceOnly = historical && !available
   const details = (
     <>
@@ -680,6 +686,7 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
           layers={s.layers}
           forecast={forecast}
           week={week}
+          info={weekInfo}
           advice={week && advice[week.start]}
           error={week && failures[week.start]}
           loading={!!week && pending.has(week.start)}
@@ -700,7 +707,7 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
       {desktopDay && forecast && dayCard()}
       {!small && !referenceOnly && question}
       {(historical || !available) && !desktopDay && (
-        <ReferencePlan {...planProps} dayOnly={small} dateInTitle={small && !inPeriod} />
+        <ReferencePlan {...planProps} sharedIssue={sharedIssue} dayOnly={small} dateInTitle={small && !inPeriod} />
       )}
     </>
   )
@@ -708,6 +715,7 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
     return (
       <ReferencePlan
         {...planProps}
+        sharedIssue={sharedIssue}
         dayOnly
         showMonth={() => {
           setDayPlan(false)

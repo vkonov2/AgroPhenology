@@ -45,11 +45,13 @@ import {
   shift,
   signal,
   withinSeason,
+  type Interval,
 } from './dates'
 import { Busy, Dialog, Failure, openDialogFrom } from './shared'
 import type { Layers } from './session'
 import { track, impression, visitKey, type InterestContext } from './analytics'
 import { Materials } from './Materials'
+import type { Availability } from './catalog'
 import { useExposure } from './visibility'
 
 function Sources({ links }: { links: string[] }) {
@@ -343,7 +345,62 @@ export function Interest({ context, state }: { context: InterestContext; state: 
     </section>
   )
 }
-function WeekSummary({ w, crop, overview }: { w: Week; crop: string; overview: ReactNode }) {
+function InspectionHint({
+  w,
+  period,
+  calendar,
+  forecast,
+  layers,
+}: {
+  w: Week
+  period: Interval
+  calendar: Calendar
+  forecast: Forecast
+  layers: Layers
+}) {
+  const flowering = forecast.crop_id === 'strawberry'
+  if (w.level === 'insufficient')
+    return <p className="explain">Для этой недели мало данных. Риск остаётся неизвестным.</p>
+  if (w.level === 'none')
+    return (
+      <p className="explain">
+        {flowering
+          ? 'Эта оценка относится только к периоду цветения земляники.'
+          : 'Условия могут измениться. Продолжайте осматривать растения.'}
+      </p>
+    )
+  const action = {
+    frequent: 'Начните обход с этой культуры',
+    recurring: 'Запланируйте осмотр на неделю',
+    rare: 'Проверьте растения при обычном обходе',
+  }[w.level]
+  // Calendar phases give context only. A partial week must not borrow a phase
+  // or an observation period from dates outside the actual weather coverage.
+  const overlaps = (row: Interval) => row.start <= period.end && row.end >= period.start
+  const rows = calendar.layers.filter((row) => row.year_offset === 0)
+  const phases = rows.filter((row) => row.kind === 'development' && overlaps(row))
+  const typical = rows.filter((row) => row.kind === 'observation' && row.issue_id === forecast.disease_id)
+  const outside = layers.observation && typical.length > 0 && !typical.some(overlaps)
+  return (
+    <>
+      <div className="inspection-hint">
+        <Eye size={19} aria-hidden />
+        <div>
+          <strong>{flowering ? 'Если в эту неделю земляника цветёт, осмотрите цветки' : action}</strong>
+          {!flowering && layers.development && phases.length > 0 && (
+            <p>По календарю — {phases.map((row) => row.title.toLowerCase()).join(', ')}.</p>
+          )}
+        </div>
+      </div>
+      <p className="explain">
+        {outside && 'В вашем районе такая погода бывает и вне обычных сроков наблюдения. '}
+        Сигнал не подтверждает болезнь.
+      </p>
+    </>
+  )
+}
+
+function WeekSummary({ w, overview, children }: { w: Week; overview: ReactNode; children: ReactNode }) {
   const missing = w.level === 'insufficient'
   return (
     <>
@@ -361,17 +418,7 @@ function WeekSummary({ w, crop, overview }: { w: Week; crop: string; overview: R
             : `Таких условий не было ни в одном из ${w.valid} прошлых сезонов`}
         </h3>
       )}
-      <p className="explain">
-        {missing
-          ? 'Для этой недели мало данных. Риск остаётся неизвестным.'
-          : crop === 'strawberry'
-            ? signal(w)
-              ? 'Если в эту неделю земляника цветёт, осмотрите цветки. Сигнал не подтверждает болезнь.'
-              : 'Эта оценка относится только к периоду цветения земляники.'
-            : signal(w)
-              ? 'Запланируйте осмотр на эту неделю. Сигнал не означает, что растения заболели.'
-              : 'Условия могут измениться. Продолжайте осматривать растения.'}
-      </p>
+      {children}
       {w.valid < 5 && (
         <p className="missing">
           {missing
@@ -545,6 +592,7 @@ type Props = {
   layers: Layers
   forecast?: Forecast
   week?: Week
+  info?: Availability
   advice?: Advice
   loading: boolean
   error?: string
@@ -562,6 +610,7 @@ export function Details({
   layers,
   forecast: f,
   week: w,
+  info,
   advice,
   loading,
   error,
@@ -589,10 +638,6 @@ export function Details({
     const scroller = panel.current?.closest('aside, dialog.sheet')
     if (scroller) scroller.scrollTop = 0
   }, [date])
-  const info =
-    f?.mode === 'historical' &&
-    w &&
-    f.availability?.find((a) => a.issue_id === f.disease_id && a.week_start === w.start)
   const issue = info && calendar.issues.find((i) => i.issue_id === info.issue_id)
   const tasks = activities.filter((e) => covers(e, date))
   const support = f?.mode === 'historical' ? f.coverage : undefined
@@ -663,7 +708,11 @@ export function Details({
                 <DemoSeasonHistory key={w.start} w={w} />
               ) : (
                 <div key={w.start} className="week-summary">
-                  <WeekSummary w={w} crop={f.crop_id} overview={overview} />
+                  <WeekSummary w={w} overview={overview}>
+                    {part && (
+                      <InspectionHint w={w} period={part} calendar={calendar} forecast={f} layers={layers} />
+                    )}
+                  </WeekSummary>
                 </div>
               )}
             </>

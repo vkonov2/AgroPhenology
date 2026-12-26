@@ -218,11 +218,13 @@ function PeriodRows({
   rows,
   selected,
   calendar,
+  sharedIssue,
   jump,
 }: {
   rows: CalendarLayer[]
   selected?: string
   calendar?: Calendar
+  sharedIssue?: string
   jump?: Jump
 }) {
   return (
@@ -244,7 +246,9 @@ function PeriodRows({
           ) : (
             <PeriodLabel row={l} />
           )}
-          {calendar && l.issue_id && <IssueMaterial calendar={calendar} id={l.issue_id} />}
+          {calendar && l.issue_id && l.issue_id !== sharedIssue && (
+            <IssueMaterial calendar={calendar} id={l.issue_id} />
+          )}
         </li>
       ))}
     </ul>
@@ -535,6 +539,7 @@ export function ReferencePlan({
   layers,
   dayOnly = false,
   dateInTitle = false,
+  sharedIssue,
   showMonth,
   showWork,
 }: {
@@ -543,6 +548,7 @@ export function ReferencePlan({
   layers: Layers
   dayOnly?: boolean
   dateInTitle?: boolean
+  sharedIssue?: string
   showMonth?: () => void
   showWork?: ShowWork
 }) {
@@ -550,6 +556,10 @@ export function ReferencePlan({
   const rows = rowsForMonth(calendar, month).filter((l) => !dayOnly || covers(l, date))
   const active = rows.filter((l) => layers[l.kind])
   const withoutDates = undatedIssues(calendar)
+  // A separately approved reference recommendation remains available even without a weekly signal.
+  const skipIssue = calendar.availability.some((a) => a.issue_id === sharedIssue && a.can_open_advice)
+    ? undefined
+    : sharedIssue
   const jump =
     !dayOnly && showWork
       ? (start: string) => showWork(monthOf(start) < month ? stamp(month) : start)
@@ -604,6 +614,7 @@ export function ReferencePlan({
             {kind === 'planting' && <PlantingChoice rows={entries} />}
             <PeriodRows
               calendar={calendar}
+              sharedIssue={skipIssue}
               jump={jump}
               rows={entries}
               selected={dayOnly ? undefined : date}
@@ -619,7 +630,7 @@ export function ReferencePlan({
               <li key={issue.issue_id}>
                 <strong>{issue.title}</strong>
                 {issue.condition && <small>{issue.condition}</small>}
-                <IssueMaterial calendar={calendar} id={issue.issue_id} />
+                {issue.issue_id !== skipIssue && <IssueMaterial calendar={calendar} id={issue.issue_id} />}
               </li>
             ))}
           </ul>

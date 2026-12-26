@@ -612,6 +612,9 @@ export function Grid({
       {floweringOnly && layers.risk && hasWeeks && (
         <p className="flowering-note">Сигналы важны только во время цветения.</p>
       )}
+      {historical && !floweringOnly && layers.risk && hasWeeks && (
+        <p className="weather-key">Сигналы по погоде прошлых сезонов</p>
+      )}
       <div className="weekdays" aria-hidden>
         {['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map((d) => (
           <span key={d}>{d}</span>
