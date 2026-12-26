@@ -43,14 +43,34 @@ export type View = {
   missing?: string[]
 }
 export type Catalog = Awaited<ReturnType<typeof api.boot>>
-export function persist(state: Saved) {
+
+// Different /calendar entries in one tab can refer to different crops. Move the
+// previous state aside only when switching entries, keeping "dacha" compatible
+// with an ordinary reload and older versions. No weather or exact point is saved.
+type Snapshot = Saved & { entry?: string }
+function readSlot(key: string): Snapshot | undefined {
   try {
-    sessionStorage.setItem('dacha', JSON.stringify(state))
+    return JSON.parse(sessionStorage.getItem(key) || 'null') ?? undefined
+  } catch {
+    return
+  }
+}
+const pastSlot = (key: string) => 'dacha-back:' + key
+
+export function persist(state: Saved) {
+  const entry: string | undefined = history.state?.calendarEntry
+  try {
+    const previous = readSlot('dacha')
+    if (previous?.entry && previous.entry !== entry)
+      sessionStorage.setItem(pastSlot(previous.entry), JSON.stringify(previous))
+    sessionStorage.setItem('dacha', JSON.stringify({ ...state, entry }))
+    if (entry && previous?.entry !== entry) sessionStorage.removeItem(pastSlot(entry))
     return true
   } catch {
     // A stale snapshot must not resurrect another crop or old advice on F5.
     try {
       sessionStorage.removeItem('dacha')
+      if (entry) sessionStorage.removeItem(pastSlot(entry))
     } catch {
       /* storage disabled */
     }
@@ -58,11 +78,11 @@ export function persist(state: Saved) {
   }
 }
 function read(): Saved | undefined {
-  try {
-    return JSON.parse(sessionStorage.getItem('dacha') || 'null') ?? undefined
-  } catch {
-    return
-  }
+  const entry = history.state?.calendarEntry
+  const latest = readSlot('dacha')
+  if (!entry || latest?.entry === entry) return latest
+  const previous = readSlot(pastSlot(entry))
+  return previous?.entry === entry ? previous : undefined
 }
 export function fresh(pair: Pair, calendar: Calendar, last?: Saved): View {
   const compare = last?.crop_id === pair.crop_id && last.cell_id !== pair.cell_id

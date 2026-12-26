@@ -20,7 +20,7 @@ import {
 import { track, impression, newRequestId } from './analytics'
 import { api, reason, errorCode, type Crop, type Place, type Pair, type Calendar, type Mode } from './api'
 import { Botanical } from './Botanical'
-import { cities, siteKey, siteOf, siteTitle } from './geo'
+import { center, cities, siteKey, siteOf, siteTitle } from './geo'
 import { MapPicker } from './MapPicker'
 import './picker.css'
 
@@ -638,8 +638,30 @@ export function PairForm({
       document.removeEventListener('visibilitychange', shown)
     }
   }, [initial, flow_id])
-  const [crop, chooseCrop] = useState(initial?.crop_id ?? '')
-  const [place, choosePlace] = useState(initial ? siteKey(initial) : '')
+  // Keep only confirmed IDs in this landing page's history entry. Reopening
+  // the form must not log a selection, issue a calculation or save free text.
+  const [crop, chooseCrop] = useState(() => {
+    const id = initial?.crop_id ?? history.state?.selection?.crop
+    return crops.find((item) => item.crop_id === id)?.crop_id ?? ''
+  })
+  const [place, choosePlace] = useState(() => {
+    if (initial) return siteKey(initial)
+    const key = history.state?.selection?.place
+    if (!key || typeof key !== 'string') return ''
+    const site = siteOf(key)
+    return places.some((item) => item.cell_id === site.cell_id) || center(site.cell_id) ? siteKey(site) : ''
+  })
+  useLayoutEffect(() => {
+    if (initial) return
+    const saved = history.state?.selection
+    if (saved?.crop === crop && saved?.place === place) return
+    if (!saved && !crop && !place) return
+    try {
+      history.replaceState({ ...history.state, selection: { crop, place } }, '')
+    } catch {
+      // The form still works if browser history updates are unavailable.
+    }
+  }, [crop, place, initial])
   const [mapping, showMap] = useState(false)
   const options: Option[] = places.map((p) => ({ value: p.cell_id, label: p.title }))
   for (const city of cities) {

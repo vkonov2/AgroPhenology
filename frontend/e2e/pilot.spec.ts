@@ -1,5 +1,16 @@
 import { expect, test } from '@playwright/test'
-import { api, button, calculate, checkPublicCopy, choose, crop, observe, submit } from './garden'
+import {
+  api,
+  button,
+  calculate,
+  checkPublicCopy,
+  choose,
+  crop,
+  month,
+  observe,
+  place,
+  submit,
+} from './garden'
 
 test.beforeEach(async ({ context, baseURL }) => {
   const u = new URL(baseURL!)
@@ -29,6 +40,75 @@ test('Поиск и отмена карты без координат в жур�
   const headers = log.forPath('crops')[0].headers()
   expect(headers['x-utm-source']).toBe('telegram')
   expect(headers['x-utm-medium']).toBe('other')
+})
+
+test('Возврат к форме восстанавливает только подтверждённые значения и не дублирует выбор', async ({
+  page,
+}) => {
+  const log = observe(page)
+  await page.goto('/')
+  await choose(page, 'crop', 'Перец')
+  await button(page, 'На карте').click()
+  await page.getByLabel('Координаты', { exact: true }).fill('55.79435, 49.11149')
+  await button(page, 'Выбрать место').click()
+  await expect(place(page)).toHaveValue('Казань')
+  await place(page).click()
+  await expect(button(page, 'Очистить населённый пункт')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect.poll(() => log.events()).toContain('location_selected')
+  await page.reload()
+  await expect(place(page)).toHaveValue('Казань')
+  await expect(crop(page)).toHaveValue('Перец')
+  await expect(submit(page)).toBeEnabled()
+  await submit(page).click()
+  await expect(page.locator('.pair')).toContainText('Перец')
+  await page.goBack()
+  await expect(place(page)).toHaveValue('Казань')
+  await expect(crop(page)).toHaveValue('Перец')
+  await place(page).fill('секретный поиск')
+  const state = await page.evaluate(() => JSON.stringify([history.state, sessionStorage]))
+  expect(state).not.toMatch(/секретный поиск|55\.79435|49\.11149/)
+  await page.reload()
+  await expect(place(page)).toHaveValue('')
+  await expect(crop(page)).toHaveValue('Перец')
+  for (const name of ['crop_selected', 'location_selected', 'calendar_click'])
+    expect(
+      new Set(
+        log
+          .bodies('events')
+          .filter((e) => e.name === name)
+          .map((e) => e.event_id),
+      ).size,
+    ).toBe(1)
+  expect(log.forPath('forecast')).toHaveLength(0)
+})
+
+test('Назад и вперёд открывают именно свой календарь с выбранным днём', async ({ page }) => {
+  const log = observe(page)
+  await page.goto('/')
+  await choose(page, 'crop', 'Перец')
+  await choose(page, 'place', 'Истра')
+  await submit(page).click()
+  await month(page).selectOption('8')
+  await page.locator('[data-date="2027-08-22"]').click()
+  await page.locator('.brand').click()
+  await choose(page, 'crop', 'Слива')
+  await choose(page, 'place', 'Казань')
+  await submit(page).click()
+  await month(page).selectOption('9')
+  await page.goBack()
+  await expect(crop(page)).toHaveValue('Слива')
+  await page.goBack()
+  await expect(page.locator('.pair')).toContainText('Перец')
+  await expect(page.locator('.pair')).toContainText('Истра')
+  await expect(page.locator('[data-date="2027-08-22"]')).toHaveAttribute('aria-pressed', 'true')
+  await page.goForward()
+  await expect(crop(page)).toHaveValue('Слива')
+  await page.goForward()
+  await expect(page.locator('.pair')).toContainText('Слива')
+  await expect(page.locator('.pair')).toContainText('Казань')
+  await expect(month(page)).toHaveValue('9')
+  expect(log.forPath('forecast')).toHaveLength(0)
 })
 
 test('У нового растения нет запроса погоды, ответ сохраняется и меняется без пересчёта', async ({ page }) => {

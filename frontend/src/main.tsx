@@ -74,8 +74,8 @@ function App() {
     if (renewed) {
       interest.reset()
     }
-    if (!prev) history.pushState(null, '', '/calendar')
-    else history.replaceState(next.compare ? { compare: true } : null, '', '/calendar')
+    if (!prev) history.pushState({ calendarEntry: newRequestId(), evening, paused }, '', '/calendar')
+    else history.replaceState({ ...history.state, compare: next.compare }, '', '/calendar')
     if (prev && prev.crop_id !== pair.crop_id) track('crop_change', calendarFields(calendar))
     if (prev && prev.cell_id !== pair.cell_id) track('location_change', calendarFields(calendar))
     set({ catalog: data!.catalog, view: next })
