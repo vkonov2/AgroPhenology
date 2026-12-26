@@ -99,7 +99,7 @@ for (const width of [360, 768, 1440]) {
     await page.locator('.season-item.planting button').press('Enter')
     await expect(page.locator('[data-date="2027-09-25"]')).toBeFocused()
     await expect(page.locator('[data-date="2027-09-25"] .date-markers .planting')).toHaveCount(1)
-    if (width < 960) await button(page, 'Слои').press('Enter')
+    if (width < 960) await button(page, 'Метки').press('Enter')
     const box = page.getByRole('checkbox', { name: 'Посев и посадка' })
     await box.press('Space')
     await expect(box).not.toBeChecked()

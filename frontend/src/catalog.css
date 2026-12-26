@@ -178,6 +178,25 @@
   font-size: 13px;
   padding: 7px 9px;
 }
+.layer-list .layer input:not(:checked) + span svg:last-child {
+  display: block;
+  visibility: hidden;
+}
+.month-key {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+  font-size: 13px;
+  font-weight: 540;
+  color: var(--muted);
+}
+.month-key span {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
 .detailed-calendar .layer-list .layer input:checked + span {
   color: var(--ink);
   background: var(--tile);
@@ -216,7 +235,7 @@
   color: var(--shade, var(--green));
 }
 .detailed-calendar .day {
-  padding-bottom: 7px;
+  padding-bottom: 9px;
 }
 .detailed-calendar .day-label {
   height: 30px;
@@ -230,32 +249,47 @@
   right: 0;
   display: flex;
   justify-content: center;
-  gap: 3px;
+  gap: clamp(2px, 0.6vw, 4px);
+  --symbol: clamp(6px, 1.8vw, 8px);
   pointer-events: none;
 }
-:is(.date-markers, .layer-list) i {
-  width: 6px;
-  height: 6px;
+:is(.date-markers, .layer-switch) i {
+  width: var(--symbol, 9px);
+  height: var(--symbol, 9px);
+  flex: none;
   background: var(--shade);
   border-radius: 50%;
 }
-:is(.date-markers, .layer-list) i.observation {
-  border: 1.5px solid var(--shade);
+:is(.date-markers, .layer-switch) i.observation {
+  border: 2px solid var(--shade);
   background: transparent;
 }
-:is(.date-markers, .layer-list) i.harvest {
+:is(.date-markers, .layer-switch) i.harvest {
   border-radius: 1px;
 }
-:is(.date-markers, .layer-list) i.development {
+:is(.date-markers, .layer-switch) i.development {
   border-radius: 1px;
   transform: rotate(45deg) scale(0.8);
 }
-:is(.date-markers, .layer-list) i.care {
+:is(.date-markers, .layer-switch) i.care {
   clip-path: polygon(50% 0, 100% 100%, 0 100%);
 }
 @media (min-width: 960px) {
   .columns:has(.reference) aside {
     padding-bottom: 12px;
+  }
+  .layer-list {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .layer-list .layer span {
+    justify-content: flex-start;
+    height: 100%;
+    gap: 8px;
+    font-size: clamp(13px, 1.05vw, 14px);
+  }
+  .layer-list .layer span svg:last-child {
+    margin-left: auto;
   }
 }
 @media (max-width: 1150px) {
@@ -274,6 +308,10 @@
     display: flex;
     justify-content: space-between;
     padding-block: 6px;
+    border-color: var(--line);
+  }
+  .detailed-calendar .month-control:not(:has(.badge)) {
+    min-height: 54px;
   }
   .layer-toggle {
     min-height: 42px;
@@ -298,6 +336,10 @@
   }
   .layer-switch .layer-toggle {
     margin-left: auto;
+  }
+  .layer-switch .layer-toggle,
+  .layer-switch .open-week {
+    scroll-margin-top: var(--month-clearance, 78px);
   }
 }
 @media (max-width: 640px) {
@@ -346,9 +388,6 @@
 .period-list li[data-selected] {
   border-left: 3px solid var(--green);
   padding-left: 9px;
-}
-.layer-list i {
-  flex: none;
 }
 .layer-list input:not(:checked) + span i {
   opacity: 0.42;

@@ -14,8 +14,8 @@ import {
   Layers3,
 } from 'lucide-react'
 import type { Week, Period } from './api'
-import type { CalendarLayer, LayerKind } from './catalog'
-import { groups } from './Reference'
+import type { CalendarLayer } from './catalog'
+import { groups, groupOrder } from './Reference'
 import type { Layers } from './session'
 import { DemoBadge, canAnimate } from './shared'
 import {
@@ -177,6 +177,10 @@ export function Grid({
   const rows = rowsFor(month)
   const referenceMode = historical || !available
   const markers = referenceMode ? reference.filter((e) => e.year_offset === 0) : []
+  const monthKinds = groupOrder.filter((kind) =>
+    markers.some((e) => e.kind === kind && monthOf(e.start) <= month && monthOf(e.end) >= month),
+  )
+  const visibleKinds = monthKinds.filter((kind) => layers[kind])
   const work = [...events, ...markers].filter((e) => layers[e.kind])
   const move = (where: number) => {
     if (where < 1 || where > 12 || where === month) return
@@ -288,20 +292,37 @@ export function Grid({
       {referenceMode ? (
         <div className="layer-switch">
           <div className="layers">
-            {weekAction}
+            {weekAction || (
+              <div className="month-key" aria-label="Метки этого месяца" role="group">
+                {visibleKinds.map((k) => (
+                  <span key={k}>
+                    <i aria-hidden className={k} />
+                    {groups[k].short}
+                  </span>
+                ))}
+                {!visibleKinds.length && (monthKinds.length ? 'Метки скрыты' : 'В этом месяце нет меток')}
+              </div>
+            )}
             <button
               className="secondary layer-toggle"
               type="button"
               aria-expanded={showLayers}
+              aria-controls="calendar-markers"
               onClick={() => expand(!showLayers)}
             >
               <Layers3 size={17} />
-              Слои
+              Метки
               <ChevronDown size={15} />
             </button>
           </div>
-          <div className="layer-list" data-open={showLayers} role="group" aria-label="Слои календаря">
-            {(Object.keys(groups) as LayerKind[]).map((k) => {
+          <div
+            id="calendar-markers"
+            className="layer-list"
+            data-open={showLayers}
+            role="group"
+            aria-label="Что показывать в календаре"
+          >
+            {groupOrder.map((k) => {
               const { label } = groups[k]
               return (
                 <label key={k} className={'layer ' + k}>
@@ -449,9 +470,11 @@ export function Grid({
                       })}
                       {!!referenceDay.length && (
                         <span className="date-markers" aria-hidden>
-                          {[...new Set(referenceDay.map((e) => e.kind))].map((kind) => (
-                            <i key={kind} className={kind} />
-                          ))}
+                          {visibleKinds
+                            .filter((kind) => referenceDay.some((e) => e.kind === kind))
+                            .map((kind) => (
+                              <i key={kind} className={kind} />
+                            ))}
                         </span>
                       )}
                       <span className="day-label">{dayOf(day)}</span>
@@ -509,7 +532,7 @@ export function Grid({
         <p className="legend">
           {referenceMode
             ? !weeks
-              ? 'Выберите дату, чтобы посмотреть работы на день.'
+              ? 'Выберите дату, чтобы увидеть подробности.'
               : !layers.risk
                 ? 'Включите показ риска, чтобы увидеть подсказки.'
                 : 'Вне периода расчёта.'

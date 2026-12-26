@@ -17,13 +17,13 @@ import type { Layers } from './session'
 import { Materials } from './Materials'
 
 export const groups = {
-  planting: { label: 'Посев и посадка', Icon: Sprout },
-  development: { label: 'Развитие', Icon: Flower2 },
-  harvest: { label: 'Сбор', Icon: ShoppingBasket },
-  care: { label: 'Уход', Icon: Leaf },
-  observation: { label: 'Периоды наблюдения', Icon: Eye },
+  planting: { label: 'Посев и посадка', short: 'Посадка', Icon: Sprout },
+  development: { label: 'Стадии роста', short: 'Стадии роста', Icon: Flower2 },
+  harvest: { label: 'Сбор урожая', short: 'Сбор', Icon: ShoppingBasket },
+  care: { label: 'Уход', short: 'Уход', Icon: Leaf },
+  observation: { label: 'За чем следить', short: 'Наблюдения', Icon: Eye },
 }
-const order = Object.keys(groups) as LayerKind[]
+export const groupOrder = Object.keys(groups) as LayerKind[]
 const lowercase = (date: string) => months[monthOf(date) - 1].toLowerCase()
 const genitive = (date: string) => pretty(date).split(' ')[1]
 
@@ -59,7 +59,7 @@ export function SeasonDates({ calendar, jump }: { calendar: Calendar; jump: (dat
             <div key={kind} className={'season-item ' + kind}>
               <div className="season-heading">
                 <Icon size={20} />
-                {kind === 'harvest' ? 'Сбор урожая' : label}
+                {label}
               </div>
               <div className="season-options">
                 {rows.map((row, i) => (
@@ -169,10 +169,10 @@ export function ReferencePlan({
           <CalendarDays size={20} />
           {dayOnly
             ? dateInTitle
-              ? 'Работы на день'
+              ? 'Что в этот день'
               : showMonth
                 ? pretty(date)
-                : pretty(date) + ' · работы на день'
+                : pretty(date) + ' · в календаре'
             : months[month - 1] + ' · план на месяц'}
         </h3>
         {showMonth && (
@@ -184,11 +184,11 @@ export function ReferencePlan({
       {!active.length && (
         <p>
           {rows.length
-            ? 'Метки этого периода скрыты. Включите слои календаря.'
-            : 'На этот период работ в календаре нет.'}
+            ? 'События скрыты. Включите нужные метки над календарём.'
+            : 'На этот период в календаре нет событий.'}
         </p>
       )}
-      {order.map((kind) => {
+      {groupOrder.map((kind) => {
         const entries = active.filter((l) => l.kind === kind)
         if (!entries.length) return null
         if (kind === 'care') return <Care key={kind} calendar={calendar} rows={entries} />
