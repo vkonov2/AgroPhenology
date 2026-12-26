@@ -183,6 +183,17 @@ if (process.env.DACHA_HISTORICAL === '1') {
         await start(page)
         await result(page)
         const grid = page.locator('.grid-card')
+        await expect(grid.locator('.band[aria-pressed=true]')).toHaveCount(1)
+        // A tap on the previous screen can leave a sticky :hover on a different week in WebKit.
+        if (!(await page.evaluate(() => matchMedia('(hover: hover)').matches))) {
+          const extraFrames = await grid.locator('.band[aria-pressed=false]').evaluateAll((buttons) =>
+            buttons.filter((button) => {
+              const style = getComputedStyle(button)
+              return style.outlineStyle !== 'none' || style.borderTopColor === style.color
+            }).length,
+          )
+          expect(extraFrames).toBe(0)
+        }
         const question = page.locator('.interest')
         await expect(question).toHaveCount(1)
         await expect(question.locator('h3')).toBeInViewport({ ratio: 1 })

@@ -1280,9 +1280,15 @@ aside {
     box-shadow 0.23s,
     transform 0.23s var(--spring);
 }
-.day:hover .day-label {
-  background: #ecf4e4;
-  transform: scale(1.07);
+@media (hover: hover) {
+  .day:hover .day-label {
+    background: #ecf4e4;
+  }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .day:hover .day-label {
+    transform: scale(1.07);
+  }
 }
 .day[aria-pressed='true'] .day-label {
   background: linear-gradient(145deg, #277d51, #0e4c34);
@@ -1365,12 +1371,10 @@ aside {
   background: repeating-linear-gradient(-45deg, #f8f8f5 0 5px, #edece6 5px 7px);
   color: #555a53;
 }
-.band[aria-pressed='true'],
-.band:hover {
-  border-color: currentColor;
-}
-.band:hover .end-arrow {
-  transform: translateX(3px);
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .band:hover .end-arrow {
+    transform: translateX(3px);
+  }
 }
 /* Keep a keyboard target and its outline visible during the staggered reveal.
    Override the animated properties without restarting the effect on blur. */
@@ -2834,8 +2838,10 @@ input::placeholder {
   background: #1f5b60;
   color: #c2f6e2;
 }
-.evening .day:hover .day-label {
-  background: #356059;
+@media (hover: hover) {
+  .evening .day:hover .day-label {
+    background: #356059;
+  }
 }
 .evening .day[aria-pressed='true'] .day-label {
   background: linear-gradient(150deg, #bdf3b5, #83ddbd);
@@ -3137,9 +3143,10 @@ input::placeholder {
   border-color: currentColor;
   box-shadow: inset 3px 0 currentColor;
 }
-.band:not([aria-pressed='true']):hover {
-  outline: 1px solid currentColor;
-  outline-offset: -2px;
+@media (hover: hover) {
+  .band:not([aria-pressed='true']):hover {
+    border-color: currentColor;
+  }
 }
 .cta h2,
 .details h2 {
