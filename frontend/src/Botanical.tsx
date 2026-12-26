@@ -1,16 +1,14 @@
-import { useLayoutEffect, useRef } from 'react'
+import { useId, useLayoutEffect, useRef, type ReactNode } from 'react'
 
 const cells = ['potato', 'apple', 'cucumber', 'onion', 'strawberry', 'tomato']
 
-/** A single locally served plate. The adjacent text names the crop. */
+/** The adjacent text names the crop. The illustrations stay decorative. */
 export function Botanical({ cropId }: { cropId: string }) {
   const cell = cells.indexOf(cropId)
   if (cell < 0)
     return (
       <span aria-hidden="true" className="botanical illustrated" data-crop={cropId}>
-        <svg viewBox="0 0 64 64" width="100%" height="100%">
-          {fruit[cropId as keyof typeof fruit]}
-        </svg>
+        {fruit[cropId as keyof typeof fruit]}
       </span>
     )
   return (
@@ -70,97 +68,153 @@ export function usePlantArrival(cropId: string | undefined, paused: boolean) {
   }
 }
 
-// Для новых культур рисуем силуэт плода на той же круглой подложке.
+// Each visible copy needs its own paint server, including the same crop in a popup and in the field.
+function CropIcon({ tones, children }: { tones: [string, string, string]; children: ReactNode }) {
+  const gradient = useId()
+  return (
+    <svg viewBox="0 0 64 64" width="100%" height="100%" strokeLinejoin="round" strokeLinecap="round">
+      <defs>
+        <radialGradient id={gradient} cx="30%" cy="24%" r="80%">
+          <stop stopColor={tones[0]} />
+          <stop offset=".58" stopColor={tones[1]} />
+          <stop offset="1" stopColor={tones[2]} />
+        </radialGradient>
+      </defs>
+      <ellipse cx="32" cy="55" rx="18" ry="3" fill="#82480b" opacity=".1" />
+      <g fill={`url(#${gradient})`}>{children}</g>
+    </svg>
+  )
+}
+
+const leaf = (
+  <>
+    <path d="M0 0Q5-15 22-10Q15 6 0 0" fill="#44762b" />
+    <path d="M0 0Q6-15 22-10Q9-6 0 0" fill="#8dab36" />
+    <path d="M0 0Q11-8 17-9" stroke="#ccdf76" fill="none" />
+  </>
+)
+
 const fruit = {
   winter_garlic: (
-    <g fill="#e1cbe8" stroke="#875f98" strokeWidth="1.5">
-      <path d="M32 9 Q30 23 19 29 C4 37 10 54 28 53 L38 53 C58 53 60 34 44 29 Q36 25 36 9Z" />
-      <path fill="#fffdf7" d="M33 18 C28 31 16 31 20 46 Q25 58 34 52 Q49 55 48 40 C47 32 37 32 33 18Z" />
-      <path fill="#f3e5fb" d="M33 26 Q21 50 33 54 Q44 50 33 26Z" />
-    </g>
+    <CropIcon tones={['#fffdf7', '#f7e6e3', '#b989ac']}>
+      <path d="M33 25L27 6l8-2 2 22" fill="#c59f61" />
+      <path d="M32 18L30 6" stroke="#ffe8b6" strokeWidth="2" />
+      <path d="M24 50l-5 5m10-4-3 6m6-6v8m4-8 4 6m0-7 6 5" stroke="#a57f48" strokeWidth="1.6" />
+      <g stroke="#9e6580" strokeWidth="1.2">
+        <path d="M30 16C28 25 6 23 8 41Q10 55 31 51Q55 56 56 40C57 25 39 25 36 16" />
+        <path d="M31 17C31 24 11 31 17 47Q21 55 34 52Q49 55 49 40C48 28 37 25 35 17" />
+        <path d="M33 21C30 30 18 42 27 52Q32 56 38 52C46 44 35 30 33 21" />
+      </g>
+    </CropIcon>
   ),
   zucchini: (
-    <g transform="rotate(42 32 32)">
-      <path fill="#639d47" d="M28 13 L25 4 L34 4 L36 14Z" />
-      <path fill="#316644" d="M27 11 C18 17 20 46 25 54 Q37 62 45 52 C45 39 34 27 37 13Z" />
-      <path fill="none" stroke="#b6ce72" strokeWidth="3" strokeLinecap="round" d="M28 16 Q23 35 31 51" />
-    </g>
+    <CropIcon tones={['#bbce5a', '#498535', '#15532c']}>
+      <g transform="rotate(39 32 32)">
+        <path d="M26 16L26 4l9-1 1 11-2 5" fill="#6d8d27" />
+        <path d="M30 5l1 9" stroke="#bed17a" strokeWidth="2" />
+        <path d="M30 12C18 13 17 50 24 55Q33 62 44 54C50 46 36 35 37 18Q38 11 30 12Z" stroke="#36652b" />
+        <path
+          d="M28 17Q21 37 28 52M32 17Q31 36 39 51"
+          fill="none"
+          stroke="#def09a"
+          opacity=".76"
+          strokeWidth="1.8"
+        />
+        <path d="M29 56q6-4 11 0l-4 3Z" fill="#be8c3c" />
+      </g>
+    </CropIcon>
   ),
   pumpkin: (
-    <g>
-      <path d="M33 20 Q33 10 25 9" stroke="#5d7430" strokeWidth="6" fill="none" />
-      {[21, 43, 32].map((x) => (
+    <CropIcon tones={['#ffda56', '#ff9123', '#bf4f0e']}>
+      <path d="M32 23Q35 11 24 8L29 4Q38 10 36 23" fill="#585c23" />
+      <g transform="translate(33 17) rotate(-5)">{leaf}</g>
+      {[17, 47, 24, 40, 32].map((x) => (
         <ellipse
           key={x}
           cx={x}
-          cy={35}
-          rx={13}
-          ry={x === 32 ? 18 : 16}
-          fill={x === 32 ? '#ffa72f' : '#e9741d'}
-          stroke="#d06319"
-          strokeWidth="1.4"
+          cy={36}
+          rx={x === 32 ? 10 : 11}
+          ry={20 - Math.abs(32 - x) / 3}
+          stroke="#b6550f"
         />
       ))}
-    </g>
+      <path d="M27 24Q24 29 25 36" stroke="#ffeca1" strokeWidth="2" fill="none" />
+    </CropIcon>
   ),
   pepper: (
-    <g>
-      <path fill="#d73624" d="M15 28 C16 12 41 14 46 19 C57 26 49 40 45 51 Q40 57 32 51 Q19 57 17 44Z" />
-      <path d="M24 25 Q20 34 25 44" stroke="#ff9764" strokeWidth="4" fill="none" strokeLinecap="round" />
-      <path fill="#43833d" d="M25 19 Q35 14 27 6 L35 5 L38 16 L46 21 L35 20 L31 24Z" />
-    </g>
+    <CropIcon tones={['#ff8b4d', '#ed3120', '#9c1a17']}>
+      <path d="M11 28C11 13 27 15 32 20C56 10 56 26 51 39Q46 56 38 52Q19 60 15 44Z" />
+      <path d="M22 30C19 16 41 13 42 29L40 48Q40 56 32 56C19 57 24 40 22 30Z" />
+      <path
+        d="M20 22Q14 24 17 32M27 27Q25 32 27 39"
+        stroke="#ffdcaa"
+        strokeWidth="2.6"
+        opacity=".75"
+        fill="none"
+      />
+      <path d="M21 20Q35 17 25 7L31 5Q37 10 35 16L46 21L36 20L30 25L29 21Z" fill="#43732e" />
+      <path d="M29 8Q33 12 32 18" stroke="#9ab636" strokeWidth="2" fill="none" />
+    </CropIcon>
   ),
   gooseberry: (
-    <g>
-      <path fill="#478a41" d="M36 21 Q20 20 18 6 Q31 7 36 16 Q46 8 55 12 Q50 23 36 21" />
-      {[23, 42].map((x) => (
-        <g key={x} transform={'rotate(' + (x - 33) + ' ' + x + ' 37)'}>
-          <ellipse cx={x} cy={37} rx={13} ry={16} fill="#97b745" stroke="#628c2d" strokeWidth="1.6" />
-          <ellipse cx={x} cy={37} rx={5} ry={16} stroke="#dce695" strokeWidth="2" fill="none" />
-          <circle cx={x} cy={53} r="2" fill="#6b4d2e" />
+    <CropIcon tones={['#eef895', '#a8c94e', '#608328']}>
+      <path d="M20 27Q20 10 34 14Q41 15 42 23" fill="none" stroke="#6b7424" strokeWidth="2" />
+      <g transform="translate(30 15) scale(-1 1)">{leaf}</g>
+      <g transform="translate(30 15) rotate(15)">{leaf}</g>
+      {[21, 43].map((x) => (
+        <g key={x} transform={`rotate(${x - 32} ${x} 37)`}>
+          <ellipse cx={x} cy={37} rx={13} ry={16} stroke="#728f26" />
+          <ellipse cx={x} cy={37} rx={6} ry={16} stroke="#e9f4ab" strokeWidth="1.5" fill="none" />
+          <path d={`M${x - 3} 54q3-4 6 0m-3 0v2`} stroke="#69432b" fill="none" strokeWidth="2" />
         </g>
       ))}
-    </g>
+    </CropIcon>
   ),
   currant: (
-    <g>
-      <path fill="#4a8637" d="M36 20 Q17 25 12 9 Q23 5 31 13 Q40 4 52 11 Q47 23 36 20" />
+    <CropIcon tones={['#9881a5', '#453958', '#19162c']}>
+      <path d="M36 51Q29 23 31 7M32 18L14 28M34 33L45 40" stroke="#695a32" strokeWidth="2" fill="none" />
+      <path d="M30 17Q16 22 8 12l6-1-2-5 6 1 1-4Q29 5 30 17" fill="#60862a" />
+      <g transform="translate(31 16) rotate(15)">{leaf}</g>
       {[
-        [21, 29],
-        [37, 25],
-        [46, 39],
-        [29, 41],
-        [36, 52],
+        [32, 34],
+        [15, 28],
+        [28, 22],
+        [40, 27],
+        [24, 41],
+        [45, 41],
+        [35, 51],
       ].map(([x, y]) => (
         <g key={x}>
-          <circle cx={x} cy={y} r={9} fill="#4b365f" stroke="#2d263e" strokeWidth="1.6" />
-          <circle cx={x - 3} cy={y - 3} r="3" fill="#aaa0cf" />
+          <circle cx={x} cy={y} r={8.5} />
+          <circle cx={x - 3} cy={y - 3} r="1.6" fill="#f3e5ff" opacity=".8" />
+          <circle cx={x + 2} cy={y + 6} r="1.7" fill="#180d19" />
         </g>
       ))}
-    </g>
+    </CropIcon>
   ),
   plum: (
-    <g transform="rotate(22 32 32)">
-      <path fill="#508945" d="M31 19 Q40 4 52 7 Q51 19 31 19" />
-      <ellipse cx="32" cy="37" rx="18" ry="21" fill="#59488b" />
-      <path d="M32 17 Q18 35 31 56" fill="none" stroke="#362c61" strokeWidth="2" />
-      <ellipse cx="39" cy="30" rx="5" ry="8" fill="#9985ca" />
-    </g>
+    <CropIcon tones={['#a59ac7', '#56478d', '#35174d']}>
+      <path d="M33 23Q30 13 37 6" stroke="#735020" strokeWidth="3" fill="none" />
+      <g transform="translate(33 13) rotate(32)">{leaf}</g>
+      <g transform="rotate(17 32 36)">
+        <ellipse cx="32" cy="36" rx="19" ry="21" />
+        <path d="M32 16Q20 32 32 56" fill="none" stroke="#382558" strokeWidth="2" />
+        <path d="M23 23Q17 28 18 36" fill="none" stroke="#e6d3ff" strokeWidth="2.5" opacity=".7" />
+      </g>
+    </CropIcon>
   ),
   pear: (
-    <g>
-      <path fill="#507137" d="M33 18 Q32 3 19 7 Q19 16 32 18 L36 6 L39 8 L36 18Z" />
+    <CropIcon tones={['#fff48c', '#ecc332', '#c47019']}>
+      <path d="M34 22Q32 11 38 5" fill="none" stroke="#6e5029" strokeWidth="3" />
+      <g transform="translate(34 14) scale(-1 1)">{leaf}</g>
+      <path d="M23 25Q25 14 34 15Q42 15 43 24C44 34 55 36 51 47Q47 58 32 56Q14 58 13 45C12 35 22 33 23 25Z" />
+      <path d="M25 33Q17 40 20 46" stroke="#fff9bc" strokeWidth="3.6" fill="none" />
       <path
-        d="M25 24 Q26 14 34 15 Q41 15 42 23 C43 31 55 36 51 46 Q48 58 32 56 Q14 57 14 44 C13 36 23 31 25 24Z"
-        fill="#e6bf38"
-      />
-      <path
-        d="M29 27 C28 34 18 38 21 45"
-        stroke="#fff195"
-        strokeWidth="5"
+        d="M38 27h.1M44 37h.1M37 39h.1M43 47h.1M31 49h.1M26 46h.1"
+        stroke="#97561b"
+        strokeWidth="1.7"
         fill="none"
-        strokeLinecap="round"
       />
-    </g>
+    </CropIcon>
   ),
 }

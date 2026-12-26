@@ -21,6 +21,29 @@ test('Иллюстрации культур нужны только при вы�
   await expect(crop(page)).toHaveValue('Картофель')
 })
 
+test('Рисунки восьми культур независимы, даже когда одна культура есть и в поле, и в списке', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await choose(page, 'crop', 'Перец')
+  await crop(page).click()
+  await expect(page.locator('.illustrated[data-crop="pepper"]')).toHaveCount(2)
+  const icons = page.locator('.botanical.illustrated svg')
+  await expect(icons).toHaveCount(9)
+  expect(
+    await icons.evaluateAll((items) =>
+      items.every((svg) => {
+        const paint = svg.querySelector('radialGradient')
+        return (
+          paint &&
+          document.querySelector('#' + CSS.escape(paint.id)) === paint &&
+          svg.querySelector('g')?.getAttribute('fill') === `url(#${paint.id})`
+        )
+      }),
+    ),
+  ).toBe(true)
+})
+
 test('Переход по Tab и смена темы после расчёта не запрашивают вечернюю панораму', async ({
   page,
   browserName,
