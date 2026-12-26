@@ -173,6 +173,8 @@ def database(monkeypatch):
         command.upgrade(Config(str(Path(__file__).resolve().parents[1] / "alembic.ini")), "head")
         with db.engine.begin() as conn:
             seed.seed(conn)
+            # Эти сценарии отдельно проверяют исходный выпуск с ТМ и проверками по его ключам.
+            catalog.install(conn, initial())
             catalog.seed_catalog(conn)
         with db.engine.begin() as conn:
             yield conn
@@ -812,3 +814,117 @@ def test_a06_a07_restored_snapshot(database):
     assert database.scalar(sa.select(db.forecasts.c.result)) == result
     assert fixtures(data_version, revision=2) == 18
     assert service.recommendations(database, user, fid, week)["products"]
+
+
+def test_dv_release_uses_only_priority_source_and_never_promotes_products():
+    from app.public import CalendarLayer
+    from app.season_2027 import VERSION, read_snapshot, release
+
+    data = release()
+    _, patch = read_snapshot()
+    assert len(patch["replacements"]) == 28
+    assert {i for ids in patch["decisions"].values() for i in ids} == set(range(1, 63))
+    assert {c["crop_id"] for c in data["calendars"]} == set(CROPS)
+    assert not data["candidates"]
+    assert len(data["crop_issues"]) == 39
+    refs = {s["source_ref"] for s in data["sources"]}
+    assert len(refs) == 84 and all(ref.startswith(DV + "!") for ref in refs)
+    assert all(r["source_ref"] in refs for r in data["crop_issues"])
+    assert digest(data) == digest(release())
+    care = []
+    for c in data["calendars"]:
+        assert any(l["kind"] == "care" and "nutrients" in l for l in c["layers"])
+        if c["crop_id"] in WEATHER:
+            assert any(l.get("issue_id") == WEATHER[c["crop_id"]] for l in c["layers"])
+        for layer in c["layers"]:
+            CalendarLayer.model_validate(layer)
+            assert layer["source_ref"] in refs and layer["content_version"] == VERSION
+            assert layer["start"] <= layer["end"]
+            if layer["kind"] == "care":
+                care.append(layer)
+                assert layer["guidance"]
+                if layer["phase_id"] == "skip":
+                    assert "nutrients" not in layer
+            else:
+                assert "guidance" not in layer and "nutrients" not in layer
+    assert len(care) == 75
+    assert sum("nutrients" in l for l in care) == 57
+    copy = json.dumps(data["calendars"], ensure_ascii=False).lower()
+    for word in ("эпин", "маг-бор", "брексил", "препарат", "фунгицид", " г/", " л/", "метальдегид"):
+        assert word not in copy
+
+
+def test_dv_scoped_decisions_and_calendar_boundaries():
+    from app.season_2027 import release
+
+    data = release()
+    layers = {c["crop_id"]: c["layers"] for c in data["calendars"]}
+
+    def periods(crop, kind):
+        return [(l["start"][5:], l["end"][5:]) for l in layers[crop] if l["kind"] == kind]
+
+    assert periods("potato", "harvest") == [("07-15", "07-31"), ("08-20", "09-15")]
+    assert periods("pumpkin", "harvest") == [("08-21", "09-30"), ("09-01", "10-31")]
+    assert ("07-01", "07-20") in periods("tomato", "development")
+    for crop in ("tomato", "pepper"):
+        assert not any(start.startswith("07") for start, _ in periods(crop, "care"))
+    for crop in ("gooseberry", "currant", "plum", "pear"):
+        assert ("09-01", "10-31") in periods(crop, "care")
+    for crop in ("currant", "gooseberry"):
+        assert ("07-21", "07-31") in periods(crop, "care")
+    for crop in ("plum", "pear"):
+        assert ("09-11", "09-20") in periods(crop, "care")
+    for crop in ("winter_garlic", "onion"):
+        assert ("06-11", "06-30") in periods(crop, "care")
+    for crop in ("pumpkin", "cucumber", "zucchini"):
+        assert any("сразу в грунт" in l.get("guidance", "") for l in layers[crop])
+    pairs = {(l["crop_id"], l["issue_id"]) for l in data["crop_issues"]}
+    assert ("strawberry", "powdery_mildew") in pairs
+    assert ("strawberry", "leaf_spots") not in pairs
+    assert ("potato", "early_blight") not in pairs
+    assert ("pepper", "fusarium") not in pairs
+    assert ("winter_garlic", "fusarium") in pairs
+    assert ("06-15", "07-15") in periods("winter_garlic", "observation")
+    assert ("onion", "fusarium") not in pairs
+    assert all((c, i) not in pairs for c, i in [
+        ("currant", "goblet_rust"), ("gooseberry", "septoria"), ("plum", "shot_hole"),
+        ("plum", "fruit_rot"), ("pumpkin", "bacteriosis"), ("pumpkin", "anthracnose")
+    ])
+
+
+def test_dv_release_switch_and_private_queue(database):
+    import sqlalchemy as sa
+    from app import catalog, catalog_db, materials
+    from app.season_2027 import VERSION, activate
+
+    assert catalog.active_version(database) == BASE_VERSION
+    assert activate(database) == activate(database) == VERSION
+    assert activate(database, rollback=True) == BASE_VERSION
+    catalog.seed_catalog(database)
+    assert catalog.active_version(database) == BASE_VERSION
+    assert activate(database) == VERSION
+    assert database.scalar(sa.select(sa.func.count()).select_from(catalog_db.releases)) == 2
+    queue = materials.review_queue(database)
+    assert not queue["public"] and not queue["candidates"]
+    assert not queue["index"]["analog_mentions"]
+    assert len(queue["pairs"]) == 39
+    assert len(queue["index"]["care"]) == 75
+    records = queue["index"]["protection"]
+    assert all(f["representation"] == "ingredient" and f["status"] == "needs_review" for f in records)
+    for f in records:
+        text = f["fragment"].lower()
+        assert "метальдегид" not in text and "клофентезин" not in text
+        assert "брексил" not in text and "вазелиновое масло" not in text
+        if f["crop_id"] == "cucumber":
+            assert "азоксистробин" not in text and "тля" not in text
+        if "вершинной гнили" in text or "вершинная гниль" in text:
+            assert not f["possible_issues"]
+    assert "Брексил" in queue["sources"][DV + "!E11"]["raw"]
+    for crop in CROPS:
+        public = catalog.calendar(database, crop)
+        assert not any(row["can_open_advice"] for row in public["availability"])
+        assert "fragment" not in json.dumps(public)
+    assert catalog.install(database, compile_snapshot(decode(BASE.read_bytes()), "other"))
+    with pytest.raises(ValueError, match="Неожиданный активный выпуск"):
+        activate(database)
+    assert catalog.active_version(database) == "other"

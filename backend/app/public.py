@@ -27,6 +27,8 @@ class CalendarLayer(Record):
     precision: Text
     phase_id: Slug | None = None
     condition: str | None = None
+    guidance: Text | None = None
+    nutrients: list[Text] | None = None
     variant: str | None = None
     issue_id: Slug | None = None
     year_offset: int

@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Цифровая дача",
-    "version": "0.5.5",
+    "version": "0.5.6",
     "description": "Один origin. Сервер устанавливает cookie visit при первом обращении к справочникам. Персональные результаты доступны только в своём визите."
   },
   "servers": [
@@ -1829,6 +1829,35 @@
             ],
             "default": null,
             "title": "Condition"
+          },
+          "guidance": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Guidance"
+          },
+          "nutrients": {
+            "anyOf": [
+              {
+                "items": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Nutrients"
           },
           "variant": {
             "anyOf": [

@@ -95,6 +95,7 @@ def files():
         "backend/app/dashboard.js",
         "backend/app/login.html",
         "backend/app/content/v05/sources.json",
+        "backend/app/content/v05/dv_2027.json",
         "backend/app/providers/weights.json",
         "backend/app/content/media/*.svg",
         "docs/dacha-mvp/openapi.json",

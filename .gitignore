@@ -25,6 +25,7 @@ frontend/test-results/
 frontend/playwright-report/
 *.tsbuildinfo
 !/backend/app/content/
+!/backend/app/content/v05/dv_2027.json
 !/backend/app/content/media/*.svg
 !/frontend/*.json
 !/frontend/index.html

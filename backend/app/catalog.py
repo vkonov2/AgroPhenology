@@ -7,7 +7,7 @@ from sqlalchemy.dialects.postgresql import insert
 
 from . import catalog_db as t
 from . import db
-from .catalog_import import BASE_VERSION, DV, digest, initial
+from .catalog_import import BASE_VERSION, DV, digest
 from .catalog_periods import CROPS, WEATHER, span
 
 APPLICABILITY = "Сроки для открытого грунта средней полосы России. Они общие для всех районов."
@@ -119,6 +119,8 @@ def install(conn, package, *, startup=False) -> bool:
             ],
         )
         for name in ("sources", "calendars", "issues", "crop_issues", "candidates"):
+            if not package[name]:
+                continue
             table = getattr(t, name)
             conn.execute(table.insert(), [dict(version=version, **v) for v in package[name]])
     conn.execute(t.releases.update().where(t.releases.c.active).values(active=False))
@@ -128,7 +130,9 @@ def install(conn, package, *, startup=False) -> bool:
 
 def seed_catalog(conn):
     if not active_version(conn):
-        install(conn, initial(), startup=True)
+        from .season_2027 import release
+
+        install(conn, release(), startup=True)
 
 
 def crop_meta(conn):
