@@ -70,7 +70,9 @@ function useSmallScreen() {
   return small
 }
 export function Planner({ view, catalog, interest, change }: Props) {
-  const { pair } = view
+  const [s, set] = useState(view.saved)
+  // Two towns can share a weather cell. The town index only controls the local label.
+  const pair = { ...view.pair, town: s.town }
   const [calendar, setCalendar] = useState(view.calendar)
   const fields = calendarFields(calendar)
   const historical = calendar.mode === 'historical'
@@ -82,7 +84,6 @@ export function Planner({ view, catalog, interest, change }: Props) {
   }, [calendar, view, available])
   const place = siteTitle(pair) || catalog.places.find((p) => p.cell_id === pair.cell_id)?.title
   const small = useSmallScreen()
-  const [s, set] = useState(view.saved)
   const [forecast, result] = useState(view.forecast)
   useLayoutEffect(() => {
     activateCalendar(forecast?.forecast_id)
@@ -593,6 +594,10 @@ export function Planner({ view, catalog, interest, change }: Props) {
             {...catalog}
             initial={pair}
             onReady={(next, cal, renewed) => change(next, cal, s, renewed)}
+            onRelabel={(town) => {
+              set((prev) => ({ ...prev, town }))
+              editing(false)
+            }}
             cancel={() => editing(false)}
           />
         </Dialog>

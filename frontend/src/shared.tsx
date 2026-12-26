@@ -464,7 +464,7 @@ function Picker({
     }
   }, [cursor, id, open, query])
 
-  const clear = !!query && (!selected || open)
+  const clear = selected ? open : !!query
   const group = place ? 'населённых пунктов' : 'культур'
   return (
     <div className={'picker ' + (open ? 'expanded' : '')}>
@@ -608,6 +608,7 @@ export function PairForm({
   config,
   initial,
   onReady,
+  onRelabel,
   cancel,
 }: {
   crops: Crop[]
@@ -615,6 +616,7 @@ export function PairForm({
   config: { mode: Mode }
   initial?: Pair
   onReady: (pair: Pair, calendar: Calendar, renewed?: boolean) => void
+  onRelabel?: (town: number | undefined) => void
   cancel?: () => void
 }) {
   const [flow_id, newAttempt] = useState(newRequestId)
@@ -652,12 +654,12 @@ export function PairForm({
   useEffect(() => () => pending.current?.abort(), [])
   async function submit() {
     if (!crop || !place || pending.current) return
-    if (initial && siteKey(initial) === place && initial.crop_id === crop && cancel) {
-      cancel()
+    const pair = { crop_id: crop, ...siteOf(place) }
+    if (initial && initial.cell_id === pair.cell_id && initial.crop_id === crop && onRelabel) {
+      onRelabel(pair.town)
       return
     }
     track('calendar_click', { flow_id, crop_id: crop })
-    const pair = { crop_id: crop, ...siteOf(place) }
     const ctrl = (pending.current = new AbortController())
     fail('')
     load(true)

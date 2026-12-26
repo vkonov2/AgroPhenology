@@ -313,6 +313,38 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await expect(page.locator(`[data-date="${first.start}"]`)).toBeFocused()
     await expect(details(page)).toContainText('Повторяющийся сигнал')
   })
+  test('Два города одной ячейки меняют только местную подпись', async ({ page }) => {
+    const log = observe(page)
+    await page.goto('/')
+    await choose(page, 'crop', 'Картофель')
+    await choose(page, 'place', 'Долгопрудный')
+    await submit(page).click()
+    const f = await result(page)
+    await month(page).selectOption('7')
+    const selected = page.locator('[data-date="2027-07-12"]')
+    await selected.click()
+    const labels = page.getByRole('checkbox', { name: 'Стадии роста' })
+    await labels.uncheck()
+    const total = log.forPath('calendar').length
+    for (const town of ['Химки', 'Долгопрудный']) {
+      await button(page, 'Изменить').click()
+      await choose(page, 'place', town)
+      await submit(page).click()
+      await expect(page.locator('#current-place')).toContainText(town)
+      await expect(selected).toHaveAttribute('aria-pressed', 'true')
+      await expect(labels).not.toBeChecked()
+      await expect(details(page)).toContainText('прошлых сезонов')
+    }
+    expect(log.forPath('calendar')).toHaveLength(total)
+    await page.reload()
+    await expect(page.locator('#current-place')).toContainText('Долгопрудный')
+    await expect(selected).toHaveAttribute('aria-pressed', 'true')
+    await expect(labels).not.toBeChecked()
+    await expect(details(page)).toContainText('прошлых сезонов')
+    expect(log.forPath('forecast')).toHaveLength(1)
+    expect(log.forPath('forecast/' + f.forecast_id)).toHaveLength(1)
+    expect(log.events()).not.toContain('location_change')
+  })
 
   test('История • выбранное число видно на низком экране при расчёте с клавиатуры', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 660 })
