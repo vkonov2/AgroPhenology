@@ -132,15 +132,15 @@ function MonthPicker({
                     key={num}
                     aria-pressed={num === month}
                     data-month={num}
-                    aria-label={label}
-                    aria-description={description + (weather ? '. ' + weather : '')}
+                    aria-description={description}
                     onKeyDown={(e) => arrow(e, num)}
                     onClick={() => {
                       show(false)
                       move(num)
                     }}
                   >
-                    <strong>{label}</strong>
+                    <span className="sr">{label}</span>
+                    <strong aria-hidden>{label}</strong>
                     {label.length > 6 && (
                       <strong className="short-name" aria-hidden>
                         {label.slice(0, 3)}.

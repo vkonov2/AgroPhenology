@@ -32,7 +32,7 @@ export async function goMonth(p: Page, n: number) {
   await box.getByRole('button').click()
   await p
     .getByRole('dialog', { name: 'Выберите месяц' })
-    .getByRole('button', { name: monthNames[n - 1], exact: true })
+    .getByRole('button', { name: new RegExp('^' + monthNames[n - 1] + '(?:\\s|$)') })
     .click()
   await expectMonth(p, n)
 }
