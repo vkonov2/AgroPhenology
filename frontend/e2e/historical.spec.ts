@@ -85,6 +85,51 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await simpleCopy(page)
   })
 
+  test('Заголовок не попадает под солнце и луну даже при ошибке формы', async ({ page }) => {
+    await page.goto('/')
+    await choose(page, 'crop', 'Земляника садовая')
+    await choose(page, 'place', 'Истра')
+    await page.route('**/api/v1/calendar?*', (route) => route.abort())
+    await submit(page).click()
+    await expect(page.getByRole('alert')).toBeVisible()
+    for (const evening of [false, true]) {
+      if (evening) await button(page, 'Вечерняя тема').click()
+      await expect(button(page, 'Вечерняя тема')).toHaveAttribute('aria-pressed', String(evening))
+      for (const [width, height] of [
+        [320, 606],
+        [360, 640],
+        [390, 667],
+        [390, 844],
+        [768, 1024],
+        [940, 606],
+        [1024, 768],
+      ]) {
+        await page.setViewportSize({ width, height })
+        const collisions = await page.locator('.hero h1').evaluate(async (title) => {
+          await document.fonts.ready
+          const text = new Range()
+          text.selectNodeContents(title)
+          return Array.from(document.querySelectorAll('.sun, .flock'))
+            .filter((item) => {
+              const box = item.getBoundingClientRect()
+              return (
+                box.width &&
+                Array.from(text.getClientRects()).some(
+                  (line) =>
+                    line.bottom > box.top &&
+                    line.top < box.bottom &&
+                    line.left < box.right &&
+                    line.right > box.left,
+                )
+              )
+            })
+            .map((node) => node.className)
+        })
+        expect(collisions, `${width}×${height}, вечерняя тема ${evening}`).toEqual([])
+      }
+    }
+  })
+
   async function result(p: Page, keyboard = false) {
     const response = p.waitForResponse((r) => new URL(r.url()).pathname === api + 'forecast')
     if (keyboard) await calculate(p).press('Enter')

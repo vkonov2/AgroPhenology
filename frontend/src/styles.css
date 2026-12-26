@@ -2116,8 +2116,8 @@ figcaption {
 }
 @media (min-width: 960px) {
   .flock {
-    top: 24%;
-    left: 79%;
+    top: 23%;
+    left: 9%;
   }
   .home .choice {
     background: linear-gradient(130deg, #fffffff9, #fffef9fa);
@@ -2130,10 +2130,6 @@ figcaption {
   }
 }
 @media (max-width: 1160px) {
-  .flock {
-    left: 83%;
-    top: 17%;
-  }
   .sun {
     right: 5%;
     top: 25%;
@@ -2396,10 +2392,10 @@ figcaption {
 }
 .meteor {
   position: absolute;
-  top: 10%;
+  top: max(10%, 70px + 6.5vw);
   right: 17%;
   height: 1px;
-  width: 135px;
+  width: min(14vw, 135px);
   opacity: 0;
   background: linear-gradient(to right, #fef8cd, transparent);
   animation: fall 14s linear infinite;
@@ -2584,7 +2580,7 @@ input::placeholder {
   right: 9%;
 }
 .evening .sun:before {
-  background: none;
+  content: none;
 }
 .evening .sun > div {
   box-shadow:
@@ -3884,19 +3880,19 @@ input::placeholder {
     height: 36svh;
     background-position: center bottom;
   }
-  .landscape .flock {
-    left: 85%;
-    top: 16%;
-    width: 48px;
-  }
   .landscape .sun {
-    top: 13%;
+    top: max(61px, 12svh);
     right: 6%;
     width: 42px;
   }
   .motion {
     bottom: 10px;
     right: 14px;
+  }
+}
+@media (max-height: 605px) {
+  .landscape .flock {
+    display: none;
   }
 }
 @media (min-width: 531px) and (max-width: 779px) and (max-height: 605px) {
@@ -3912,10 +3908,15 @@ input::placeholder {
   }
 }
 @media (max-width: 959px) and (min-height: 606px) {
+  /* Reserve a strip of sky even if validation pushes the form down.
+     The title must stay clear of both the sun and its evening counterpart. */
+  .home {
+    --sky-line: clamp(80px, 12svh, 110px);
+  }
   .landscape .sun {
     display: block;
-    width: clamp(30px, 9vw, 52px);
-    top: clamp(78px, 12svh, 118px);
+    width: clamp(28px, min(9vw, 5svh), 52px);
+    top: var(--sky-line);
     right: 7%;
     animation-name: dawn;
   }
@@ -3932,7 +3933,7 @@ input::placeholder {
   }
   .landscape .flock {
     left: 8%;
-    top: clamp(80px, 12svh, 116px);
+    top: var(--sky-line);
     width: clamp(38px, 10vw, 62px);
     height: 30px;
     animation-name: soar-compact;
@@ -3940,8 +3941,41 @@ input::placeholder {
   @keyframes dawn {
     from {
       opacity: 0.1;
-      transform: translateY(14px) scale(0.78);
+      transform: translateY(6px) scale(0.78);
     }
+  }
+}
+@media (max-width: 720px) and (min-height: 606px) {
+  .home {
+    --sky-line: clamp(64px, 15svh - 32px, 98px);
+  }
+  .hero:not(:has(> .badge)) {
+    padding-top: clamp(48px, 7.6svh, 65px);
+  }
+}
+@media (min-width: 721px) and (max-width: 959px) and (min-height: 606px) and (max-height: 765px) {
+  .home {
+    padding-bottom: 18svh;
+  }
+  .home .top {
+    padding-block: 12px;
+  }
+  .hero {
+    padding-top: 21px;
+  }
+  .hero h1 {
+    font-size: min(5.5vw, 7svh);
+    margin-top: 17px;
+  }
+  .hero .sub,
+  .hero .choice {
+    margin-top: 15px;
+  }
+  .hero .choice {
+    padding: 16px 21px;
+  }
+  .hero .hint {
+    margin-top: 10px;
   }
 }
 @keyframes soar-compact {
