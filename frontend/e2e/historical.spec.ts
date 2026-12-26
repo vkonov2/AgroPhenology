@@ -1760,4 +1760,71 @@ if (process.env.DACHA_HISTORICAL === '1') {
       })
     }
   }
+
+  for (const status of [200, 503]) {
+    test(
+      'Прокрутка во время пересчёта • не возвращает к кнопке и не меняет день · ' + status,
+      async ({ page }) => {
+        await page.setViewportSize({ width: 1000, height: 620 })
+        await start(page, 'Яблоня')
+        await result(page)
+        await goMonth(page, 8)
+        const day = page.locator('[data-date="2027-08-31"]')
+        await day.click()
+        let finish!: () => void
+        const hold = new Promise<void>((ok) => {
+          finish = ok
+        })
+        await page.route('**' + api + 'forecast', async (r) => {
+          await hold
+          if (status === 503) return r.fulfill({ status, json: {} })
+          return r.continue()
+        })
+        const recalc = button(page, 'Пересчитать')
+        try {
+          await recalc.click()
+          await expect(recalc).toBeDisabled()
+          await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(50)
+          await page.mouse.move(350, 310)
+          await page.mouse.wheel(0, -4000)
+          await expect.poll(() => page.evaluate(() => scrollY)).toBe(0)
+        } finally {
+          finish()
+        }
+        if (status === 200) await expect(recalc).toBeEnabled()
+        else await expect(page.getByRole('alert')).toContainText('предыдущий расчёт')
+        await expect(day).toHaveAttribute('aria-pressed', 'true')
+        await expect(page.locator('.planner h1')).toBeInViewport({ ratio: 1 })
+        expect(await page.evaluate(() => scrollY)).toBeLessThan(3)
+      },
+    )
+  }
+  test('Карточка недели • район виден при сравнении и возврате к прежнему расчёту', async ({ page }) => {
+    const log = observe(page)
+    await page.setViewportSize({ width: 320, height: 640 })
+    await start(page)
+    await result(page)
+    await goMonth(page, 7)
+    const day = page.locator('[data-date="2027-07-12"]')
+    const sheet = page.locator('dialog.sheet')
+    async function check(town: string) {
+      await day.click()
+      const place = sheet.locator('.week-site.ym-hide-content')
+      await expect(place).toHaveText(town)
+      await expect(place).toBeInViewport({ ratio: 1 })
+      await expect(sheet).toContainText('Фитофтороз картофеля')
+      expect(await sheet.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
+      await page.keyboard.press('Escape')
+      await expect(day).toBeFocused()
+    }
+    await check('Истра')
+    await change(page, 'place', 'Казань')
+    await result(page)
+    await check('Казань')
+    await button(page, 'Недавние календари').click()
+    await page.locator('.recent-choice').click()
+    await expect(page.locator('#current-place')).toContainText('Истра')
+    await check('Истра')
+    expect(log.forPath('forecast')).toHaveLength(2)
+  })
 }

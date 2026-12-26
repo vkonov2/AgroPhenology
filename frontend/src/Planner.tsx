@@ -161,6 +161,16 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
     if (current.current) movedOn.current = true
     noteInteraction()
   }
+  useEffect(() => {
+    if (!busy && !reading) return
+    // Wheel events can start in a page margin, outside the calendar.
+    // Observe them only during a pending request, without reporting a visit.
+    const scroll = () => {
+      if (current.current) movedOn.current = true
+    }
+    window.addEventListener('wheel', scroll, { passive: true, capture: true })
+    return () => window.removeEventListener('wheel', scroll, true)
+  }, [busy, reading])
   const activeId = useRef(forecast?.forecast_id)
   const inFlight = useRef(new Set<string>())
   const context = useRef<HTMLDivElement>(null)
@@ -663,6 +673,7 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
         <Details
           key={forecast?.forecast_id}
           calendar={calendar}
+          place={small && historical ? place : undefined}
           date={s.date}
           crop={crop}
           activities={events}

@@ -11,6 +11,7 @@ import {
   CircleHelp,
   Eye,
   Leaf,
+  MapPin,
   Minus,
   ShieldCheck,
   ShoppingBasket,
@@ -537,6 +538,7 @@ export function WeekControls({
 
 type Props = {
   calendar: Calendar
+  place?: string
   date: string
   crop: Crop
   activities: Period[]
@@ -553,6 +555,7 @@ type Props = {
 }
 export function Details({
   calendar,
+  place,
   date,
   crop,
   activities,
@@ -629,7 +632,7 @@ export function Details({
       {f && (
         <div className="diagnosis">
           <div className="week-heading">
-            <div>
+            <div className={place ? 'week-context' : undefined}>
               <h2
                 className="period-title"
                 tabIndex={-1}
@@ -638,6 +641,12 @@ export function Details({
                 {part && !outside ? periodLabel(part) : pretty(date)}
               </h2>
               <h3 className="disease-name">{crop.disease_title}</h3>
+              {place && (
+                <span className="week-site ym-hide-content">
+                  <MapPin size={15} />
+                  {place}
+                </span>
+              )}
             </div>
             {controls}
           </div>

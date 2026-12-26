@@ -1047,6 +1047,21 @@ aside :is(.period-title, .plan-title h3):focus-visible {
 .pick-month:has(.pick-period):focus-within {
   outline: none;
 }
+.week-context {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 3px 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.week-site {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 14px;
+}
 .calendar-return {
   display: flex;
   justify-content: space-between;
