@@ -417,6 +417,37 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await expect(details(page)).toContainText('25–30 мая')
     expect(log.forPath('forecast')).toHaveLength(1)
   })
+  test('Посев и высадка разделены по способам выращивания, каждый срок открывает нужный день', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 640 })
+    const log = observe(page)
+    await start(page, 'Огурец')
+    const planting = page.locator('.season-item.planting')
+    await expect(planting.getByRole('group', { name: 'Через рассаду' }).getByRole('button')).toHaveCount(2)
+    await expect(planting.locator('.alternative')).toHaveText('или')
+    for (const [label, date] of [
+      ['Посев на рассаду', '04-25'],
+      ['Высадка рассады', '06-01'],
+      ['Сразу в грунт', '05-25'],
+    ]) {
+      await planting.getByRole('button', { name: new RegExp(label) }).click()
+      await expect(page.locator(`[data-date="2027-${date}"]`)).toBeFocused()
+    }
+    await change(page, 'crop', 'Томат')
+    const options = planting.getByRole('group', { name: 'Варианты высадки рассады' })
+    await expect(options).toContainText('с 20 мая')
+    await expect(options).toContainText('1–10 июня')
+    await expect(options.locator('.alternative')).toHaveText('или')
+    await change(page, 'crop', 'Картофель')
+    await expect(planting).toContainText('прогрев почвы до +8 °C')
+    await expect(planting.locator('.alternative')).toHaveCount(0)
+    await change(page, 'crop', 'Яблоня')
+    await expect(planting.locator('.alternative')).toHaveText('или')
+    await expect(page.locator('.season-item.harvest')).toContainText('Летние сорта')
+    await expect(page.locator('.season-item.harvest')).toContainText('Осенние сорта')
+    expect(log.forPath('forecast')).toHaveLength(0)
+  })
   test('История • при сбое пересчёта старый результат явно отмечен', async ({ page }) => {
     await page.setViewportSize({ width: 768, height: 990 })
     await start(page, 'Яблоня')

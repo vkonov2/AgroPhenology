@@ -59,33 +59,118 @@
   font-weight: 650;
 }
 .season-heading svg,
-.season-options svg,
+.season-item button svg,
 .reference svg {
   flex: none;
 }
-.season-options {
+.season-options,
+.season-routes {
   display: grid;
   flex: 1;
   gap: 4px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
 }
-.season-options button {
+.season-item button {
+  width: 100%;
   justify-content: space-between;
   padding: 7px 10px;
-  min-height: 37px;
+  min-height: 42px;
   border-radius: 11px;
   font-weight: 470;
   text-align: left;
   line-height: 1.28;
   background: color-mix(in srgb, var(--surface) 66%, transparent);
+  transition:
+    background-color 0.18s,
+    box-shadow 0.18s;
 }
-.season-options small {
+.season-item button svg {
+  transition: transform 0.2s ease-out;
+}
+.season-item small {
   font-size: 13px;
 }
-.season-options button:hover {
-  background: var(--surface);
+.season-item small + strong {
+  margin-left: 0.5em;
 }
-.season-options strong {
+.season-item button:hover,
+.season-item button:focus-visible {
+  background: var(--surface);
+  box-shadow: 0 2px 6px #25483312;
+}
+@media (hover: hover) {
+  .season-item button:hover svg {
+    transform: translateX(2px);
+  }
+}
+.season-item strong {
   font-weight: 635;
+  text-wrap: pretty;
+}
+.season-condition {
+  display: block;
+  color: var(--muted);
+  margin-top: 3px;
+}
+.season-condition::first-letter {
+  text-transform: uppercase;
+}
+.alternative {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 570;
+  line-height: 1.2;
+  color: var(--muted);
+}
+.alternative::before,
+.alternative::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: color-mix(in srgb, currentColor 24%, transparent);
+}
+.season-options .alternative {
+  margin-bottom: 4px;
+}
+.season-route {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+}
+.season-route button {
+  flex: 1;
+}
+.season-route small {
+  display: block;
+  margin-bottom: 3px;
+}
+.season-route small + strong {
+  margin-left: 0;
+}
+.season-route .alternative {
+  gap: 0;
+}
+@media (min-width: 641px) {
+  .season-pairs:has(.season-routes) {
+    grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
+  }
+  .season-pairs:has(.season-routes) .harvest {
+    display: grid;
+    align-content: center;
+    gap: 9px;
+  }
+}
+@media (max-width: 1150px) {
+  .season-options small + strong {
+    display: block;
+    margin: 2px 0 0;
+  }
+  .season-pairs:not(:has(.season-routes)) .season-options:has(> div:only-child) button {
+    min-height: 52px;
+  }
 }
 .reference {
   padding: 20px;
@@ -395,16 +480,35 @@
   .season-heading svg {
     width: 17px;
   }
-  .season-options button {
-    font-size: 13px;
+  .season-item button {
+    font-size: 14px;
     padding: 7px;
     gap: 2px;
     min-height: 42px;
   }
-  .season-options svg {
+  .season-item button svg {
     width: 14px;
   }
-  .season-options small {
+  .season-item small {
+    font-size: 12.5px;
+  }
+  .season-pairs:has(.season-routes) {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+  .season-pairs:has(.season-routes) .harvest {
+    display: flex;
+  }
+  .season-route small {
+    line-height: 1.25;
+  }
+  .season-route button {
+    min-width: 0;
+  }
+  .season-routes > button {
+    min-height: 42px;
+  }
+  .season-routes .alternative {
     font-size: 12px;
   }
   .reference {

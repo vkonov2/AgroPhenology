@@ -43,12 +43,81 @@ function periodText(row: CalendarLayer) {
   return left === right ? left : left + ' – ' + right
 }
 
-export function SeasonDates({ calendar, jump }: { calendar: Calendar; jump: (date: string) => void }) {
+type Jump = (date: string) => void
+
+function variantLabel(row: CalendarLayer) {
+  if (row.kind === 'harvest' && (row.variant === 'Летние' || row.variant === 'Осенние'))
+    return row.variant + ' сорта'
+  return row.variant
+}
+
+function SeasonOptions({ rows, jump }: { rows: CalendarLayer[]; jump: Jump }) {
+  const direct = rows.find((e) => e.phase_id === 'direct')
+  const seedlings = rows.find((e) => e.phase_id === 'seedlings')
+  const planting = rows.filter((e) => e.phase_id === 'transplant')
+  function option(row: CalendarLayer, label?: string) {
+    return (
+      <button type="button" onClick={() => jump(row.start)}>
+        <span>
+          {label && <small>{label}</small>}
+          <strong>{periodText(row)}</strong>
+          {row.condition && <small className="season-condition">{row.condition}</small>}
+        </span>
+        <ChevronRight size={17} />
+      </button>
+    )
+  }
+  // Only present mutually exclusive routes when the catalogue supplies both.
+  if (rows.length === 3 && seedlings && direct && planting.length === 1) {
+    return (
+      <div className="season-routes">
+        <div className="season-route" role="group" aria-label="Через рассаду">
+          {option(seedlings, 'Посев на рассаду')}
+          {option(planting[0], 'Высадка рассады')}
+        </div>
+        <span className="alternative">или</span>
+        {option(direct, 'Сразу в грунт')}
+      </div>
+    )
+  }
+  if (rows.length === 3 && seedlings && planting.length === 2) {
+    return (
+      <div className="season-routes">
+        {option(seedlings, seedlings.title)}
+        <div className="season-route" role="group" aria-label="Варианты высадки рассады">
+          {option(planting[0], planting[0].variant ?? planting[0].title)}
+          <span className="alternative">или</span>
+          {option(planting[1], planting[1].variant ?? planting[1].title)}
+        </div>
+      </div>
+    )
+  }
+  const either = rows.length > 1 && rows.every((e) => e.kind === 'planting' && e.variant)
+  return (
+    <div className="season-options">
+      {rows.map((row, i) => (
+        <div key={i}>
+          {!!i && either && <span className="alternative">или</span>}
+          {option(
+            row,
+            variantLabel(row) || (rows.length > 1 && row.kind === 'planting' ? row.title : undefined),
+          )}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+export function SeasonDates({ calendar, jump }: { calendar: Calendar; jump: Jump }) {
   const earlier = calendar.layers.find((e) => e.year_offset === -1 && e.kind === 'planting')
   return (
     <section className="season-plan" aria-label="Основные сроки">
       <p>{calendar.applicability}</p>
-      {earlier && <p>К урожаю 2027 года посадку планировали на {periodText(earlier)} 2026 года.</p>}
+      {earlier && (
+        <p>
+          Посадка к урожаю {calendar.year} года — {periodText(earlier)} {calendar.year - 1} года.
+        </p>
+      )}
       <div className="season-pairs">
         {(['planting', 'harvest'] as const).map((kind) => {
           const { Icon, label } = groups[kind]
@@ -56,25 +125,12 @@ export function SeasonDates({ calendar, jump }: { calendar: Calendar; jump: (dat
             .filter((e) => e.year_offset === 0 && e.kind === kind)
             .sort((a, b) => a.start.localeCompare(b.start))
           return (
-            <div key={kind} className={'season-item ' + kind}>
+            <div key={kind} className={'season-item ' + kind} role="group" aria-label={label}>
               <div className="season-heading">
                 <Icon size={20} />
                 {label}
               </div>
-              <div className="season-options">
-                {rows.map((row, i) => (
-                  <button type="button" key={i} onClick={() => jump(row.start)}>
-                    <span>
-                      {row.variant && <small>{row.variant} · </small>}
-                      {kind === 'planting' && rows.length > 1 && row.phase_id !== 'tree_planting' && (
-                        <small>{row.title} · </small>
-                      )}
-                      <strong>{periodText(row)}</strong>
-                    </span>
-                    <ChevronRight size={17} />
-                  </button>
-                ))}
-              </div>
+              <SeasonOptions rows={rows} jump={jump} />
             </div>
           )
         })}
@@ -104,7 +160,9 @@ function PeriodRows({
       {rows.map((l, i) => (
         <li key={i} data-selected={(selected && l.start <= selected && selected <= l.end) || undefined}>
           <strong>{l.title}</strong>
-          {l.variant && <span> · {l.variant}</span>}
+          {l.variant && l.variant !== 'Через рассаду' && l.variant !== 'Прямой посев' && (
+            <span> · {variantLabel(l)}</span>
+          )}
           <small>
             {periodText(l)}
             {l.condition && <> · {l.condition}</>}
