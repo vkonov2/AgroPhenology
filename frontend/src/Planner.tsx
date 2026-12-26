@@ -316,6 +316,16 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
       }
     })
   }
+  function focusDetails() {
+    // Only explicit keyboard activation leaves the grid. Arrow keys and
+    // pointer clicks should let the visitor keep comparing dates.
+    requestAnimationFrame(() => {
+      const title = wrap.current?.querySelector<HTMLElement>('aside .period-title, aside .plan-title h3')
+      if (!title || document.querySelector('dialog[open]')) return
+      title.focus({ preventScroll: true })
+      title.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+    })
+  }
   function showSeason() {
     open(false)
     say('')
@@ -710,6 +720,7 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
             layers={s.layers}
             events={events}
             select={select}
+            keyboardDetails={historical && !small ? focusDetails : undefined}
             setLayer={(k) => set((p) => ({ ...p, layers: { ...p.layers, [k]: !p.layers[k] } }))}
           />
           {small && (
@@ -837,7 +848,20 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
             </section>
           )}
         </div>
-        <aside>
+        <aside
+          onKeyDown={(e) => {
+            if (
+              e.key === 'Escape' &&
+              historical &&
+              !small &&
+              !e.defaultPrevented &&
+              !document.querySelector('dialog[open]')
+            ) {
+              e.preventDefault()
+              focusDay(s.date)
+            }
+          }}
+        >
           {desktopDay && !forecast && dayCard()}
           {!small && offer}
           {!small

@@ -901,4 +901,66 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await result(page)
     await expect(button(page, 'Пока нет')).toBeVisible()
   })
+  test('Клавиатура • фокус на границах года, переходы по месяцам и их последним дням', async ({ page }) => {
+    const log = observe(page)
+    await start(page)
+    const previous = button(page, 'Назад')
+    const next = button(page, 'Вперёд')
+    await month(page).selectOption('2')
+    await previous.press('Enter')
+    await expect(previous).toBeFocused()
+    await expect(previous).toBeDisabled()
+    await previous.press('Enter')
+    await expect(month(page)).toHaveValue('1')
+    const day = (md: string) => page.locator('[data-date="2027-' + md + '"]')
+    await day('01-01').focus()
+    for (const [key, md] of [
+      ['PageUp', '01-01'],
+      ['End', '01-31'],
+      ['PageDown', '02-28'],
+      ['Home', '02-01'],
+      ['PageUp', '01-01'],
+    ]) {
+      await page.keyboard.press(key)
+      await expect(day(md)).toBeFocused()
+      await expect(day(md)).toHaveAttribute('aria-pressed', 'true')
+    }
+    await month(page).selectOption('11')
+    await next.press('Enter')
+    await expect(next).toBeFocused()
+    await expect(next).toBeDisabled()
+    await next.press('Enter')
+    await expect(month(page)).toHaveValue('12')
+    await day('12-31').press('PageDown')
+    await expect(day('12-31')).toBeFocused()
+    expect(log.forPath('forecast')).toHaveLength(0)
+    expect(log.events()).not.toContain('week_open')
+  })
+  test('Клавиатура • из даты сразу к неделе и обратно, без лишних открытий', async ({
+    page,
+    browserName,
+  }) => {
+    const log = observe(page)
+    await page.setViewportSize({ width: 1024, height: 650 })
+    await start(page, 'Яблоня')
+    await result(page)
+    await month(page).selectOption('7')
+    const day = page.locator('[data-date="2027-07-12"]')
+    await day.press('Enter')
+    const heading = details(page).locator('.period-title')
+    await expect(heading).toBeFocused()
+    await expect(heading).toBeInViewport({ ratio: 1 })
+    // WebKit on macOS uses Option+Tab for the full keyboard traversal.
+    await page.keyboard.press(browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab')
+    await expect(button(page, 'Предыдущая неделя')).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(day).toBeFocused()
+    await expect(day).toBeInViewport({ ratio: 1 })
+    await page.locator('[data-week="2027-07-19"]').press('Space')
+    await expect(heading).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(page.locator('[data-date="2027-07-19"]')).toBeFocused()
+    await expect.poll(() => log.events().filter((name) => name === 'week_open').length).toBe(2)
+    expect(log.forPath('forecast')).toHaveLength(1)
+  })
 }

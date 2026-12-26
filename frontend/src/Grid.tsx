@@ -141,6 +141,7 @@ type Props = {
   weeks?: Week[]
   coverage?: Interval
   floweringOnly?: boolean
+  keyboardDetails?: () => void
   signalDate?: string
   setLayer: (k: keyof Layers) => void
   select: (date: string, open: boolean) => void
@@ -169,6 +170,7 @@ export function Grid({
   coverage,
   floweringOnly,
   signalDate,
+  keyboardDetails,
   setLayer,
   select,
   markDemo,
@@ -224,12 +226,20 @@ export function Grid({
     }
   }
   function arrows(e: KeyboardEvent<HTMLButtonElement>, day: string) {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return
     const offset = ({ ArrowUp: -7, ArrowDown: 7, ArrowLeft: -1, ArrowRight: 1 } as Record<string, number>)[
       e.key
     ]
-    if (!offset) return
+    let next = ''
+    const last = (n: number) => new Date(2027, n, 0, 12).getDate()
+    if (offset) next = shift(day, offset)
+    else if (e.key === 'PageUp' || e.key === 'PageDown') {
+      const target = month + (e.key === 'PageDown' ? 1 : -1)
+      if (target >= 1 && target <= 12) next = stamp(target, Math.min(dayOf(day), last(target)))
+    } else if (e.key === 'Home') next = stamp(month)
+    else if (e.key === 'End') next = stamp(month, last(month))
+    else return
     e.preventDefault()
-    const next = shift(day, offset)
     if (next) {
       // A focus move from an unselected day can land on the already selected
       // date. No date change means no layout effect on this path.
@@ -238,7 +248,7 @@ export function Grid({
         return
       }
       arrowTarget.current = next
-      setDirection(Math.sign(offset))
+      setDirection(next > day ? 1 : -1)
       select(next, false)
     }
   }
@@ -311,13 +321,18 @@ export function Grid({
           })}
         </div>
         <div className="arrows">
-          <button className="icon" aria-label="Назад" disabled={month === 1} onClick={() => move(month - 1)}>
+          <button
+            className="icon"
+            aria-label="Назад"
+            aria-disabled={month === 1}
+            onClick={() => move(month - 1)}
+          >
             <ChevronLeft />
           </button>
           <button
             className="icon"
             aria-label="Вперёд"
-            disabled={month === 12}
+            aria-disabled={month === 12}
             onClick={() => move(month + 1)}
           >
             <ChevronRight />
@@ -492,7 +507,10 @@ export function Grid({
                       aria-label={names.join(', ')}
                       aria-pressed={date === day}
                       tabIndex={date === day ? 0 : -1}
-                      onClick={() => select(day, true)}
+                      onClick={(e) => {
+                        select(day, true)
+                        if (e.detail === 0) keyboardDetails?.()
+                      }}
                       onKeyDown={(e) => arrows(e, day)}
                     >
                       {tasks.map((e) => {
@@ -534,7 +552,10 @@ export function Grid({
                   aria-pressed={selected}
                   className={'band ' + week.level}
                   style={{ animationDelay: i * 65 + 'ms' }}
-                  onClick={() => select(inView, true)}
+                  onClick={(e) => {
+                    select(inView, true)
+                    if (e.detail === 0) keyboardDetails?.()
+                  }}
                 >
                   {isMissing ? <CircleDashed /> : week.level === 'none' ? <Ban /> : <TriangleAlert />}
                   <span className="band-text">

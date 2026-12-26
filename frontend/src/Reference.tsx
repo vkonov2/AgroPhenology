@@ -398,7 +398,7 @@ export function ReferencePlan({
   return (
     <section className="card reference" key={dayOnly ? date : month} aria-label="Справочный календарь">
       <div className="plan-title">
-        <h3>
+        <h3 tabIndex={-1} aria-description={showMonth ? 'Escape — вернуться к дате' : undefined}>
           <CalendarDays size={20} />
           {dayOnly
             ? dateInTitle

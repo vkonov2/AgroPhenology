@@ -608,7 +608,13 @@ export function Details({
         <div className="diagnosis">
           <div className="week-heading">
             <div>
-              <h2 className="period-title">{part && !outside ? periodLabel(part) : pretty(date)}</h2>
+              <h2
+                className="period-title"
+                tabIndex={-1}
+                aria-description={controls ? 'Escape — вернуться к дате' : undefined}
+              >
+                {part && !outside ? periodLabel(part) : pretty(date)}
+              </h2>
               <h3 className="disease-name">{crop.disease_title}</h3>
             </div>
             {controls}

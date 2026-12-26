@@ -812,3 +812,14 @@
     height: 42px;
   }
 }
+
+.arrows .icon[aria-disabled='true'] {
+  cursor: default;
+  background: transparent;
+}
+.arrows .icon[aria-disabled='true'] svg {
+  opacity: 0.45;
+}
+aside :is(.period-title, .plan-title h3):focus-visible {
+  border-radius: 6px;
+}
