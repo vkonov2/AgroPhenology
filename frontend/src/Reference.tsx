@@ -167,6 +167,11 @@ function PeriodRows({
               {l.variant && <small>{periodText(l)}</small>}
               {l.condition && <small>{l.condition}</small>}
             </>
+          ) : l.kind === 'care' && l.title === groups.care.label && l.condition && !l.variant ? (
+            <>
+              <strong>{l.condition}</strong>
+              <small>{periodText(l)}</small>
+            </>
           ) : (
             <>
               <strong>{l.title}</strong>
@@ -314,6 +319,7 @@ export function MonthSheet({
           })}
         </tbody>
       </table>
+      {forecast && !layers.risk && <p>Полосы риска скрыты.</p>}
       {weather && !withSignals && <p>{crop.disease_title}. Весь месяц вне периода расчёта.</p>}
       {withSignals && (
         <p>

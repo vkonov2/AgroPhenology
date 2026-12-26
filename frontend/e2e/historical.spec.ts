@@ -489,6 +489,11 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await close()
     await expect(month(page)).toHaveValue('5')
     await expect(page.getByRole('checkbox', { name: 'Стадии роста' })).not.toBeChecked()
+    await page.getByRole('checkbox', { name: 'Полосы риска' }).uncheck()
+    await print()
+    await expect(sheet).toContainText('Полосы риска скрыты')
+    await expect(sheet.locator('.paper-signal')).toHaveCount(0)
+    await close()
     expect(log.forPath('forecast')).toHaveLength(1)
     expect(
       log.bodies('events').filter((e) => ['care_open', 'week_open'].includes(String(e.name))),
