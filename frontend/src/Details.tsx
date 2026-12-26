@@ -13,9 +13,13 @@ import {
   Leaf,
   MapPin,
   Minus,
+  Search,
+  Shield,
   ShieldCheck,
   ShoppingBasket,
+  Smile,
   Sprout,
+  Target,
   TriangleAlert,
 } from 'lucide-react'
 import {
@@ -53,6 +57,7 @@ import { track, impression, visitKey, type InterestContext } from './analytics'
 import { Materials } from './Materials'
 import type { Availability } from './catalog'
 import { useExposure } from './visibility'
+import './signal-guide.css'
 
 function Sources({ links }: { links: string[] }) {
   return links.length ? (
@@ -345,6 +350,36 @@ export function Interest({ context, state }: { context: InterestContext; state: 
     </section>
   )
 }
+
+// Use the server's level even when only three or four seasons are available.
+// Historical frequency can guide an inspection, never prescribe a treatment.
+const inspectionGuide = {
+  none: {
+    Icon: Smile,
+    title: 'Ухаживайте как обычно',
+    check: 'При поливе осматривайте листья. В этом сезоне условия могут измениться.',
+    flowers: 'Оценка относится только к периоду цветения земляники. В этом сезоне условия могут измениться.',
+  },
+  rare: {
+    Icon: Search,
+    title: 'Проверьте растения при обычном обходе',
+    check: 'Загляните под листья и проверьте молодые побеги.',
+    flowers: 'Если в эту неделю земляника цветёт, осмотрите цветки.',
+  },
+  recurring: {
+    Icon: Target,
+    title: 'Запланируйте осмотры',
+    check: 'Каждые 3–5 дней проверяйте, не появились ли пятна на листьях.',
+    flowers: 'Если в эту неделю земляника цветёт, осматривайте цветки каждые 3–5 дней.',
+  },
+  frequent: {
+    Icon: Shield,
+    title: 'Начните обход с этой культуры',
+    check: 'Осматривайте листья каждый день. Отмечайте, где появились новые пятна.',
+    flowers: 'Если в эту неделю земляника цветёт, осматривайте цветки каждый день.',
+  },
+}
+
 function InspectionHint({
   w,
   period,
@@ -361,19 +396,8 @@ function InspectionHint({
   const flowering = forecast.crop_id === 'strawberry'
   if (w.level === 'insufficient')
     return <p className="explain">Для этой недели мало данных. Риск остаётся неизвестным.</p>
-  if (w.level === 'none')
-    return (
-      <p className="explain">
-        {flowering
-          ? 'Эта оценка относится только к периоду цветения земляники.'
-          : 'Условия могут измениться. Продолжайте осматривать растения.'}
-      </p>
-    )
-  const action = {
-    frequent: 'Начните обход с этой культуры',
-    recurring: 'Запланируйте осмотр на неделю',
-    rare: 'Проверьте растения при обычном обходе',
-  }[w.level]
+  const guide = inspectionGuide[w.level]
+  const positive = signal(w)
   // Calendar phases give context only. A partial week must not borrow a phase
   // or an observation period from dates outside the actual weather coverage.
   const overlaps = (row: Interval) => row.start <= period.end && row.end >= period.start
@@ -384,18 +408,21 @@ function InspectionHint({
   return (
     <>
       <div className="inspection-hint">
-        <Eye size={19} aria-hidden />
-        <div>
-          <strong>{flowering ? 'Если в эту неделю земляника цветёт, осмотрите цветки' : action}</strong>
-          {!flowering && layers.development && phases.length > 0 && (
-            <p>По календарю — {phases.map((row) => row.title.toLowerCase()).join(', ')}.</p>
-          )}
-        </div>
+        <guide.Icon size={22} aria-hidden />
+        <strong>{guide.title}</strong>
+        <p>{flowering ? guide.flowers : guide.check}</p>
+        {!flowering && positive && layers.development && phases.length > 0 && (
+          <p className="inspection-phase">
+            По календарю — {phases.map((row) => row.title.toLowerCase()).join(', ')}.
+          </p>
+        )}
       </div>
-      <p className="explain">
-        {outside && 'В вашем районе такая погода бывает и вне обычных сроков наблюдения. '}
-        Сигнал не подтверждает болезнь.
-      </p>
+      {positive && (
+        <p className="explain">
+          {outside && 'В вашем районе такая погода бывает и вне обычных сроков наблюдения. '}
+          Сигнал не подтверждает болезнь.
+        </p>
+      )}
     </>
   )
 }
@@ -406,7 +433,7 @@ function WeekSummary({ w, overview, children }: { w: Week; overview: ReactNode; 
     <>
       <div className="frequency">
         <div className={'level ' + w.level}>
-          {missing ? <CircleDashed /> : w.level === 'none' ? <Minus /> : <TriangleAlert />}
+          {missing && <CircleDashed aria-hidden />}
           {levelText[w.level]}
         </div>
         {overview}
@@ -414,7 +441,7 @@ function WeekSummary({ w, overview, children }: { w: Week; overview: ReactNode; 
       {!missing && (
         <h3 className="count">
           {w.hits
-            ? `В эту неделю условия повторялись в ${w.hits} из ${w.valid} прошлых сезонов`
+            ? `В эту неделю условия повторялись в ${w.hits}\u00a0из\u00a0${w.valid} прошлых сезонов`
             : `Таких условий не было ни в одном из ${w.valid} прошлых сезонов`}
         </h3>
       )}
