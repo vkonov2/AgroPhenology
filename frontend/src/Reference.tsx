@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useLayoutEffect, useState } from 'react'
+import { createPortal, flushSync } from 'react-dom'
 import {
   CalendarDays,
   ChevronDown,
@@ -6,13 +7,14 @@ import {
   Eye,
   Flower2,
   Leaf,
+  Printer,
   ShoppingBasket,
   Sprout,
 } from 'lucide-react'
-import { type Calendar, calendarFields } from './api'
+import { type Calendar, type Crop, type Forecast, calendarFields } from './api'
 import { type CalendarLayer, type LayerKind } from './catalog'
 import { track } from './analytics'
-import { dayOf, monthOf, months, pretty, range } from './dates'
+import { covers, dayOf, levelText, monthOf, months, pretty, range, rowsFor, withinSeason } from './dates'
 import type { Layers } from './session'
 import { Materials } from './Materials'
 
@@ -205,6 +207,169 @@ function Care({ rows, calendar }: { rows: CalendarLayer[]; calendar: Calendar })
   )
 }
 
+function rowsForMonth(calendar: Calendar, month: number) {
+  return calendar.layers.filter(
+    (l) => l.year_offset === 0 && monthOf(l.start) <= month && month <= monthOf(l.end),
+  )
+}
+function undatedIssues(calendar: Calendar) {
+  return calendar.issues.filter((issue) => !calendar.layers.some((l) => l.issue_id === issue.issue_id))
+}
+
+// Print the selected month only. Build it synchronously for the native print
+// dialog so that hidden headings, activities and dates never duplicate the UI.
+export function MonthSheet({
+  calendar,
+  crop,
+  month,
+  layers,
+  forecast,
+}: {
+  calendar: Calendar
+  crop: Crop
+  month: number
+  layers: Layers
+  forecast?: Forecast
+}) {
+  const [printing, setPrinting] = useState(false)
+  useLayoutEffect(() => {
+    const show = () => flushSync(() => setPrinting(true))
+    const hide = () => setPrinting(false)
+    window.addEventListener('beforeprint', show)
+    window.addEventListener('afterprint', hide)
+    return () => {
+      window.removeEventListener('beforeprint', show)
+      window.removeEventListener('afterprint', hide)
+    }
+  }, [])
+  if (!printing) return null
+  const rows = rowsForMonth(calendar, month)
+  const active = rows.filter((l) => layers[l.kind])
+  const undated = layers.observation ? undatedIssues(calendar) : []
+  const earlier = calendar.layers.find((l) => l.year_offset === -1 && l.kind === 'planting')
+  const weather = layers.risk && forecast?.mode === 'historical' ? forecast : undefined
+  const monthWeeks = rowsFor(month)
+  const withSignals = weather?.weeks.some((week) => {
+    const part = withinSeason(week, weather.coverage)
+    return part && monthOf(part.start) <= month && month <= monthOf(part.end)
+  })
+  return createPortal(
+    <article className="paper-month">
+      <div className="paper-brand">
+        <Sprout size={19} /> Цифровая дача
+      </div>
+      <h1>
+        {crop.title}
+        <span>
+          {months[month - 1]} {calendar.year}
+        </span>
+      </h1>
+      <p>{calendar.applicability}</p>
+      {earlier && layers.planting && (
+        <p>
+          Посадка к урожаю {calendar.year} года — {periodText(earlier)} {calendar.year - 1} года.
+        </p>
+      )}
+      <table>
+        <thead>
+          <tr>
+            {['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map((day) => (
+              <th key={day}>{day}</th>
+            ))}
+            {withSignals && <th className="paper-signal">{crop.disease_title}</th>}
+          </tr>
+        </thead>
+        <tbody>
+          {monthWeeks.map((row, i) => {
+            const first = row.find(Boolean)!
+            const week = weather?.weeks.find((w) => covers(w, first))
+            const part = week && withinSeason(week, weather?.coverage)
+            const inMonth = part && row.some((day) => day && covers(part, day))
+            return (
+              <tr key={i}>
+                {row.map((date, j) => (
+                  <td key={j}>{date && dayOf(date)}</td>
+                ))}
+                {withSignals && (
+                  <td className="paper-signal">
+                    {week && part && inMonth ? (
+                      <>
+                        <strong>{levelText[week.level]}</strong>
+                        {week.level !== 'insufficient' && (
+                          <span>
+                            {week.hits} из {week.valid} сезонов
+                          </span>
+                        )}
+                        {(part.start !== week.start || part.end !== week.end) && (
+                          <span>Только {range(part.start, part.end)}</span>
+                        )}
+                      </>
+                    ) : (
+                      'Вне периода расчёта'
+                    )}
+                  </td>
+                )}
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+      {weather && !withSignals && <p>{crop.disease_title}. Весь месяц вне периода расчёта.</p>}
+      {withSignals && (
+        <p>
+          Сигналы показывают, как часто условия повторялись в прошлые сезоны. Сигнал не подтверждает болезнь.{' '}
+          {crop.crop_id === 'strawberry' && 'Учитывайте его только во время цветения земляники.'}
+        </p>
+      )}
+      {!active.length && (
+        <p>{rows.length ? 'Метки этого месяца скрыты.' : 'На этот месяц в календаре нет событий.'}</p>
+      )}
+      {active.length > 0 && active.length < rows.length && <p>Показаны только выбранные метки.</p>}
+      <div className="paper-groups">
+        {groupOrder.map((kind) => {
+          const entries = active.filter((l) => l.kind === kind)
+          if (!entries.length) return null
+          const { Icon, label } = groups[kind]
+          return (
+            <section key={kind}>
+              <h2>
+                <Icon size={16} />
+                {label}
+              </h2>
+              {kind === 'planting' && entries.length > 1 && entries.some((e) => e.phase_id === 'direct') && (
+                <p>Выберите способ — через рассаду или сразу в грунт.</p>
+              )}
+              {kind === 'planting' && entries.filter((e) => e.phase_id === 'transplant').length > 1 && (
+                <p>Выберите один из вариантов высадки.</p>
+              )}
+              <PeriodRows rows={entries} />
+            </section>
+          )
+        })}
+        {!!undated.length && (
+          <section>
+            <h2>Без привязки к датам</h2>
+            {undated.map((issue) => (
+              <p key={issue.issue_id}>
+                {issue.title}
+                {issue.condition && ' · ' + issue.condition}
+              </p>
+            ))}
+          </section>
+        )}
+      </div>
+      <section className="paper-notes">
+        <h2>Мои заметки</h2>
+        <div />
+        <div />
+        <div />
+        <div />
+      </section>
+    </article>,
+    document.body,
+  )
+}
+
 export function ReferencePlan({
   calendar,
   date,
@@ -221,15 +386,9 @@ export function ReferencePlan({
   showMonth?: () => void
 }) {
   const month = monthOf(date)
-  const rows = calendar.layers.filter(
-    (l) =>
-      l.year_offset === 0 &&
-      (dayOnly ? l.start <= date && date <= l.end : monthOf(l.start) <= month && month <= monthOf(l.end)),
-  )
+  const rows = rowsForMonth(calendar, month).filter((l) => !dayOnly || covers(l, date))
   const active = rows.filter((l) => layers[l.kind])
-  const withoutDates = calendar.issues.filter(
-    (issue) => !calendar.layers.some((l) => l.issue_id === issue.issue_id),
-  )
+  const withoutDates = undatedIssues(calendar)
   return (
     <section className="card reference" key={dayOnly ? date : month} aria-label="Справочный календарь">
       <div className="plan-title">
@@ -284,6 +443,12 @@ export function ReferencePlan({
             ))}
           </ul>
         </div>
+      )}
+      {!dayOnly && calendar.mode === 'historical' && typeof window.print === 'function' && (
+        <button type="button" className="flat print-plan" onClick={() => window.print()}>
+          <Printer size={17} />
+          Распечатать месяц
+        </button>
       )}
     </section>
   )

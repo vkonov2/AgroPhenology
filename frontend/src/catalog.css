@@ -608,3 +608,127 @@
 .source-list span {
   display: block;
 }
+
+.reference .print-plan {
+  margin-top: 14px;
+  min-height: 44px;
+  font-size: 14px;
+  width: 100%;
+  border-radius: 12px;
+  background: var(--tile);
+}
+
+.paper-month {
+  display: none;
+}
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 14mm;
+  }
+  html:has(.paper-month),
+  body:has(.paper-month) {
+    background: white;
+    overflow: visible;
+  }
+  body:has(.paper-month) > :not(.paper-month) {
+    display: none !important;
+  }
+  .paper-month {
+    display: block;
+    font-size: 10.5pt;
+    line-height: 1.33;
+    color: #172f29;
+    --forest: #164b36;
+    --rule: 1px solid #aebfb7;
+    --muted: #394f48;
+  }
+  .paper-month :is(.paper-brand, h1, h2) {
+    display: flex;
+    align-items: center;
+    gap: 1.6mm;
+    color: var(--forest);
+  }
+  .paper-brand {
+    font-weight: 680;
+    border-bottom: 1.5pt solid var(--forest);
+    padding-bottom: 2mm;
+  }
+  .paper-month h1 {
+    margin: 3mm 0 2mm;
+    font: 610 21pt/1.26 var(--serif);
+    letter-spacing: -0.025em;
+    justify-content: space-between;
+  }
+  .paper-month h1 span {
+    font-weight: 450;
+    white-space: nowrap;
+  }
+  .paper-month p {
+    color: var(--muted);
+    font-size: 10pt;
+  }
+  .paper-month table {
+    border-collapse: collapse;
+    width: 100%;
+    margin: 4mm 0 2mm;
+    table-layout: fixed;
+    break-inside: avoid;
+    font-variant-numeric: tabular-nums;
+  }
+  .paper-month :is(td, th) {
+    border: var(--rule);
+    height: 13mm;
+    text-align: center;
+    font-size: 13pt;
+  }
+  .paper-month th {
+    height: 8mm;
+    font-size: 10pt;
+    color: var(--forest);
+    border-bottom-color: var(--forest);
+  }
+  .paper-month .paper-signal {
+    width: 56mm;
+    font-size: 9.5pt;
+    text-align: left;
+    line-height: 1.25;
+    padding: 1mm 2mm;
+  }
+  .paper-month .paper-signal span {
+    display: block;
+  }
+  .paper-groups {
+    columns: 2;
+    column-gap: 8mm;
+    margin-top: 5mm;
+  }
+  .paper-month section {
+    break-inside: avoid;
+    padding-top: 2mm;
+    border-top: var(--rule);
+    margin-bottom: 4mm;
+  }
+  .paper-month h2 {
+    font-size: 12pt;
+    font-weight: 660;
+    margin-bottom: 1.7mm;
+  }
+  .paper-month .period-list {
+    margin-top: 0;
+  }
+  .paper-month .period-list li + li {
+    margin-top: 1.5mm;
+  }
+  .paper-month .period-list small {
+    font-size: 10pt;
+    line-height: 1.3;
+  }
+  .paper-notes {
+    margin-top: 2mm;
+  }
+  .paper-notes div {
+    height: 10mm;
+    border-bottom: var(--rule);
+  }
+}

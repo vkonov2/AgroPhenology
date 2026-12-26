@@ -43,7 +43,7 @@ import { persist, type Catalog, type Saved, type View } from './session'
 import { Dialog, DemoBadge, PairForm, Failure, Busy, LiveMessage, canAnimate, openDialogFrom } from './shared'
 import { Details, Interest, WeekControls, type VisitInterest } from './Details'
 import { Grid, focusDay, SeasonOverview } from './Grid'
-import { SeasonDates, ReferencePlan } from './Reference'
+import { MonthSheet, SeasonDates, ReferencePlan } from './Reference'
 import { SeasonArt } from './SeasonArt'
 import { Botanical } from './Botanical'
 import { siteTitle } from './geo'
@@ -662,6 +662,9 @@ export function Planner({ view, catalog, interest, change }: Props) {
             </button>
           ))}
         </div>
+      )}
+      {historical && (
+        <MonthSheet crop={crop} calendar={calendar} month={s.month} layers={s.layers} forecast={forecast} />
       )}
       <LiveMessage message={small && sheet ? '' : notice} />
       {!savedLocally && (

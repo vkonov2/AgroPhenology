@@ -450,6 +450,51 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await expect(details(page)).toContainText('25–30 мая')
     expect(log.forPath('forecast')).toHaveLength(1)
   })
+  test('Печать месяца сохраняет границы расчёта, метки и выбор без повторных событий', async ({ page }) => {
+    const log = observe(page)
+    await page.addInitScript(() => {
+      window.print = () => window.dispatchEvent(new Event('beforeprint'))
+    })
+    await start(page)
+    const sheet = page.locator('.paper-month')
+    async function print() {
+      await button(page, 'Распечатать месяц').click()
+      await page.emulateMedia({ media: 'print' })
+      await expect(sheet).toBeVisible()
+      await expect(sheet).toContainText('Мои заметки')
+      await expect(sheet).not.toContainText(/Пока нет|Истра|Хочу попробовать|Рассчитать риск/)
+      await expect(page.locator('.app')).not.toBeVisible()
+    }
+    async function close() {
+      await page.emulateMedia({ media: 'screen' })
+      await page.evaluate(() => window.dispatchEvent(new Event('afterprint')))
+      await expect(sheet).toHaveCount(0)
+    }
+    await month(page).selectOption('7')
+    await print()
+    await expect(sheet.locator('h1')).toContainText('Июль 2027')
+    await expect(sheet.locator('.paper-signal')).toHaveCount(0)
+    await expect(sheet).toContainText('Стадии роста')
+    await close()
+    expect(log.forPath('forecast')).toHaveLength(0)
+    await result(page)
+    await month(page).selectOption('5')
+    await page.getByRole('checkbox', { name: 'Стадии роста' }).uncheck()
+    await print()
+    await expect(sheet).toContainText('Фитофтороз картофеля')
+    await expect(sheet).toContainText('Вне периода расчёта')
+    await expect(sheet).toContainText('Только 25–30 мая')
+    await expect(sheet).toContainText('Недостаточно данных')
+    await expect(sheet).not.toContainText('Стадии роста')
+    await close()
+    await expect(month(page)).toHaveValue('5')
+    await expect(page.getByRole('checkbox', { name: 'Стадии роста' })).not.toBeChecked()
+    expect(log.forPath('forecast')).toHaveLength(1)
+    expect(
+      log.bodies('events').filter((e) => ['care_open', 'week_open'].includes(String(e.name))),
+    ).toHaveLength(0)
+  })
+
   for (const width of [360, 1280]) {
     test('Из недели в сезон и обратно без повторного расчёта · ' + width, async ({ page }) => {
       await page.setViewportSize({ width, height: 720 })
