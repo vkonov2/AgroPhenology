@@ -428,6 +428,49 @@ small {
   bottom: -0.06em;
   animation: draw 0.64s 0.28s both;
 }
+.year-sprout {
+  position: absolute;
+  left: 99%;
+  bottom: 0.02em;
+  width: 0.4em;
+  height: 0.34em;
+  pointer-events: none;
+  color: #468539;
+}
+.year-sprout::before,
+.year-sprout::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 52%;
+  width: 79%;
+  border-radius: 100% 0 100% 0;
+  background: linear-gradient(140deg, currentColor 50%, #a1c640);
+  transform-origin: left bottom;
+  transform: rotate(12deg);
+}
+.year-sprout::before {
+  transform: rotate(-53deg) scale(0.82);
+}
+.evening .year-sprout {
+  color: #efbe60;
+}
+.evening .year-sprout::before,
+.evening .year-sprout::after {
+  background: linear-gradient(140deg, #fff8ac, currentColor);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .home:not(.settled) .year-sprout {
+    transform-origin: left bottom;
+    animation: unfold 430ms 815ms var(--spring) backwards;
+  }
+}
+@keyframes unfold {
+  from {
+    transform: rotate(-38deg) scale(0);
+  }
+}
 .sub {
   margin: 26px 0 0;
   font-size: clamp(17px, 1.33vw, 21px);
@@ -489,6 +532,9 @@ small {
 .input-wrap svg {
   width: 20px;
   color: #367858;
+}
+.input-wrap .illustrated svg {
+  width: 100%;
 }
 .input-wrap .down {
   cursor: pointer;
@@ -633,6 +679,76 @@ input::placeholder {
     radial-gradient(ellipse at 14% 7%, #c7ebc9cc, transparent 48%),
     radial-gradient(ellipse at 91% 22%, #ffe299b2, transparent 47%),
     linear-gradient(180deg, #fbfbf4 0%, #fcf8ed 70%);
+}
+/* Light and cloud layers stay behind the interactive surface. Only the small
+   sky elements move. The painted landscape and the title stay in place. */
+.clouds {
+  position: absolute;
+  width: clamp(150px, 21vw, 345px);
+  top: 29%;
+  left: -3%;
+  opacity: 0.87;
+  animation: breeze 23s ease-in-out infinite alternate;
+}
+.clouds + .clouds {
+  left: auto;
+  right: 7%;
+  width: clamp(118px, 15vw, 250px);
+  top: 16%;
+  opacity: 0.7;
+  animation-duration: 31s;
+  animation-delay: -12s;
+  animation-direction: alternate-reverse;
+}
+.northern-lights {
+  position: absolute;
+  width: 120%;
+  height: clamp(168px, 30svh, 380px);
+  top: 0;
+  left: -10%;
+  opacity: 0.52;
+  filter: blur(7px);
+  animation: shimmer 13s ease-in-out infinite alternate;
+}
+@keyframes breeze {
+  from {
+    transform: translateX(-8%);
+  }
+  to {
+    transform: translateX(43%);
+  }
+}
+@keyframes shimmer {
+  from {
+    transform: translate(-5%, -18%) rotate(-3deg);
+    opacity: 0.38;
+  }
+  to {
+    transform: translate(4%, -4%) rotate(3deg);
+    opacity: 0.76;
+  }
+}
+@media (max-width: 959px) {
+  .northern-lights {
+    height: 160px;
+    filter: blur(4px);
+  }
+  .clouds {
+    top: calc(var(--sky-line, 80px) + 2px);
+    width: 31vw;
+    left: 9%;
+  }
+  .clouds + .clouds {
+    top: calc(var(--sky-line, 80px) - 13px);
+    right: 24%;
+    width: 19vw;
+  }
+}
+@media (max-height: 605px) {
+  .cloud-bank,
+  .northern-lights {
+    display: none;
+  }
 }
 .sunlight {
   top: -295px;
@@ -2248,9 +2364,6 @@ figcaption {
   .home .choice {
     background: linear-gradient(130deg, #fffffff9, #fffef9fa);
   }
-  .go:enabled {
-    animation: bloom 0.45s var(--spring) backwards;
-  }
   .hero h1 {
     font-size: clamp(48px, min(5vw, 8svh), 82px);
   }
@@ -2279,12 +2392,32 @@ figcaption {
     letter-spacing: -0.047em;
   }
 }
-@keyframes bloom {
-  0% {
-    transform: scale(0.97);
+@media (prefers-reduced-motion: no-preference) {
+  .hero .input-wrap[data-picked] > :is(.botanical, .lucide-map-pin) {
+    animation: selected-plant 350ms var(--spring);
   }
-  50% {
-    transform: scale(1.02);
+  .hero .primary.go:enabled::before {
+    content: '';
+    pointer-events: none;
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    background: linear-gradient(110deg, transparent 26%, #ffefac45, transparent 74%);
+    transform: translateX(-100%);
+    animation: ready-light 680ms ease-out;
+  }
+}
+@keyframes selected-plant {
+  from {
+    transform: translateY(-3px) scale(0.72) rotate(-8deg);
+  }
+}
+@keyframes ready-light {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
   }
 }
 .season-summary button > .season-art {

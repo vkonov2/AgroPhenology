@@ -262,6 +262,28 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await expect(dates).toHaveAttribute('data-turn', 'previous')
   })
 
+  test('Небо, выбор культуры и рисунки сезона учитывают настройки движения', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 667 })
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await page.goto('/')
+    await expect(page.locator('.clouds').first()).toHaveCSS('animation-name', 'breeze')
+    const theme = button(page, 'Вечерняя тема')
+    await theme.click()
+    await expect(page.locator('.northern-lights')).toHaveCSS('animation-name', 'shimmer')
+    await choose(page, 'crop', 'Смородина')
+    await expect(page.locator('.input-wrap > .botanical')).toHaveCSS('animation-name', 'selected-plant')
+    await choose(page, 'place', 'Истра')
+    await submit(page).click()
+    const shoot = page.locator('.season-sketch .shoot')
+    const harvest = page.locator('.season-sketch .picked')
+    await expect(shoot).toHaveCSS('animation-name', 'sprout')
+    await expect(harvest).toHaveCSS('animation-name', 'pick-fruit')
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await expect(shoot).toHaveCSS('animation-name', 'none')
+    await expect(harvest).toHaveCSS('animation-name', 'none')
+    await expect(page.locator('.season-sketch').last()).toBeVisible()
+  })
+
   test('Пауза останавливает и декоративные эффекты кнопок и результата', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' })
     await page.goto('/')

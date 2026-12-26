@@ -24,6 +24,41 @@ const stars = [
   [97, 44],
 ]
 
+function Clouds() {
+  return (
+    <svg className="clouds" viewBox="0 0 300 88" fill="white" focusable="false">
+      <path
+        opacity=".66"
+        d="M1 67q14-9 42-10Q57 37 81 44c10-15 24-19 39-16 20-34 75-24 85 8q28-6 39 15 31-4 55 15c-92-4-193 15-298 1"
+      />
+      <path
+        opacity=".55"
+        d="M42 59q22-10 42-6 17-28 47-17 20-39 60-16-37-12-52 29Q111 31 94 58l-52 1"
+      />
+      <path opacity=".75" d="M92 80q54-9 153-5-94 8-153 5M240 38q28-8 51-1l-51 1" />
+    </svg>
+  )
+}
+
+function NorthernLights() {
+  return (
+    <svg className="northern-lights" viewBox="0 0 900 190" preserveAspectRatio="none" focusable="false">
+      <defs>
+        <linearGradient id="sky-veil" x2="0" y2="1">
+          <stop stopColor="#5596ec" stopOpacity="0" />
+          <stop offset=".58" stopColor="#4dd8e1" stopOpacity=".16" />
+          <stop offset=".94" stopColor="#64f8b8" stopOpacity=".65" />
+          <stop offset="1" stopColor="#98ffe0" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <g fill="url(#sky-veil)">
+        <path d="M0-80H900V35C685 100 635 185 405 112S141 58 0 169Z" />
+        <path opacity=".54" d="M0-45H900V126C634 13 538 188 284 99Q98 35 0 97Z" />
+      </g>
+    </svg>
+  )
+}
+
 function Butterfly({ blue = false }: { blue?: boolean }) {
   return (
     <div className={'butterfly ' + (blue ? 'blue' : 'amber')}>
@@ -107,6 +142,14 @@ export const Garden = memo(function Garden({ evening, paused }: { evening: boole
   return (
     <div className="landscape" aria-hidden>
       <div className="sky" />
+      {evening ? (
+        <NorthernLights />
+      ) : (
+        <div className="cloud-bank">
+          <Clouds />
+          <Clouds />
+        </div>
+      )}
       {evening && (
         <div className="constellation">
           {stars.map(([x, y], i) => (

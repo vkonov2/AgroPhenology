@@ -158,6 +158,7 @@ function App() {
               <svg viewBox="0 0 341 20" preserveAspectRatio="none" aria-hidden>
                 <path d="M4 14 Q137 -7 337 10 Q202 6 5 19Z" />
               </svg>
+              <span className="year-sprout" aria-hidden />
             </em>
           </h1>
           <p className="sub">

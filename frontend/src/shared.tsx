@@ -500,6 +500,7 @@ function Picker({
       </label>
       <div
         className="input-wrap"
+        data-picked={selected ? true : undefined}
         ref={field}
         onBlur={(e) => {
           if (!e.currentTarget.contains(e.relatedTarget)) close()
@@ -511,7 +512,7 @@ function Picker({
           }
         }}
       >
-        {place ? <MapPin /> : selected ? <Botanical cropId={value} /> : <Leaf />}
+        {place ? <MapPin key={value} /> : selected ? <Botanical key={value} cropId={value} /> : <Leaf />}
         <input
           ref={input}
           id={id}
