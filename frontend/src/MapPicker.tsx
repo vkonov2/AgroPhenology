@@ -78,12 +78,16 @@ export function MapPicker({
   const mapUnavailable = map.status === 'unavailable'
   const description = useId()
   const [pending, wait] = useState(false)
+  const [gpsProblem, setGpsProblem] = useState('')
   useEffect(() => {
     if (error) track('error_view', { flow_id, stage: 'map', error_code: 'invalid' })
   }, [error, flow_id])
   useEffect(() => {
     if (mapUnavailable) track('error_view', { flow_id, stage: 'map', error_code: 'unavailable' })
   }, [mapUnavailable, flow_id])
+  useEffect(() => {
+    if (gpsProblem) track('error_view', { flow_id, stage: 'map', error_code: 'unavailable' })
+  }, [gpsProblem, flow_id])
   const generation = useRef(0)
   const confirm = useRef<HTMLButtonElement>(null)
   useEffect(
@@ -93,6 +97,7 @@ export function MapPicker({
     [],
   )
   const point = center(site.cell_id)
+  const keptPoint = !!point && !!gpsProblem
   const guide = !point
     ? 'Укажите точку или координаты.'
     : selection.pin
@@ -102,6 +107,7 @@ export function MapPicker({
   function update(p: Point | undefined, method: MapMethod, raw?: string) {
     generation.current++
     wait(false)
+    setGpsProblem('')
     const next = p && siteForPoint(p)
     const coarse = next && center(next.cell_id)
     const pin = next && method !== 'geolocation' ? p : undefined
@@ -124,16 +130,12 @@ export function MapPicker({
     const ticket = ++generation.current
     wait(true)
     fail('')
+    setGpsProblem('')
     function reject(denied: boolean) {
       if (ticket !== generation.current) return
       wait(false)
-      setSelection({ site: { cell_id: '' } })
-      write('')
-      fail(
-        denied
-          ? 'Нет разрешения на геолокацию. Укажите точку вручную.'
-          : 'Не удалось определить место. Повторите попытку или укажите точку вручную.',
-      )
+      // Отказ в доступе не отменяет уже выбранное место и не меняет его источник.
+      setGpsProblem(denied ? 'Нет доступа к геолокации.' : 'Не удалось определить место.')
     }
     try {
       navigator.geolocation.getCurrentPosition(
@@ -154,12 +156,22 @@ export function MapPicker({
         <div className="geo-guide">
           <span role="status">
             {mapUnavailable ? (
-              'Карта не загрузилась.'
-            ) : map.status === 'loading' ? (
+              <>
+                Карта не загрузилась.
+                {keptPoint && (
+                  <span className="geo-error">
+                    <br />
+                    Нет геолокации.
+                  </span>
+                )}
+              </>
+            ) : map.status === 'loading' && !keptPoint ? (
               'Загружаем карту…'
             ) : (
               <>
-                <span className="geo-touch">{guide}</span>
+                <span className={keptPoint ? 'geo-touch geo-error' : 'geo-touch'}>
+                  {keptPoint ? gpsProblem : guide}
+                </span>
                 <span className="geo-keys">Стрелки — двигать, Enter — выбрать.</span>
               </>
             )}
@@ -226,6 +238,8 @@ export function MapPicker({
               <MapPin size={17} />
               {siteTitle(site)}
             </strong>
+          ) : gpsProblem ? (
+            <span className="geo-error">{gpsProblem} Укажите точку вручную.</span>
           ) : query.trim() ? (
             <span>Введите широту и долготу через запятую.</span>
           ) : (

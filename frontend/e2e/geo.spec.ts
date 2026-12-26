@@ -29,6 +29,12 @@ test.beforeEach(async ({ context, baseURL }) => {
           const state = document.documentElement.dataset
           state.gpsCalls = String(Number(state.gpsCalls ?? '0') + 1)
           if (state.gpsDenied) return fail({ code: 1, PERMISSION_DENIED: 1 } as GeolocationPositionError)
+          if (state.gpsPending) {
+            window.addEventListener('gps-timeout', () => fail({ code: 3 } as GeolocationPositionError), {
+              once: true,
+            })
+            return
+          }
           ok({ coords: { latitude: 55.782716, longitude: 37.648642, accuracy: 8 } } as GeolocationPosition)
         },
       },
@@ -413,6 +419,45 @@ test('Карта • GPS только по кнопке, наружу и в хр
   }
 })
 
+test('Карта • при отказе геолокации ручная точка остаётся, и в журнале сохраняется способ выбора', async ({
+  page,
+}) => {
+  const log = observe(page)
+  await page.route('https://tile.openstreetmap.org/**', (route) => route.abort())
+  await page.goto('/')
+  await page.evaluate(() => (document.documentElement.dataset.gpsDenied = 'yes'))
+  await button(page, 'На карте').click()
+  await coordinates(page).fill('55.888657, 37.4303702')
+  await expect(map(page)).toContainText('Химки')
+  await button(page, 'Моё местоположение').click()
+  await expect(map(page)).toContainText(/геолокаци/)
+  await expect(map(page)).toContainText('Карта не загрузилась')
+  await expect(coordinates(page)).toHaveValue('55.888657, 37.4303702')
+  await expect(coordinates(page)).toHaveAttribute('aria-invalid', 'false')
+  await expect(map(page)).toContainText('Химки')
+  await expect(apply(page)).toBeEnabled()
+  expect(log.events()).not.toContain('location_selected')
+  await apply(page).click()
+  await expect(place(page)).toHaveValue('Химки')
+  await expect.poll(log.events).toContain('location_selected')
+  expect(log.bodies('events').filter((e) => e.name === 'location_selected')).toMatchObject([
+    { method: 'manual' },
+  ])
+})
+
+test('Карта • задержавшийся ответ геолокации не отменяет новый выбор', async ({ page }) => {
+  await page.goto('/')
+  await page.evaluate(() => (document.documentElement.dataset.gpsPending = 'yes'))
+  await button(page, 'На карте').click()
+  await button(page, 'Моё местоположение').click()
+  await expect(apply(page)).toBeDisabled()
+  await coordinates(page).fill('55.7943584, 49.1114975')
+  await page.evaluate(() => window.dispatchEvent(new Event('gps-timeout')))
+  await expect(map(page)).not.toContainText('Не удалось определить место')
+  await apply(page).click()
+  await expect(place(page)).toHaveValue('Казань')
+})
+
 async function expectPinAt(page: Page, x: number, y: number) {
   const pin = map(page).locator('.leaflet-container path[fill="#12643d"]')
   await expect(apply(page)).toBeEnabled()
@@ -518,6 +563,26 @@ test('Карта • навигация стрелками показывает 
 test.describe('Карта на телефоне', () => {
   test.use({ viewport: { width: 360, height: 720 }, isMobile: mobileViewport, hasTouch: true })
   test('Метка остаётся в точке касания', async ({ page }) => checkMapPin(page, true))
+
+  test('После отказа геолокации новое касание ставит метку без смещения карты', async ({ page }) => {
+    await page.goto('/')
+    await page.evaluate(() => (document.documentElement.dataset.gpsDenied = 'yes'))
+    await button(page, 'На карте').tap()
+    await coordinates(page).fill('56.6, 38.55')
+    const tiles = map(page).locator('.leaflet-container')
+    await expect(tiles.locator('.leaflet-tile-loaded').first()).toBeVisible()
+    await expect(tiles.locator('.leaflet-tile:not(.leaflet-tile-loaded)')).toHaveCount(0)
+    await button(page, 'Моё местоположение').tap()
+    await expect(map(page)).toContainText('Нет доступа к геолокации')
+    await expect(map(page)).toContainText('Переславль-Залесский')
+    const box = (await tiles.boundingBox())!
+    const x = Math.round(box.x + box.width / 2 - 36)
+    const y = Math.round(box.y + box.height / 2 + 17)
+    await page.touchscreen.tap(x, y)
+    await expectPointerSelection(page, x, y)
+    expect(await tiles.boundingBox()).toEqual(box)
+    await expect(map(page)).not.toContainText('Нет доступа к геолокации')
+  })
 
   test('Короткое окно • поиск над полем оставляет доступ к карте, отмена сохраняет запрос', async ({
     page,
