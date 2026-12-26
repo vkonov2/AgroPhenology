@@ -12,7 +12,7 @@ import {
 } from './api'
 import { monthOf, stamp, dayOf, signal } from './dates'
 import { center, siteOf, siteKey } from './geo'
-import { visitKey } from './analytics'
+import { newRequestId, visitKey } from './analytics'
 
 export const defaultLayers = {
   planting: true,
@@ -202,7 +202,25 @@ export function fresh(pair: Pair, calendar: Calendar, last?: Saved): View {
   return { pair, calendar, saved, compare, advice: {} }
 }
 
+// При window.open браузер может скопировать sessionStorage родительского окна.
+// Только первый переход в таком окне начинает свою историю. При F5, «Назад»
+// и последующих открытиях адреса в той же вкладке сохраняем выбранные календари.
+function dropInheritedCalendars() {
+  if (!window.opener || history.length !== 1 || history.state?.calendarEntry) return
+  const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined
+  if (nav?.type !== 'navigate') return
+  try {
+    sessionStorage.removeItem('dacha')
+    sessionStorage.removeItem(recentKey)
+    for (const key of Object.keys(sessionStorage))
+      if (key.startsWith(pastPrefix) && uuid(key.slice(pastPrefix.length))) sessionStorage.removeItem(key)
+  } catch {
+    // При недоступном хранилище форма работает без истории.
+  }
+}
+
 export async function bootstrap(): Promise<{ catalog: Catalog; view?: View }> {
+  dropInheritedCalendars()
   const catalog = await api.boot()
   configureMetrics(catalog.config)
   const prev = read()
@@ -211,10 +229,20 @@ export async function bootstrap(): Promise<{ catalog: Catalog; view?: View }> {
     history.replaceState(null, '', '/')
     return { catalog }
   }
-  return {
-    catalog,
-    view: await reopen(catalog, prev, { compare: history.state?.compare === true, renewed: catalog.renewed }),
+  const view = await reopen(catalog, prev, {
+    compare: history.state?.compare === true,
+    renewed: catalog.renewed,
+  })
+  // Прямой вход на /calendar не проходил через pushState. Даем ему отдельный
+  // ключ только после успешного чтения, чтобы повтор при сбое не потерял пару.
+  if (!history.state?.calendarEntry) {
+    try {
+      history.replaceState({ ...history.state, calendarEntry: newRequestId() }, '')
+    } catch {
+      // Даже при ограничениях браузера уже восстановленный календарь доступен.
+    }
   }
+  return { catalog, view }
 }
 
 export async function reopen(

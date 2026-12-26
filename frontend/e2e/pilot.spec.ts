@@ -118,6 +118,74 @@ if (process.env.DACHA_HISTORICAL === '1') {
     const actions = log.bodies('events').filter((event) => event.name === name)
     return new Set(actions.map((event) => event.event_id)).size
   }
+
+  for (const path of ['/', '/calendar']) {
+    test(
+      'История окна • новая вкладка не наследует недавние календари родителя · ' + path,
+      async ({ page }) => {
+        await page.goto('/')
+        await choose(page, 'crop', 'Перец')
+        await choose(page, 'place', 'Истра')
+        await submit(page).click()
+        await button(page, 'Изменить').click()
+        await choose(page, 'crop', 'Кабачок')
+        await submit(page).click()
+        await expect(button(page, 'Недавние календари')).toBeVisible()
+        const opening = page.waitForEvent('popup')
+        await page.evaluate((path) => {
+          window.open(path)
+        }, path)
+        const other = await opening
+        await expect(other).toHaveURL(/\/$/)
+        await expect(crop(other)).toHaveValue('')
+        await expect(place(other)).toHaveValue('')
+        await choose(other, 'crop', 'Слива')
+        await choose(other, 'place', 'Казань')
+        await submit(other).click()
+        await expect(other.locator('.pair')).toContainText('Слива')
+        await expect(button(other, 'Недавние календари')).toHaveCount(0)
+        await other.reload()
+        await expect(other.locator('.pair')).toContainText('Казань')
+        await other.close()
+        await expect(page.locator('.pair')).toContainText('Кабачок')
+        await button(page, 'Недавние календари').click()
+        await expect(page.locator('.recent-choice')).toHaveCount(1)
+        await expect(page.locator('.recent-choice')).toContainText('Перец')
+      },
+    )
+  }
+
+  test('История окна • прямой адрес в той же вкладке сохраняет день и отдельный шаг Назад', async ({
+    page,
+  }) => {
+    const log = observe(page)
+    const pair = page.locator('.pair')
+    const day = page.locator('[data-date="2027-08-22"]')
+    await page.goto('/')
+    await choose(page, 'crop', 'Перец')
+    await choose(page, 'place', 'Истра')
+    await submit(page).click()
+    await goMonth(page, 8)
+    await day.click()
+    await page.locator('.brand').click()
+    await expect(crop(page)).toBeVisible()
+    await page.goto('/calendar')
+    await expect(day).toHaveAttribute('aria-pressed', 'true')
+    await button(page, 'Изменить').click()
+    await choose(page, 'crop', 'Слива')
+    await submit(page).click()
+    await expect(pair).toContainText('Слива')
+    await page.goBack()
+    await expect(pair).toContainText('Перец')
+    await expect(day).toHaveAttribute('aria-pressed', 'true')
+    await page.goForward()
+    await expect(pair).toContainText('Слива')
+    await page.reload()
+    await expect(pair).toContainText('Слива')
+    expect(countActions(log, 'calendar_view')).toBe(2)
+    expect(log.forPath('forecast')).toHaveLength(0)
+  })
+
   test('История одного календаря • последняя проверенная версия расчёта при разных днях и слоях', async ({
     page,
   }) => {
