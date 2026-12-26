@@ -42,8 +42,7 @@
   color: var(--ink);
 }
 .season-item.harvest {
-  background:
-    radial-gradient(ellipse at 10% 94%, #ffd994ad, transparent 57%), linear-gradient(115deg, #fff2ca, #fff8eb);
+  background: radial-gradient(ellipse at 10% 94%, #ffe1a4, #fff2ca 51%, #fff8eb);
 }
 .evening .season-item {
   background: linear-gradient(115deg, #21463e, #1c3e45);
