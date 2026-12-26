@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
 import {
   AlertCircle,
   Ban,
@@ -326,11 +326,20 @@ export function Grid({
 }: Props) {
   const month = monthOf(date)
   const [showLayers, expand] = useState(false)
-  const [direction, setDirection] = useState(1)
+  const previousMonth = useRef(month)
+  const dates = useRef<HTMLDivElement>(null)
   const touch = useRef<{ x: number; y: number } | null>(null)
   const calendar = useRef<HTMLElement>(null)
   const heading = useRef<HTMLDivElement>(null)
   const arrowTarget = useRef('')
+  useLayoutEffect(() => {
+    // A jump can also come from a planting date, a week, or a new result.
+    // Only decorate a newly committed month, never a restored first screen.
+    const previous = previousMonth.current
+    previousMonth.current = month
+    if (dates.current && previous !== month && canAnimate())
+      dates.current.dataset.turn = month > previous ? 'next' : 'previous'
+  }, [month])
   useLayoutEffect(() => {
     // The next key can arrive before the next animation frame. Focus the
     // committed button immediately, including after a month boundary.
@@ -364,7 +373,6 @@ export function Grid({
   const year = yearSummary(work, layers.risk ? weeks : undefined, coverage)
   const move = (where: number) => {
     if (where < 1 || where > 12 || where === month) return
-    setDirection(where > month ? 1 : -1)
     select(stamp(where), false)
     if (calendar.current && calendar.current.getBoundingClientRect().top < -12) {
       calendar.current.scrollIntoView({
@@ -408,7 +416,6 @@ export function Grid({
         return
       }
       arrowTarget.current = next
-      setDirection(next > day ? 1 : -1)
       select(next, false)
     }
   }
@@ -622,7 +629,8 @@ export function Grid({
       </div>
       <div
         key={month}
-        className={'dates ' + (direction > 0 ? 'forward' : 'backward')}
+        ref={dates}
+        className="dates"
         onTouchStart={(e) => {
           touch.current = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null
         }}
@@ -646,7 +654,12 @@ export function Grid({
           const selected = !!part && covers(part, date)
           const isMissing = week?.level === 'insufficient'
           return (
-            <div key={i} className="week" data-active={selected ? week?.level : undefined}>
+            <div
+              key={i}
+              className="week"
+              data-active={selected ? week?.level : undefined}
+              style={{ '--row': i } as CSSProperties}
+            >
               <div className="days">
                 {row.map((day, j) => {
                   if (!day) return <span key={j} />
@@ -706,7 +719,9 @@ export function Grid({
                             ))}
                         </span>
                       )}
-                      <span className="day-label">{dayOf(day)}</span>
+                      <span className="day-label">
+                        <span>{dayOf(day)}</span>
+                      </span>
                     </button>
                   )
                 })}
@@ -716,7 +731,6 @@ export function Grid({
                   data-week={week.start}
                   aria-pressed={selected}
                   className={'band ' + week.level}
-                  style={{ animationDelay: i * 65 + 'ms' }}
                   onClick={(e) => {
                     select(inView, true)
                     if (e.detail === 0) keyboardDetails?.()

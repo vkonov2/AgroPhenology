@@ -225,6 +225,65 @@ if (process.env.DACHA_HISTORICAL === '1') {
     })
   }
 
+  test('Во время появления результата вся полоса сразу доступна для касания', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await start(page)
+    await page.evaluate(() => {
+      const grid = document.querySelector<HTMLElement>('.grid-card')!
+      const observer = new MutationObserver(() => {
+        const bands = [...grid.querySelectorAll('.band')]
+        if (!bands.length) return
+        observer.disconnect()
+        grid.scrollIntoView({ block: 'start', behavior: 'instant' })
+        const ready = bands.every((band) => {
+          const box = band.getBoundingClientRect()
+          return [0.08, 0.5, 0.88].every((part) =>
+            band.contains(document.elementFromPoint(box.x + box.width * part, box.y + box.height / 2)),
+          )
+        })
+        grid.dataset.firstPaint = ready ? 'ready' : 'blocked'
+      })
+      observer.observe(grid, { childList: true, subtree: true })
+    })
+    await result(page)
+    await expect(page.locator('.grid-card')).toHaveAttribute('data-first-paint', 'ready')
+    const dates = page.locator('.dates')
+    await expect(dates).toHaveAttribute('data-turn', 'next')
+    await expect(dates.locator('.band').last()).toHaveCSS('clip-path', 'none')
+    await goMonth(page, 5)
+    await expect(dates).toHaveAttribute('data-turn', 'previous')
+    await page.locator('.season-item.harvest button').last().click()
+    await expect(dates).toHaveAttribute('data-turn', 'next')
+    await page.reload()
+    await expect(page.locator('.planner[data-restored] .band').first()).toBeVisible()
+    await expect(dates).not.toHaveAttribute('data-turn')
+    await goMonth(page, 7)
+    await expect(dates).toHaveAttribute('data-turn', 'previous')
+  })
+
+  test('Пауза останавливает и декоративные эффекты кнопок и результата', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await page.goto('/')
+    await button(page, 'Приостановить анимацию').click()
+    await choose(page, 'crop', 'Картофель')
+    await choose(page, 'place', 'Истра')
+    await submit(page).hover()
+    const running = () =>
+      page.evaluate(() =>
+        document.getAnimations().filter((a) => a.playState === 'running' && a instanceof CSSAnimation)
+          .map((a) => (a as CSSAnimation).animationName),
+      )
+    expect(await running()).toEqual([])
+    await submit(page).click()
+    await calculate(page).hover()
+    expect(await running()).toEqual([])
+    await result(page)
+    expect(await running()).toEqual([])
+    await goMonth(page, 8)
+    expect(await running()).toEqual([])
+  })
+
   test('Шесть недель и смена ширины не скрывают календарь за панелью', async ({ page }) => {
     const phone = { width: 375, height: 667 }
     await page.setViewportSize(phone)

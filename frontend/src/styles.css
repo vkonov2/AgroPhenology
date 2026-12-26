@@ -1236,16 +1236,13 @@ aside {
   color: #5c6e62;
   font-weight: 720;
 }
-.dates {
-  animation: month 0.32s ease-out;
+.dates[data-turn='previous'] {
+  --turn-offset: -7px;
+  --sweep-origin: left;
 }
-.backward {
-  --direction: -1;
-}
-@keyframes month {
+@keyframes turn-page {
   from {
-    opacity: 0;
-    transform: translateX(calc(14px * var(--direction, 1)));
+    translate: var(--turn-offset, 7px) 0;
   }
 }
 .week {
@@ -1329,6 +1326,8 @@ aside {
   animation: enter 0.35s;
 }
 .band {
+  position: relative;
+  isolation: isolate;
   width: 100%;
   justify-content: flex-start;
   gap: 7px;
@@ -1341,7 +1340,6 @@ aside {
   border-radius: 9px;
   margin: 3px 0;
   background: linear-gradient(100deg, #ffdf9b, #fff0c1);
-  animation: grow 0.47s backwards cubic-bezier(0.2, 0.72, 0.19, 1);
 }
 .band svg,
 .daily svg {
@@ -1376,24 +1374,47 @@ aside {
     transform: translateX(3px);
   }
 }
-/* Keep a keyboard target and its outline visible during the staggered reveal.
-   Override the animated properties without restarting the effect on blur. */
-.dates:has(:focus-visible) {
-  opacity: 1 !important;
-  transform: none !important;
+/* The labels, focus ring and full hit area exist from the very first frame.
+   The wipe sits behind the text and only softens the coloured background. */
+@media (prefers-reduced-motion: no-preference) {
+  .dates[data-turn] .day-label > span {
+    animation: turn-page 245ms cubic-bezier(0.16, 0.76, 0.24, 1) calc(var(--row) * 18ms) backwards;
+  }
+  .dates .day:focus-visible .day-label > span {
+    translate: none !important;
+  }
+  :is(.planner:not([data-restored]) .dates, .dates[data-turn]) .band:is(.rare, .recurring, .frequent)::before {
+    content: '';
+    pointer-events: none;
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    z-index: -1;
+    background: var(--surface);
+    transform-origin: var(--sweep-origin, right);
+    opacity: 0;
+    animation: signal-wash 440ms cubic-bezier(0.25, 0.68, 0.22, 1) calc(var(--row) * 42ms) backwards;
+  }
+  .week-summary .inspection-hint > svg {
+    animation: inspect 430ms 110ms ease-out backwards;
+  }
 }
-.band:focus-visible {
-  clip-path: none !important;
-  opacity: 1 !important;
-}
-@keyframes grow {
+@keyframes signal-wash {
   from {
-    clip-path: inset(0 100% 0 0 round 9px);
-    opacity: 0.35;
+    opacity: 0.73;
+    transform: scaleX(1);
   }
   to {
-    clip-path: inset(0 round 9px);
-    opacity: 1;
+    opacity: 0;
+    transform: scaleX(0);
+  }
+}
+@keyframes inspect {
+  from {
+    transform: scaleY(0.18);
+  }
+  60% {
+    transform: scaleY(1.12);
   }
 }
 .legend {
@@ -3057,7 +3078,6 @@ input::placeholder {
 }
 .dates {
   touch-action: pan-y pinch-zoom;
-  animation-duration: 0.35s;
 }
 .week .band {
   gap: 8px;
@@ -4722,10 +4742,12 @@ input::placeholder {
 .home:has(dialog[open]) .landscape *::after {
   animation-play-state: paused;
 }
-.app.paused :is(.planner, .hero, dialog) * {
+.app.paused :is(.planner, .hero, dialog),
+.app.paused :is(.planner, .hero, dialog) *,
+.app.paused :is(.planner, .hero, dialog) *::before,
+.app.paused :is(.planner, .hero, dialog) *::after,
+.app.paused header *::before,
+.app.paused header *::after {
   transition: none !important;
   animation: none !important;
-}
-.app.paused dialog {
-  animation: none;
 }
