@@ -100,12 +100,29 @@ export function siteTitle(site: Site) {
 }
 export const cities = towns.map((t) => ({ value: siteKey(townSite(t)), label: t.title, region: t.region }))
 
-const decimal = '[+-]?\\d{1,3}(?:[.]\\d{1,14})?'
-const pair = new RegExp('^(' + decimal + ')(?:\\s*[,;]\\s*|\\s+)(' + decimal + ')$')
+const degree = '([+-]?\\d{1,3}(?:[.,]\\d{1,14})?)\\s*°?'
+const separator = '(?:\\s*[,;]\\s*|\\s+)'
+const prefix = new RegExp('^([NE])\\s*' + degree + separator + '([NE])\\s*' + degree + '$')
+const suffix = new RegExp('^' + degree + '\\s*([NE])' + separator + degree + '\\s*([NE])$')
+// Если дроби записаны через запятую, у разделителя пары нужен пробел или точка с запятой.
+const pair = new RegExp('^' + degree + '(?:\\s*;\\s*|,\\s+|\\s+)' + degree + '$')
+const dotted = '([+-]?\\d{1,3}(?:[.]\\d{1,14})?)\\s*°?'
+const compact = new RegExp('^' + dotted + '\\s*,' + dotted + '$')
+const numeric = (text: string) => Number(text.replace(',', '.'))
+
 export function parsePoint(text: string): Point | undefined {
-  // При десятичной запятой пару разделяют пробелом, точкой с запятой или запятой с пробелом.
-  const value = text.trim().replace(/^(\d+),(\d+)(?:\s*;\s*|,\s+|\s+)(\d+),(\d+)$/, '$1.$2, $3.$4')
-  const result = pair.exec(value)
-  if (!result) return
-  return { lat: Number(result[1]), lng: Number(result[2]) }
+  let value = text.trim().toUpperCase()
+  if (value.startsWith('(') && value.endsWith(')')) value = value.slice(1, -1).trim()
+  value = value.replace(/С\.?\s*Ш\.?/g, 'N').replace(/В\.?\s*Д\.?/g, 'E')
+  // Сводим N55 E37 к 55N 37E. Переставляем оси только при двух явных подписях.
+  const marked = suffix.exec(value.replace(prefix, '$2$1 $4$3'))
+  if (marked) {
+    const [, first, axis, second, other] = marked
+    if (axis === other || first.startsWith('-') || second.startsWith('-')) return
+    return axis === 'N'
+      ? { lat: numeric(first), lng: numeric(second) }
+      : { lat: numeric(second), lng: numeric(first) }
+  }
+  const result = pair.exec(value) ?? compact.exec(value)
+  if (result) return { lat: numeric(result[1]), lng: numeric(result[2]) }
 }

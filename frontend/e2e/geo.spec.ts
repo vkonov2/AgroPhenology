@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import geography from '../../docs/dacha-mvp/fixtures/central-russia.json' with { type: 'json' }
-import { cities, siteForPoint, siteKey, siteTitle } from '../src/geo'
+import { cities, parsePoint, siteForPoint, siteKey, siteTitle } from '../src/geo'
 import { api, button, calculate, change, choose, mobileViewport, observe, place, submit } from './garden'
 
 const map = (p: Page) => p.getByRole('dialog', { name: 'Место участка' })
@@ -161,6 +161,57 @@ test('Карта • поиск, отмена смены места, новая 
   await expect(button(page, 'Пересчитать')).toBeVisible()
   expect(log.forPath('forecast')).toHaveLength(1)
   expect(await page.evaluate(() => JSON.parse(sessionStorage.dacha).cell_id)).toBe('ru_28_127')
+})
+
+test('Координаты • десятичные градусы и явная подпись обеих осей', () => {
+  for (const value of [
+    '55.782716,37.648642',
+    '(55.782716, 37.648642)',
+    '55,782716; 37.648642',
+    '55,782716 37,648642',
+    '55.782716° N, 37.648642° E',
+    'e37.648642 n55.782716',
+    'с. ш. 55,782716; в. д. 37,648642',
+    '37,648642° в.д. 55,782716° с.ш.',
+  ]) {
+    expect(parsePoint(value), value).toEqual({ lat: 55.782716, lng: 37.648642 })
+  }
+  expect(parsePoint('55,78 37')).toEqual({ lat: 55.78, lng: 37 })
+  expect(parsePoint('55 37,64')).toEqual({ lat: 55, lng: 37.64 })
+  // Обе оси проходят проверку границ. Только метки сторон света разрешают перестановку.
+  expect(parsePoint('56.1, 55.2')).toEqual({ lat: 56.1, lng: 55.2 })
+  expect(parsePoint('56.1 E, 55.2 N')).toEqual({ lat: 55.2, lng: 56.1 })
+  for (const invalid of [
+    '55N,37N',
+    '55N,37',
+    '-55N,37E',
+    '55S,37E',
+    '55N,37W',
+    '55,75,37,62',
+    '[55,37]',
+    '55, 37, 45',
+  ]) {
+    expect(parsePoint(invalid), invalid).toBeUndefined()
+  }
+})
+
+test('Координаты • неподписанная долгота первой и неверная ось не подтверждают предыдущее место', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await button(page, 'На карте').click()
+  const field = coordinates(page)
+  await field.fill('49.1114975° E, 55.7943584° N')
+  await expect(map(page)).toContainText('Казань')
+  for (const invalid of ['49.1114975, 55.7943584', '55N 37N', '55.782716 N 37 W']) {
+    await field.fill(invalid)
+    await field.press('Enter')
+    await expect(apply(page)).toBeDisabled()
+    await expect(field).toHaveAttribute('aria-invalid', 'true')
+  }
+  await field.fill('(55,7943584; 49,1114975)')
+  await apply(page).click()
+  await expect(place(page)).toHaveValue('Казань')
 })
 
 test('Карта • границы до округления и российская часть полосы', async ({ page }) => {
