@@ -1,9 +1,10 @@
-import { useCallback, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import {
   ArrowUpRight,
   BookOpen,
   Check,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   CircleDashed,
   CircleHelp,
@@ -31,7 +32,17 @@ import {
   type Choice,
   type Period,
 } from './api'
-import { covers, levelText, periodLabel, pretty, range, seasonCount, signal, withinSeason } from './dates'
+import {
+  covers,
+  levelText,
+  periodLabel,
+  pretty,
+  range,
+  seasonCount,
+  shift,
+  signal,
+  withinSeason,
+} from './dates'
 import { Busy, Dialog, Failure, openDialogFrom } from './shared'
 import type { Layers } from './session'
 import { track, impression, type InterestContext } from './analytics'
@@ -452,6 +463,53 @@ function DemoSeasonHistory({ w }: { w: Week }) {
     </>
   )
 }
+type OpenWeek = (date: string, announcement: string) => void
+
+export function WeekControls({
+  forecast,
+  week,
+  date,
+  open,
+}: {
+  forecast: Forecast
+  week: Week
+  date: string
+  open: OpenWeek
+}) {
+  const index = forecast.weeks.indexOf(week)
+  return (
+    <div role="group" aria-label="Сменить неделю" className="week-controls">
+      {[-1, 1].map((step) => {
+        const other = forecast.weeks[index + step]
+        const part = other && withinSeason(other, forecast.coverage)
+        const Icon = step < 0 ? ChevronLeft : ChevronRight
+        const title = step < 0 ? 'Предыдущая неделя' : 'Следующая неделя'
+        return (
+          <button
+            type="button"
+            className="icon"
+            key={step}
+            aria-label={title}
+            aria-description={part && periodLabel(part)}
+            title={part ? title + ' · ' + periodLabel(part) : title}
+            aria-disabled={!part}
+            onClick={() => {
+              if (!part) return
+              // Preserve the chosen weekday unless the first or last week is shortened.
+              const next = shift(date, step * 7)
+              const selected = next < part.start ? part.start : next > part.end ? part.end : next
+              const level = signal(other) ? seasonCount(other) : levelText[other.level]
+              open(selected, periodLabel(part) + '. ' + level)
+            }}
+          >
+            <Icon size={19} />
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
 type Props = {
   calendar: Calendar
   date: string
@@ -464,6 +522,7 @@ type Props = {
   loading: boolean
   error?: string
   mark: (week: string) => void
+  controls?: ReactNode
   ask: () => void
 }
 export function Details({
@@ -478,6 +537,7 @@ export function Details({
   loading,
   error,
   ask,
+  controls,
   mark,
 }: Props) {
   const panel = useRef<HTMLElement>(null)
@@ -496,7 +556,7 @@ export function Details({
   )
   useLayoutEffect(() => {
     // Reset just the week panel. The month grid stays put even after a long description.
-    const scroller = panel.current?.closest('aside')
+    const scroller = panel.current?.closest('aside, dialog.sheet')
     if (scroller) scroller.scrollTop = 0
   }, [date])
   const info =
@@ -535,8 +595,13 @@ export function Details({
       )}
       {f && (
         <div className="diagnosis">
-          <h2 className="period-title">{part && !outside ? periodLabel(part) : pretty(date)}</h2>
-          <h3 className="disease-name">{crop.disease_title}</h3>
+          <div className="week-heading">
+            <div>
+              <h2 className="period-title">{part && !outside ? periodLabel(part) : pretty(date)}</h2>
+              <h3 className="disease-name">{crop.disease_title}</h3>
+            </div>
+            {controls}
+          </div>
           {f.mode === 'demo' && <p className="demo-text">Учебный пример. Использованы условные сигналы</p>}
           {outside && support ? (
             <p className="explain">
@@ -549,7 +614,9 @@ export function Details({
               {f.mode === 'demo' ? (
                 <DemoSeasonHistory key={w.start} w={w} />
               ) : (
-                <WeekSummary w={w} crop={f.crop_id} />
+                <div key={w.start} className="week-summary">
+                  <WeekSummary w={w} crop={f.crop_id} />
+                </div>
               )}
             </>
           ) : (

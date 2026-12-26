@@ -3057,6 +3057,48 @@ input::placeholder {
 .diagnosis {
   order: -1;
 }
+.week-heading,
+.week-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.week-heading {
+  justify-content: space-between;
+}
+.week-heading .period-title {
+  text-wrap: balance;
+}
+.week-controls {
+  flex: none;
+}
+.week-controls .icon {
+  width: 42px;
+  height: 42px;
+  border: 1px solid var(--line);
+  color: var(--green);
+  border-radius: 14px;
+}
+.week-controls .icon[aria-disabled='true'] {
+  opacity: 0.4;
+  cursor: default;
+  background: transparent;
+}
+.week-summary {
+  animation: reveal 0.22s ease-out;
+}
+.week-summary .count {
+  text-wrap: pretty;
+}
+.week-summary .explain {
+  margin-top: 6px;
+}
+.sheet:has(.week-controls) {
+  min-height: min(86dvh, 570px);
+}
+.sheet:has(.week-controls) .modal-inner {
+  align-content: start;
+}
 .period-title {
   font-size: 28px;
 }
@@ -3645,6 +3687,24 @@ input::placeholder {
     grid-column: 2;
     grid-row: 1/3;
     align-self: start;
+  }
+  .sheet .modal-head:has(.week-controls) {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    column-gap: 12px;
+    align-items: center;
+  }
+  .sheet .modal-head:has(.week-controls) > .icon {
+    grid-column: 3;
+    grid-row: 1;
+    align-self: center;
+  }
+  .sheet .modal-head:has(.week-controls) h2 {
+    text-wrap: balance;
+    font-size: clamp(19px, 5.6vw, 25px);
+  }
+  .sheet .modal-head .week-controls {
+    grid-column: 2;
+    grid-row: 1;
   }
   .sheet .modal-head > .badge {
     grid-column: 1;

@@ -40,7 +40,7 @@ import {
 } from './dates'
 import { persist, type Catalog, type Saved, type View } from './session'
 import { Dialog, DemoBadge, PairForm, Failure, Busy, LiveMessage, canAnimate, openDialogFrom } from './shared'
-import { Details, Interest, type VisitInterest } from './Details'
+import { Details, Interest, WeekControls, type VisitInterest } from './Details'
 import { Grid, focusDay, SeasonOverview } from './Grid'
 import { SeasonDates, ReferencePlan } from './Reference'
 import { SeasonArt } from './SeasonArt'
@@ -480,6 +480,17 @@ export function Planner({ view, catalog, interest, change }: Props) {
       </section>
     )
   )
+  const weekControls = historical && forecast && week && inPeriod && (
+    <WeekControls
+      forecast={forecast}
+      week={week}
+      date={s.date}
+      open={(date, announcement) => {
+        select(date, true)
+        say(announcement)
+      }}
+    />
+  )
   const details = (
     <>
       {((!historical && available) || forecast) && (
@@ -495,6 +506,7 @@ export function Planner({ view, catalog, interest, change }: Props) {
           advice={week && advice[week.start]}
           error={week && failures[week.start]}
           loading={!!week && pending.has(week.start)}
+          controls={!small && weekControls}
           mark={(start) =>
             set((prev) => ({
               ...prev,
@@ -782,6 +794,7 @@ export function Planner({ view, catalog, interest, change }: Props) {
             : sheet && (
                 <Dialog
                   title={forecast && week ? currentLabel : historical ? pretty(s.date) : 'Работы на день'}
+                  actions={weekControls}
                   sheet
                   announcement={notice}
                   markDemo={calendar.mode === 'demo'}

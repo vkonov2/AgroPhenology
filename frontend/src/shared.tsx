@@ -38,6 +38,7 @@ export function openDialogFrom(setOpen: (open: boolean) => void) {
 
 export function Dialog({
   title,
+  actions,
   children,
   onClose,
   sheet = false,
@@ -45,6 +46,7 @@ export function Dialog({
   announcement,
 }: {
   title: string
+  actions?: ReactNode
   children: ReactNode
   onClose: () => void
   sheet?: boolean
@@ -133,6 +135,7 @@ export function Dialog({
           <button className="icon" aria-label="Закрыть" onClick={dismiss}>
             <X />
           </button>
+          {actions}
           {markDemo && <DemoBadge />}
         </div>
         {sheet && <LiveMessage id={description} message={announcement ?? ''} />}

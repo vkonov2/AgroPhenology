@@ -504,6 +504,52 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await scan()
   })
 
+  for (const width of [320, 390, 1280]) {
+    test(
+      'Недели можно листать в карточке без пересчёта и повторного открытия · ' + width,
+      async ({ page }) => {
+        await page.setViewportSize({ width, height: width === 320 ? 568 : 768 })
+        const log = observe(page)
+        await start(page, 'Яблоня')
+        await result(page)
+        const previous = button(page, 'Предыдущая неделя')
+        const next = button(page, 'Следующая неделя')
+        const card = page.locator(width < 960 ? 'dialog.sheet' : 'aside .details')
+        await month(page).selectOption('7')
+        await page.locator('[data-date="2027-07-29"]').click()
+        await expect(card).toContainText('26 июля – 1 августа')
+        await next.press('Enter')
+        await expect(card).toContainText('2–8 августа')
+        await expect(next).toBeFocused()
+        await expect(page.locator('[data-date="2027-08-05"]')).toHaveAttribute('aria-pressed', 'true')
+        await previous.click()
+        await expect(card).toContainText('26 июля – 1 августа')
+        if (width < 960) {
+          await page.keyboard.press('Escape')
+          await expect(page.locator('[data-date="2027-07-29"]')).toBeFocused()
+        }
+        await month(page).selectOption('9')
+        await page.locator('[data-date="2027-09-12"]').click()
+        await next.click()
+        await expect(card).toContainText('13–18 сентября')
+        await expect(page.locator('[data-date="2027-09-18"]')).toHaveAttribute('aria-pressed', 'true')
+        await expect(next).toHaveAttribute('aria-disabled', 'true')
+        await next.press('Enter')
+        await expect(card).toContainText('13–18 сентября')
+        await expect
+          .poll(() =>
+            log
+              .bodies('events')
+              .filter((e) => e.name === 'week_open')
+              .map((e) => e.week_start),
+          )
+          .toEqual(['2027-07-26', '2027-08-02', '2027-07-26', '2027-09-06', '2027-09-13'])
+        expect(log.forPath('forecast')).toHaveLength(1)
+        expect(await card.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
+      },
+    )
+  }
+
   test('История • при сбое пересчёта старый результат явно отмечен', async ({ page }) => {
     await page.setViewportSize({ width: 768, height: 990 })
     await start(page, 'Яблоня')
