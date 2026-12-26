@@ -154,7 +154,10 @@ async function checkSeason(
   await choose(page, 'crop', crop.title)
   await choose(page, 'place', place.title)
   await activate(submit(page))
-  await expect(page.getByRole('heading', { name: crop.title, exact: true })).toBeVisible()
+  // В исходном комплекте «Лук» остаётся поисковым синонимом.
+  // После выбора заголовок должен точно совпадать с названием из каталога 0.5.
+  const title = crop.crop_id === 'onion' ? 'Лук на репку из севка' : crop.title
+  await expect(page.getByRole('heading', { name: title, exact: true, level: 1 })).toBeVisible()
   await expect(page.locator('.pair')).toContainText(place.title)
   for (const period of events) {
     if (period.kind === 'harvest')
@@ -206,6 +209,13 @@ async function checkSeason(
     expect.objectContaining({ year: 2027, crop_id: crop.crop_id, cell_id: place.cell_id }),
   ])
   expect(log.forPath('recommendations')).toHaveLength(1)
+  // F5 при незавершённой доставке по контракту повторяет исходящие события.
+  // Проверяем чистое восстановление после подтверждения журнала сервером.
+  await expect
+    .poll(() =>
+      page.evaluate(() => JSON.parse(sessionStorage.getItem('dacha-journal-v2') ?? '{}').queue?.length),
+    )
+    .toBe(0)
   const before = log.requests.length
   await page.reload()
   await expect(monday.locator('.inspection')).toHaveCount(1)

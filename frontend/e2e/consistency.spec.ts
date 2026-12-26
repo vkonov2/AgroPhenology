@@ -80,11 +80,24 @@ test('Один визит • после F5 показан последний п
   expect(log.events()).toEqual([])
 })
 
-test('Новый визит • пересчёт в старой вкладке обновляет подтверждённый ответ', async ({ page }) => {
+// Не отзываем cookie посреди секундного показа профилактики. Иначе при
+// медленном открытии второй вкладки 404 приходит раньше проверяемого действия.
+async function finishFirstVisit(page: Page) {
+  const exposure = page.waitForResponse(
+    (response) =>
+      response.url().endsWith(api + 'events') &&
+      response.request().postDataJSON()?.name === 'advice_available_view',
+  )
   await potatoResult(page)
+  await advice(page).scrollIntoViewIfNeeded()
+  expect((await exposure).ok()).toBe(true)
   await button(page, no).click()
   await expect(receipt(page)).toContainText(no)
   await page.context().clearCookies()
+}
+
+test('Новый визит • пересчёт в старой вкладке обновляет подтверждённый ответ', async ({ page }) => {
+  await finishFirstVisit(page)
   const second = await page.context().newPage()
   await potatoResult(second)
   await button(second, yes).click()
@@ -208,10 +221,7 @@ test('Ответ 404 • запоздалое событие старого ви
 test('Ответ 404 • открытие недели после смены визита в другой вкладке снимает старый ответ', async ({
   page,
 }) => {
-  await potatoResult(page)
-  await button(page, no).click()
-  await expect(receipt(page)).toContainText(no)
-  await page.context().clearCookies()
+  await finishFirstVisit(page)
   const second = await page.context().newPage()
   await potatoResult(second)
   await button(second, yes).click()
