@@ -1,5 +1,5 @@
-/* The Russian UI also uses the Latin files for spaces, digits and punctuation.
-   Serve these small ranges first, with the original Fontsource files as fallback. */
+/* Local UI subsets (src/fonts/build.py), with Fontsource as fallback.
+   Spaces live in the Cyrillic faces so plain headings need no punctuation file. */
 @font-face {
   font-family: 'Onest Variable';
   font-style: normal;
@@ -7,7 +7,7 @@
   font-display: swap;
   src: url('./fonts/onest-normal-marks.woff2') format('woff2');
   unicode-range:
-    U+0020-0040, U+0043, U+005B-0060, U+007B-007E, U+00A0, U+00AB, U+00B0, U+00B7, U+00BB, U+2000-206F, U+2212;
+    U+0021-0040, U+0043, U+005B-0060, U+007B-007E, U+00AB, U+00B0, U+00B7, U+00BB, U+2000-206F, U+2212;
 }
 @font-face {
   font-family: 'Literata Variable';
@@ -15,7 +15,7 @@
   font-weight: 200 900;
   font-display: swap;
   src: url('./fonts/literata-normal-marks.woff2') format('woff2');
-  unicode-range: U+0020-0040, U+005B-0060, U+007B-007E, U+00A0, U+00AB, U+00B7, U+00BB, U+2000-206F, U+2212;
+  unicode-range: U+0021-0040, U+005B-0060, U+007B-007E, U+00AB, U+00B7, U+00BB, U+2000-206F, U+2212;
 }
 @font-face {
   font-family: 'Literata Variable';
@@ -23,7 +23,54 @@
   font-weight: 200 900;
   font-display: swap;
   src: url('./fonts/literata-italic-marks.woff2') format('woff2');
-  unicode-range: U+0020-0040, U+005B-0060, U+007B-007E, U+00A0, U+00AB, U+00B7, U+00BB, U+2000-206F, U+2212;
+  unicode-range: U+0021-0040, U+005B-0060, U+007B-007E, U+00AB, U+00B7, U+00BB, U+2000-206F, U+2212;
+}
+
+@font-face {
+  font-family: 'Onest Variable';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('./fonts/onest-ru.woff2') format('woff2');
+  unicode-range: U+0020, U+00A0, U+0301, U+0401, U+0410-044F, U+0451, U+2116;
+}
+@font-face {
+  font-family: 'Literata Variable';
+  font-style: normal;
+  font-weight: 450 660;
+  font-display: swap;
+  src: url('./fonts/literata-ru.woff2') format('woff2');
+  unicode-range: U+0020, U+00A0, U+0301, U+0401, U+0410-044F, U+0451, U+2116;
+}
+/* Only “в 2027 году” needs italic. Keep it out of the calendar. */
+@font-face {
+  font-family: 'Literata Year';
+  font-style: italic;
+  font-weight: 530;
+  font-display: swap;
+  src: url('./fonts/literata-year.woff2') format('woff2');
+  unicode-range: U+0020, U+0030-0039, U+0432-0434, U+043E, U+0443;
+}
+
+/* Match the title line breaks at 320–375 px before Literata arrives. */
+@font-face {
+  font-family: 'Garden Heading Fallback';
+  src: local('Georgia Bold'), local('Georgia-Bold');
+  font-weight: 580;
+  size-adjust: 94%;
+}
+@font-face {
+  font-family: 'Garden Heading Fallback';
+  src: local('Georgia Bold Italic'), local('Georgia-BoldItalic');
+  font-style: italic;
+  font-weight: 530;
+  size-adjust: 85%;
+}
+.hero h1 {
+  font-family: 'Literata Variable', 'Garden Heading Fallback', Georgia, serif;
+}
+.hero h1 em {
+  font-family: 'Literata Year', 'Garden Heading Fallback', Georgia, serif;
 }
 
 :root {

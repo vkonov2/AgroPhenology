@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { band, button, calculate, choose, crop, expectInlineResult, option, submit } from './garden'
+import { band, button, calculate, choose, crop, expectInlineResult, observe, option, submit } from './garden'
 
 test('Иллюстрации культур нужны только при выборе и не блокируют его при ошибке загрузки', async ({
   page,
@@ -111,11 +111,75 @@ test('На паузе, в справке и при уменьшении движ
   else expect(end).toBe('')
 })
 
+test('Курсив нужен только на главной, полные шрифты для русского интерфейса не загружаются', async ({
+  page,
+}) => {
+  const fonts: string[] = []
+  // Interception disables the HTTP cache, giving both pages a cold start.
+  await page.route('**/*.woff2', (route) => {
+    fonts.push(new URL(route.request().url()).pathname)
+    return route.continue()
+  })
+  await page.goto('/')
+  await expect(crop(page)).toBeEnabled()
+  await page.evaluate(() => document.fonts.ready)
+  expect(fonts.some((url) => url.includes('literata-year'))).toBe(true)
+  expect(fonts.filter((url) => url.includes('-wght-'))).toEqual([])
+
+  await choose(page, 'crop', 'Картофель')
+  await choose(page, 'place', 'Истра')
+  await submit(page).click()
+  await calculate(page).click()
+  await expect(page.locator('.interest')).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  fonts.length = 0
+  await page.reload()
+  await expect(page.locator('.interest')).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  expect(fonts.filter((url) => /literata-year|italic|-wght-/.test(url))).toEqual([])
+})
+
+test('При зависании шрифтов можно рассчитать риск и восстановить результат', async ({ page }) => {
+  const report = observe(page)
+  let release!: () => void
+  const hold = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  const held: string[] = []
+  await page.route('**/*.woff2', async (route) => {
+    held.push(route.request().url())
+    await hold
+    await route.continue()
+  })
+  try {
+    await page.setViewportSize({ width: 390, height: 844 })
+    // Some browsers wait for pending fonts before firing window.load.
+    await page.goto('/', { waitUntil: 'domcontentloaded' })
+    await expect(crop(page)).toBeEnabled()
+    await expect.poll(() => held.length).toBeGreaterThan(0)
+    await choose(page, 'crop', 'Картофель')
+    await choose(page, 'place', 'Истра')
+    await submit(page).click()
+    await calculate(page).click()
+    await expectInlineResult(page)
+    await expect.poll(report.events).toContain('forecast_view')
+    held.length = 0
+    await page.reload({ waitUntil: 'domcontentloaded' })
+    await expect(page.locator('.open-week')).toBeVisible()
+    await expect(page.locator('.interest')).toBeVisible()
+    await expect.poll(() => held.length).toBeGreaterThan(0)
+    expect(report.events().filter((event) => event === 'forecast_view')).toHaveLength(1)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+  } finally {
+    release()
+  }
+})
+
 // An optional comparison, not a machine-dependent threshold in the acceptance tests.
-type Sample = { ready: number; lcp: number; cls: number; bytes: number }
+type Sample = { fcp: number; ready: number; lcp: number; cls: number; bytes: number }
 declare global {
   interface Window {
-    dachaMeasure: Omit<Sample, 'bytes'>
+    dachaMeasure: Omit<Sample, 'bytes' | 'fcp'>
   }
 }
 async function settled(page: Page): Promise<Sample> {
@@ -125,6 +189,7 @@ async function settled(page: Page): Promise<Sample> {
   await page.waitForTimeout(630)
   return page.evaluate(() => ({
     ...window.dachaMeasure,
+    fcp: Math.round(performance.getEntriesByName('first-contentful-paint')[0].startTime),
     bytes: (performance.getEntriesByType('resource') as PerformanceResourceTiming[]).reduce(
       (total, r) => total + r.transferSize,
       0,
@@ -134,7 +199,13 @@ async function settled(page: Page): Promise<Sample> {
 function median(samples: Sample[]) {
   const field = (key: keyof Sample) =>
     samples.map((x) => x[key]).sort((a, b) => a - b)[Math.floor(samples.length / 2)]
-  return { ready: field('ready'), lcp: field('lcp'), cls: field('cls'), bytes: field('bytes') }
+  return {
+    fcp: field('fcp'),
+    ready: field('ready'),
+    lcp: field('lcp'),
+    cls: field('cls'),
+    bytes: field('bytes'),
+  }
 }
 
 function target(label: string, address?: string) {
