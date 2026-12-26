@@ -2,12 +2,11 @@
 
 import argparse
 import hashlib
-from html.parser import HTMLParser
 import io
-from pathlib import Path
 import re
 import tarfile
-
+from html.parser import HTMLParser
+from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]

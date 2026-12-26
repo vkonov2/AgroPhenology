@@ -1,17 +1,19 @@
 """Проверка обновлений. python3 -m unittest deploy.dacha.test_package"""
 
+import gzip
 import hashlib
 import io
-from pathlib import Path
 import tarfile
-from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import patch
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import Mock, patch
 
 if __package__:
-    from . import package
+    from . import package, verify_release
 else:
     import package
+    import verify_release
 
 
 INDEX = "frontend/dist/index.html"
@@ -30,8 +32,7 @@ def build(tag):
             '<!-- <script src="/assets/unused-00000000.js"></script> -->'
         ).encode(),
         ASSETS + f"index-{tag}.js": (
-            f'const preload=["assets/PointMap-{tag}.css"];'
-            f'const load=()=>import("./PointMap-{tag}.js")'
+            f'const preload=["assets/PointMap-{tag}.css"];const load=()=>import("./PointMap-{tag}.js")'
         ).encode(),
         ASSETS + f"index-{tag}.css": b"@font-face{src:url(/assets/font-12345678.woff2)}",
         ASSETS + f"PointMap-{tag}.js": f'import "./index-{tag}.js"'.encode(),
@@ -64,6 +65,88 @@ class PackageTest(unittest.TestCase):
             "".join(f"{hashlib.sha256(data).hexdigest()}  {n}\n" for n, data in files.items()).encode(),
         )
         return files
+
+    def test_public_check_verifies_both_maps_without_starting_visits(self):
+        old = self.release("prior", build("aaaaaaaa"))
+        files = build("bbbbbbbb") | {
+            verify_release.CONTRACT: b'{"info":{"version":"1"}}',
+            verify_release.MEDIA + "apple_scab.svg": b"icon",
+            "backend/app/settings.py": b"private",
+        }
+        archive = self.release("current", files, old)
+        public = {
+            "/" + name.removeprefix(package.DIST): data
+            for name, data in self.contents(archive).items()
+            if name.startswith(ASSETS)
+        }
+        public.update(
+            {
+                "/": files[INDEX],
+                "/calendar": files[INDEX],
+                "/media/diseases/apple_scab.svg": b"icon",
+                "/health": b'{"status":"ok"}',
+                "/openapi.json": files[verify_release.CONTRACT],
+                "/api/v1/config": b'{"mode":"historical","metrika_enabled":false,"webvisor_enabled":false}',
+            }
+        )
+        calls = []
+        prior_map = "/assets/PointMap-aaaaaaaa.js"
+
+        def request(method, path, headers):
+            self.assertEqual(method, "GET")
+            self.assertEqual(headers, {"Accept-Encoding": "gzip"})
+            calls.append(path)
+            cache = "public,immutable" if path.startswith("/assets/") else "no-cache"
+            response = Mock(status=200)
+            response.getheader.side_effect = {"Cache-Control": cache, "Content-Encoding": "gzip"}.get
+            response.read.return_value = gzip.compress(public[path])
+            conn.getresponse.return_value = response
+
+        with patch.object(verify_release.http.client, "HTTPConnection") as factory:
+            conn = factory.return_value
+            conn.request.side_effect = request
+            count = verify_release.verify(archive, "http://localhost:9000/")
+            self.assertEqual(count, len(public) - 3)
+            self.assertCountEqual(calls, public.keys())
+            self.assertIn(prior_map, calls)
+            for path, data, message in (
+                (prior_map, b"stale", "PointMap-aaaaaaaa"),
+                ("/calendar", b"stale", "/calendar"),
+                ("/openapi.json", b'{"info":{"version":"2"}}', "API"),
+                ("/api/v1/config", b'{"mode":"demo"}', "режим"),
+            ):
+                with (
+                    self.subTest(path=path),
+                    patch.dict(public, {path: data}),
+                    self.assertRaisesRegex(ValueError, message),
+                ):
+                    verify_release.verify(archive, "http://localhost:9000")
+
+    def test_public_check_never_requests_redirects_cookies_or_arbitrary_paths(self):
+        archive = self.release(
+            "check",
+            build("aaaaaaaa")
+            | {
+                verify_release.CONTRACT: b'{"info":{"version":"1"}}',
+            },
+        )
+        with patch.object(verify_release.http.client, "HTTPConnection") as factory:
+            conn = factory.return_value
+            for url in ["http://localhost/calendar", "http://user:pass@localhost", "http://localhost/?test"]:
+                with self.assertRaises(ValueError):
+                    verify_release.verify(archive, url)
+            with self.assertRaises(ValueError):
+                verify_release.routes("frontend/dist/../api/v1/crops")
+            factory.assert_not_called()
+            for code, headers in [(302, {"Location": "/api/v1/crops"}), (200, {"Set-Cookie": "visit=test"})]:
+                conn.reset_mock()
+                response = Mock(status=code)
+                response.getheader.side_effect = headers.get
+                conn.getresponse.return_value = response
+                with self.assertRaisesRegex(ValueError, "/health"):
+                    verify_release.verify(archive, "http://localhost")
+                conn.request.assert_called_once_with("GET", "/health", headers={"Accept-Encoding": "gzip"})
+                conn.close.assert_called_once()
 
     def test_open_tab_can_fetch_map_after_each_update_without_accumulating_releases(self):
         a, b, c = map(build, ["aaaaaaaa", "b_B-1234", "cccccccc"])
