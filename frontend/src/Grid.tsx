@@ -141,6 +141,11 @@ function MonthPicker({
                     }}
                   >
                     <strong>{label}</strong>
+                    {label.length > 6 && (
+                      <strong className="short-name" aria-hidden>
+                        {label.slice(0, 3)}.
+                      </strong>
+                    )}
                     <span className="work-marks" aria-hidden>
                       {kinds.length ? kinds.map((k) => <i key={k} className={k} />) : '—'}
                     </span>
@@ -368,6 +373,18 @@ export function Grid({
       })
     }
   }
+  function chooseMonth(num: number) {
+    move(num)
+    // Native dialog close first restores the month trigger. On short
+    // screens the heading may fit, with the whole first week below it.
+    requestAnimationFrame(() => {
+      const card = calendar.current
+      const first = card?.querySelector('.week')
+      if (!card || !first || document.querySelector('dialog[open]')) return
+      if (first.getBoundingClientRect().bottom > innerHeight)
+        card.scrollIntoView({ block: 'start', behavior: canAnimate() ? 'smooth' : 'instant' })
+    })
+  }
   function arrows(e: KeyboardEvent<HTMLButtonElement>, day: string) {
     if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return
     const offset = ({ ArrowUp: -7, ArrowDown: 7, ArrowLeft: -1, ArrowRight: 1 } as Record<string, number>)[
@@ -409,7 +426,7 @@ export function Grid({
                 <MonthPicker
                   month={month}
                   year={year}
-                  move={move}
+                  move={chooseMonth}
                   siteLabel={siteLabel}
                   floweringOnly={floweringOnly}
                 />

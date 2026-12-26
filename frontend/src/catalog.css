@@ -1066,6 +1066,7 @@ aside :is(.period-title, .plan-title h3):focus-visible {
   gap: 9px;
 }
 .month-tiles button {
+  container: month-tile / inline-size;
   display: grid;
   justify-items: center;
   text-align: center;
@@ -1088,6 +1089,17 @@ aside :is(.period-title, .plan-title h3):focus-visible {
 }
 .month-tiles strong {
   font-weight: 620;
+}
+.month-tiles .short-name {
+  display: none;
+}
+@container month-tile (width < 4.9em) {
+  .month-tiles strong:has(+ .short-name) {
+    display: none;
+  }
+  .month-tiles .short-name {
+    display: inline;
+  }
 }
 .month-tiles button[aria-pressed='true'] {
   border-color: var(--green);

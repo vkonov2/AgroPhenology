@@ -1343,4 +1343,60 @@ if (process.env.DACHA_HISTORICAL === '1') {
       expect(log.events()).not.toContain('week_open')
     })
   }
+
+  test('Восстановление • ошибка не теряет фокус и не уводит от календаря', async ({ page }) => {
+    const log = observe(page)
+    await page.setViewportSize({ width: 360, height: 640 })
+    await start(page)
+    const f = await result(page)
+    let calls = 0
+    let finish!: () => void
+    const hold = new Promise<void>((ok) => {
+      finish = ok
+    })
+    await page.route('**' + api + 'forecast/' + f.forecast_id, async (r) => {
+      const n = ++calls
+      if (n === 3) await hold
+      return r.fulfill({ status: n === 4 ? 404 : 503, json: {} })
+    })
+    await page.reload()
+    const retry = button(page, 'Загрузить ещё раз')
+    await retry.press('Enter')
+    await expect.poll(() => calls).toBe(2)
+    await expect(retry).toBeEnabled()
+    await expect(retry).toBeFocused()
+    await retry.press('Enter')
+    await expect(retry).toBeDisabled()
+    await page.keyboard.press('Enter')
+    const month = button(page, /Выбрать месяц/)
+    await month.focus()
+    finish()
+    await expect(retry).toBeEnabled()
+    await expect(month).toBeFocused()
+    await retry.press('Enter')
+    await expect(retry).toHaveCount(0)
+    await expect(calculate(page)).toBeFocused()
+    expect(calls).toBe(4)
+    expect(log.forPath('forecast')).toHaveLength(1)
+  })
+  test('Выбор месяца • крупный текст и первая неделя на коротком экране', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 })
+    await start(page)
+    await page.addStyleTag({ content: '.month-tiles button{font-size:17.5px!important}' })
+    const trigger = button(page, /Выбрать месяц/)
+    await trigger.click()
+    const september = button(page, 'Сентябрь')
+    await expect(september).toHaveAccessibleName('Сентябрь')
+    const lines = await page
+      .locator('.month-tiles strong:visible')
+      .evaluateAll((elements) =>
+        elements.map((el) => el.clientHeight / parseFloat(getComputedStyle(el).lineHeight)),
+      )
+    expect(lines).toHaveLength(12)
+    expect(Math.max(...lines)).toBeLessThan(1.1)
+    await september.click()
+    await expectMonth(page, 9)
+    await expect(trigger).toBeFocused()
+    await expect(page.locator('[data-date="2027-09-01"]')).toBeInViewport({ ratio: 1 })
+  })
 }

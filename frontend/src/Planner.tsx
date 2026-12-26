@@ -95,6 +95,8 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
   const [busy, wait] = useState(false)
   const [reading, setReading] = useState(false)
   const [restoreFailed, setRestoreFailed] = useState(!!view.restoreFailed)
+  const loadButton = useRef<HTMLButtonElement>(null)
+  const returnToOffer = useRef(false)
   const retryResult = !forecast && !!s.forecast_id && historical
   const lastRead = useRef('')
   const offerSeen = () => impression('forecast_available_view', fields)
@@ -171,6 +173,14 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
   }, [small])
   const justOpened = useRef('')
   const justCalculated = useRef('')
+  useLayoutEffect(() => {
+    if (!returnToOffer.current || reading) return
+    returnToOffer.current = false
+    // A missing snapshot removes the retry button. Only transfer focus
+    // if the visitor stayed on that button until the response arrived.
+    if (document.activeElement === document.body && !document.querySelector('dialog[open]'))
+      offerRef.current?.focus()
+  }, [reading, offerRef])
   useLayoutEffect(() => {
     if (!error || !historical || document.querySelector('dialog[open]')) return
     const notice = wrap.current?.querySelector<HTMLElement>('.jump-list .failure, .get-risk .failure')
@@ -380,6 +390,7 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
       )
       if (ctrl.signal.aborted) return
       if (!recovered) {
+        returnToOffer.current = document.activeElement === loadButton.current
         setRestoreFailed(true)
         set((p) => ({ ...p, forecast_id: undefined, opened: [] }))
         return
@@ -549,8 +560,10 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
           <p role="status">{offerMessage()}</p>
           {retryResult && (
             <button
+              ref={loadButton}
               className="primary read-result"
-              disabled={busy || reading || renewal !== 'ready'}
+              disabled={busy || renewal !== 'ready'}
+              aria-disabled={reading || undefined}
               onClick={retryRead}
             >
               {reading ? <Busy /> : <RefreshCw size={17} />} Загрузить ещё раз
