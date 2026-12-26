@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   ArrowRight,
+  ArrowUp,
   ChevronRight,
   MapPin,
   Pencil,
@@ -357,6 +358,10 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
       title?.focus({ preventScroll: true })
       title?.closest('section')?.scrollIntoView({ block: 'start', behavior: 'instant' })
     })
+  }
+  function backToDay() {
+    wrap.current?.querySelector('.grid-card')?.scrollIntoView({ block: 'start', behavior: 'instant' })
+    focusDay(s.date)
   }
   function reset(f?: Forecast) {
     setRestoreFailed(false)
@@ -950,6 +955,22 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
                   />
                 ))}
             </section>
+          )}
+          {small && historical && (
+            <nav className="calendar-return" aria-label="Навигация по календарю">
+              <button className="flat" onClick={backToDay}>
+                <ArrowUp size={16} />К календарю
+              </button>
+              <button
+                className="flat"
+                disabled={renewal === 'waiting'}
+                aria-haspopup="dialog"
+                onClick={openDialogFrom(editing)}
+              >
+                <Pencil size={16} />
+                Культура и место
+              </button>
+            </nav>
           )}
         </div>
         <aside

@@ -1450,4 +1450,53 @@ if (process.env.DACHA_HISTORICAL === '1') {
       },
     )
   }
+
+  for (const [width, height] of [
+    [320, 568],
+    [390, 844],
+    [667, 375],
+    [768, 980],
+  ]) {
+    test(
+      'Нижняя навигация • возврат к дате и смена культуры с тем же участком · ' + width,
+      async ({ page }) => {
+        const log = observe(page)
+        await page.setViewportSize({ width, height })
+        await start(page)
+        await result(page)
+        await goMonth(page, 7)
+        const day = page.locator('[data-date="2027-07-31"]')
+        await day.click()
+        await page.keyboard.press('Escape')
+        const nav = page.getByRole('navigation', { name: 'Навигация по календарю' })
+        const back = nav.getByRole('button', { name: 'К календарю' })
+        const edit = nav.getByRole('button', { name: 'Культура и место' })
+        await expect(nav).toHaveCSS('position', 'static')
+        await back.scrollIntoViewIfNeeded()
+        await expect(nav).toBeInViewport({ ratio: 1 })
+        expect(Math.abs((await back.boundingBox())!.y - (await edit.boundingBox())!.y)).toBeLessThan(3)
+        await back.press('Enter')
+        await expect(day).toBeFocused()
+        await expect(day).toBeInViewport({ ratio: 1 })
+        await edit.press('Enter')
+        await page.keyboard.press('Escape')
+        await expect(edit).toBeFocused()
+        await edit.click()
+        await choose(page, 'crop', 'Перец')
+        await submit(page).click()
+        await expect(page.locator('.pair')).toContainText('Перец')
+        await expect(page.locator('.pair')).toContainText('Истра')
+        await expect(page.locator('.jump-list')).toHaveCount(0)
+        await expect(back).toBeVisible()
+        await back.click()
+        const current = page.locator('.day[aria-pressed=true]')
+        await expect(current).toBeFocused()
+        await expect(current).toBeInViewport({ ratio: 1 })
+        expect(log.forPath('forecast')).toHaveLength(1)
+        expect(log.events().filter((n) => n === 'week_open')).toHaveLength(1)
+        expect(log.events().filter((n) => n === 'crop_change')).toHaveLength(1)
+        expect(log.events()).not.toContain('location_change')
+      },
+    )
+  }
 }
