@@ -7,8 +7,8 @@ from sqlalchemy.dialects.postgresql import insert
 
 from . import catalog_db as t
 from . import db
-from .catalog_import import digest, initial
-from .catalog_periods import CROPS, WEATHER
+from .catalog_import import BASE_VERSION, DV, digest, initial
+from .catalog_periods import CROPS, WEATHER, span
 
 APPLICABILITY = "Сроки для открытого грунта средней полосы России. Они общие для всех районов."
 MONTH_NAME = (
@@ -49,6 +49,13 @@ CARE_CONDITIONS = {
     ("plum", "Мульчирование и полив"): "В октябре, полив, мульчирование и побелка",
     ("pear", "Мульчирование и полив"): "В октябре, полив, мульчирование и побелка",
 }
+# ДВ C7:C8, C12:C15. Внутри общего периода строки указан более узкий срок.
+# Сохраняем точность исходника: границы декад нужны для отметок в сетке.
+CARE_WINDOWS = {
+    "Формирование головки": (span("июнь"), span("сер. июня – кон. июня")),
+    "После сбора ягод": (span("июль"), span("кон. июля")),
+    "Мульчирование и полив": (span("сентябрь – октябрь"), span("октябрь")),
+}
 
 
 def _readable(row, crop_id=None):
@@ -56,7 +63,18 @@ def _readable(row, crop_id=None):
         return row
     if row.get("kind") == "care":
         detail = CARE_CONDITIONS.get((crop_id, row["condition"]))
-        return {**row, "condition": detail} if detail else row
+        if not detail:
+            return row
+        if window := CARE_WINDOWS.get(row["condition"]):
+            original, narrowed = window
+            if (
+                row["content_version"] != BASE_VERSION
+                or not row["source_ref"].startswith(f"{DV}!C")
+                or any(row.get(k) != v for k, v in original.items())
+            ):
+                return row
+            return {**row, **narrowed, "condition": detail}
+        return {**row, "condition": detail}
     # У луковой мухи уточнение поколения предшествует условию цветения.
     parts = row["condition"].split(" · ")
     return {**row, "condition": " · ".join(CONDITIONS.get(p, p) for p in parts)}

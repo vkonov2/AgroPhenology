@@ -248,14 +248,53 @@ def test_public_labels_preserve_source_precision_and_version(database):
     for crop in ("zucchini", "cucumber"):
         summary = catalog.issue(database, crop, "spider_mite")["summary"]
         assert "конец июня – июль" in summary and "21 июня" not in summary
-    for crop, text in (
-        ("currant", "В конце июля, после сбора ягод"),
-        ("onion", "С середины июня, при формировании головки"),
-        ("plum", "В октябре, полив, мульчирование и побелка"),
-    ):
-        cal = catalog.calendar(database, crop)
-        assert text in [l["condition"] for l in cal["layers"] if l["kind"] == "care"]
     assert digest(initial()) == "3c5fe37b69957c3e2f94deaaebc109de7ac8ab06772825fd27e5d7db2bcdb480"
+
+
+def test_care_markers_match_the_dates_in_the_public_conditions(database):
+    from app import catalog
+
+    def period(crop, condition):
+        layers = catalog.calendar(database, crop)["layers"]
+        row, = [l for l in layers if l["kind"] == "care" and l["condition"] == condition]
+        return row["start"], row["end"], row["precision"]
+
+    for crop in ("onion", "winter_garlic"):
+        assert period(crop, "С середины июня, при формировании головки") == (
+            "2027-06-11", "2027-06-30", "середина месяца — конец месяца"
+        )
+    for crop in ("gooseberry", "currant"):
+        assert period(crop, "В конце июля, после сбора ягод") == (
+            "2027-07-21", "2027-07-31", "конец месяца"
+        )
+        assert period(crop, "В октябре, мульчирование и полив") == (
+            "2027-10-01", "2027-10-31", "месяц"
+        )
+    for crop in ("plum", "pear"):
+        assert period(crop, "В октябре, полив, мульчирование и побелка") == (
+            "2027-10-01", "2027-10-31", "месяц"
+        )
+    # Без фактической даты высадки нет оснований назначать конкретный день.
+    assert period("tomato", "Через 10 дней после высадки") == (
+        "2027-06-01", "2027-06-30", "месяц"
+    )
+
+
+def test_care_window_requires_the_reviewed_version_source_and_period():
+    from app import catalog
+
+    onion = next(c for c in initial()["calendars"] if c["crop_id"] == "onion")
+    row = next(l for l in onion["layers"] if l.get("condition") == "Формирование головки")
+    assert catalog._readable(row, "onion")["start"] == "2027-06-11"
+    assert row["start"] == "2027-06-01"
+    for change in (
+        {"content_version": "new"},
+        {"source_ref": TM + "!C7"},
+        {"start": "2027-06-15"},
+        {"precision": "дни"},
+    ):
+        changed = {**row, **change}
+        assert catalog._readable(changed, "onion") == changed
 
 
 def example(data_version="qa", crop="potato", revision=1, **overrides):
