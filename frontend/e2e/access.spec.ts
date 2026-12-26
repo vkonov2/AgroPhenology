@@ -243,6 +243,7 @@ if (process.env.PW_ENGINE === 'firefox') {
         // В Firefox с крупным шрифтом она может занять ещё несколько строк.
         await page.setViewportSize({ width: 320, height: 740 })
         await potatoResult(page)
+        await expectUncovered(page.locator('.layer.prevention'))
         await page.locator('.open-week').press('Enter')
         await page.keyboard.press('Escape')
         await expect(date(page, '07-12')).toBeFocused()
@@ -251,7 +252,13 @@ if (process.env.PW_ENGINE === 'firefox') {
         await expect(current).toBeFocused()
         await expect(page.locator('.month-name .badge')).toBeVisible()
         await expectUncovered(current)
+        // Кнопка открытия недели находится под сеткой. При крупном шрифте
+        // сначала проверяем видимость полосы, затем возвращаемся к меткам.
+        // Отключённая «Профилактика» не получает фокус сама.
+        await page.locator('.layer.risk input').focus()
+        await expectUncovered(page.locator('.layer.risk'))
         await expectUncovered(page.locator('.layer.prevention'))
+        await expect(page.locator('.layer.prevention input')).toBeDisabled()
         await expect(page.locator('.layer.prevention span')).toHaveText('Профилактика')
         const overflow = await page
           .locator('.layers, .layer span, .week .band')
