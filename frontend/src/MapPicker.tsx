@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Check, LocateFixed, MapPin, RotateCw } from 'lucide-react'
-import { center, locate, parsePoint, siteTitle, type Point, type Site } from './geo'
+import { center, parsePoint, siteForPoint, siteTitle, type Point, type Site } from './geo'
 import type { makeMap, MapStatus } from './PointMap'
 import { track, type Method } from './analytics'
 import './map.css'
@@ -102,11 +102,11 @@ export function MapPicker({
   function update(p: Point | undefined, method: MapMethod, raw?: string) {
     generation.current++
     wait(false)
-    const next = p ? locate(p) : undefined
-    const coarse = next && center(next)
+    const next = p && siteForPoint(p)
+    const coarse = next && center(next.cell_id)
     const pin = next && method !== 'geolocation' ? p : undefined
     setSelection({
-      site: next && initial.cell_id === next ? initial : { cell_id: next ?? '' },
+      site: next ?? { cell_id: '' },
       pin,
       method,
     })

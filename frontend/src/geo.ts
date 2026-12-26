@@ -1,4 +1,4 @@
-import data from '../../docs/dacha-mvp/fixtures/central-russia.json'
+import data from '../../docs/dacha-mvp/fixtures/central-russia.json' with { type: 'json' }
 
 export type Point = { lat: number; lng: number }
 export type Site = { cell_id: string; town?: number }
@@ -59,10 +59,31 @@ const towns = (data.towns as [string, string, number, number][]).map(([title, re
   if (!cell_id) throw new Error('Проверьте координаты города в справочнике')
   return { title, region, lat, lng, cell_id, index }
 })
-const first = new Map<string, (typeof towns)[number]>()
-for (const town of towns) if (!first.has(town.cell_id)) first.set(town.cell_id, town)
+const groups = new Map<string, typeof towns>()
+for (const town of towns) {
+  const group = groups.get(town.cell_id)
+  if (group) group.push(town)
+  else groups.set(town.cell_id, [town])
+}
 
-// Несколько городов могут делить ячейку. Номер второго города используется только для подписи.
+const nearest = (point: Point, candidates: typeof towns) =>
+  candidates.reduce((a, b) => (distance(point, a) <= distance(point, b) ? a : b))
+
+// Первый город ячейки сохраняет прежний ключ. Индекс соседнего нужен только для местной подписи.
+function townSite(town: (typeof towns)[number]): Site {
+  const { cell_id } = town
+  return groups.get(cell_id)?.[0] === town ? { cell_id } : { cell_id, town: town.index }
+}
+
+export function siteForPoint(point: Point): Site | undefined {
+  const cell_id = locate(point)
+  if (!cell_id) return
+  // В одной ячейке могут находиться, например, и Химки, и Долгопрудный.
+  // Определяем подпись до удаления координат, не меняя расчётный район.
+  const group = groups.get(cell_id)
+  return group ? townSite(nearest(point, group)) : { cell_id }
+}
+
 export const siteKey = (site: Site) =>
   site.town === undefined ? site.cell_id : site.cell_id + ':' + site.town
 export const siteOf = (key: string): Site => {
@@ -71,17 +92,13 @@ export const siteOf = (key: string): Site => {
 }
 export function siteTitle(site: Site) {
   if (site.town !== undefined && towns[site.town]?.cell_id === site.cell_id) return towns[site.town].title
-  const town = first.get(site.cell_id)
+  const town = groups.get(site.cell_id)?.[0]
   if (town) return town.title
   const p = center(site.cell_id)
   if (!p) return ''
-  const nearest = towns.reduce((a, b) => (distance(p, a) < distance(p, b) ? a : b))
-  return 'Ориентир — ' + nearest.title
+  return 'Ориентир — ' + nearest(p, towns).title
 }
-export const cities = towns.map((t) => {
-  const key = first.get(t.cell_id) === t ? t.cell_id : siteKey({ cell_id: t.cell_id, town: t.index })
-  return { value: key, label: t.title, region: t.region }
-})
+export const cities = towns.map((t) => ({ value: siteKey(townSite(t)), label: t.title, region: t.region }))
 
 const decimal = '[+-]?\\d{1,3}(?:[.]\\d{1,14})?'
 const pair = new RegExp('^(' + decimal + ')(?:\\s*[,;]\\s*|\\s+)(' + decimal + ')$')

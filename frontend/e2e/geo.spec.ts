@@ -1,4 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
+import geography from '../../docs/dacha-mvp/fixtures/central-russia.json' with { type: 'json' }
+import { cities, siteForPoint, siteKey, siteTitle } from '../src/geo'
 import { api, button, calculate, change, choose, mobileViewport, observe, place, submit } from './garden'
 
 const map = (p: Page) => p.getByRole('dialog', { name: 'Место участка' })
@@ -83,6 +85,54 @@ test('Поиск места • неизвестный пункт не подс�
   await expect(submit(page)).toBeEnabled()
   await expect.poll(log.events).toContain('location_selected')
   expect(JSON.stringify(log.bodies('events'))).not.toContain('Секретное товарищество')
+})
+
+test('Карта • центры всех городов дают тот же район и название, что выбор из списка', () => {
+  expect(cities).toHaveLength(geography.towns.length)
+  for (const [i, [title, , lat, lng]] of geography.towns.entries()) {
+    const site = siteForPoint({ lat: Number(lat), lng: Number(lng) })!
+    expect(siteTitle(site)).toBe(title)
+    expect(siteKey(site)).toBe(cities[i].value)
+  }
+})
+
+test('Карта • Химки и Долгопрудный в одном районе не подменяют друг друга', async ({ page }) => {
+  const log = observe(page)
+  await page.goto('/')
+  await choose(page, 'crop', 'Перец')
+  const point = async (value: string, title: string) => {
+    await coordinates(page).fill(value)
+    await expect(map(page).locator('.geo-summary')).toContainText(title)
+    await apply(page).click()
+    await expect(place(page)).toHaveValue(title)
+    await submit(page).click()
+    await expect(page.locator('#current-place')).toContainText(title)
+  }
+  await button(page, 'На карте').click()
+  await point('55.888657, 37.4303702', 'Химки')
+  await page.reload()
+  await expect(page.locator('#current-place')).toContainText('Химки')
+  const calls = log.forPath('calendar').length
+  expect(new URL(log.forPath('calendar')[0].url()).searchParams.get('cell_id')).toBe('ru_29_50')
+  for (const [value, title] of [
+    ['55.9385999, 37.5101021', 'Долгопрудный'],
+    ['55.888657, 37.4303702', 'Химки'],
+  ]) {
+    await button(page, 'Изменить').click()
+    await button(page, 'На карте').click()
+    await expect(coordinates(page)).toHaveValue('55.90, 37.50')
+    await point(value, title)
+  }
+  expect(log.forPath('calendar')).toHaveLength(calls)
+  expect(log.events()).not.toContain('location_change')
+  const raw = /55\.888657|37\.4303702|55\.9385999|37\.5101021/
+  expect(
+    await page.evaluate(() => JSON.stringify([sessionStorage, localStorage, history.state])),
+  ).not.toMatch(raw)
+  for (const req of log.requests) {
+    expect(decodeURIComponent(req.url())).not.toMatch(raw)
+    if (new URL(req.url()).pathname.startsWith(api)) expect(req.postData() ?? '').not.toMatch(raw)
+  }
 })
 
 test('Карта • поиск, отмена смены места, новая ячейка и восстановление расчёта', async ({ page }) => {
