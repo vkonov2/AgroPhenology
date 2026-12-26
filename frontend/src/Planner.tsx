@@ -113,6 +113,8 @@ export function Planner({ view, catalog, interest, change }: Props) {
   const [renewal, setRenewal] = useState<'ready' | 'waiting' | 'failed'>('ready')
   const resuming = useRef(false)
   const [sheet, open] = useState(false)
+  const [frequentOnly, setFrequentOnly] = useState(false)
+  const seasonTitle = useRef<HTMLHeadingElement>(null)
   const [dayPlan, setDayPlan] = useState(false)
   const wrap = useRef<HTMLDivElement>(null)
   const [preferredWeekday, setPreferredWeekday] = useState<number>()
@@ -178,6 +180,13 @@ export function Planner({ view, catalog, interest, change }: Props) {
   const currentLabel = inPeriod ? periodLabel(currentPart) : pretty(s.date)
   const top = forecast && firstSignal(forecast.weeks)
   const firstDay = top && withinSeason(top, support)?.start
+  const listedWeeks =
+    forecast?.weeks.flatMap((w) => {
+      const part = withinSeason(w, support)
+      return part && (signal(w) || w.level === 'insufficient') ? [{ w, part }] : []
+    }) ?? []
+  const frequentCount = listedWeeks.filter(({ w }) => w.level === 'frequent').length
+  const canFilter = historical && frequentCount > 0 && frequentCount < listedWeeks.length
   const events = [
     ...(!historical && available ? calendar.events : []),
     ...(historical
@@ -307,8 +316,20 @@ export function Planner({ view, catalog, interest, change }: Props) {
       }
     })
   }
+  function showSeason() {
+    open(false)
+    say('')
+    requestAnimationFrame(() => {
+      // The sheet returns focus to the calendar on unmount. Move it on to
+      // the overview without opening a week or recording a second visit.
+      const title = seasonTitle.current
+      title?.focus({ preventScroll: true })
+      title?.closest('section')?.scrollIntoView({ block: 'start', behavior: 'instant' })
+    })
+  }
   function reset(f?: Forecast) {
     setDayPlan(false)
+    setFrequentOnly(false)
     activeId.current = f?.forecast_id
     result(f)
     records({})
@@ -517,6 +538,7 @@ export function Planner({ view, catalog, interest, change }: Props) {
           error={week && failures[week.start]}
           loading={!!week && pending.has(week.start)}
           controls={!small && weekControls}
+          showSeason={showSeason}
           mark={(start) =>
             set((prev) => ({
               ...prev,
@@ -708,7 +730,7 @@ export function Planner({ view, catalog, interest, change }: Props) {
             >
               <div className="section-heading">
                 <div>
-                  <h3>
+                  <h3 ref={seasonTitle} tabIndex={-1}>
                     <List size={19} />
                     Недели сезона
                   </h3>
@@ -755,28 +777,35 @@ export function Planner({ view, catalog, interest, change }: Props) {
                       · {pretty(firstDay)} <ArrowRight size={16} />
                     </button>
                   )}
+                  {canFilter && (
+                    <label className="frequent-filter">
+                      <input
+                        type="checkbox"
+                        checked={frequentOnly}
+                        onChange={(e) => setFrequentOnly(e.target.checked)}
+                      />
+                      Только частые сигналы
+                      <b>{frequentCount}</b>
+                    </label>
+                  )}
                   <div className="links">
-                    {forecast.weeks
-                      .filter((w) => signal(w) || w.level === 'insufficient')
-                      .map((w) => {
-                        const part = withinSeason(w, support)
-                        if (!part) return null
-                        return (
-                          <button
-                            key={w.start}
-                            data-level={w.level}
-                            aria-pressed={!!inPeriod && week === w}
-                            onClick={() => jump(part.start, true)}
-                          >
-                            {periodLabel(part)}
-                            <b>
-                              {w.level === 'insufficient'
-                                ? 'Без оценки'
-                                : w.hits + ' из ' + w.valid + (historical ? ' сезонов' : '')}
-                            </b>
-                          </button>
-                        )
-                      })}
+                    {listedWeeks
+                      .filter(({ w }) => !canFilter || !frequentOnly || w.level === 'frequent')
+                      .map(({ w, part }) => (
+                        <button
+                          key={w.start}
+                          data-level={w.level}
+                          aria-pressed={!!inPeriod && week === w}
+                          onClick={() => jump(part.start, true)}
+                        >
+                          {periodLabel(part)}
+                          <b>
+                            {w.level === 'insufficient'
+                              ? 'Без оценки'
+                              : w.hits + ' из ' + w.valid + (historical ? ' сезонов' : '')}
+                          </b>
+                        </button>
+                      ))}
                   </div>
                 </>
               ) : (

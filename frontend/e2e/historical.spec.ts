@@ -450,6 +450,49 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await expect(details(page)).toContainText('25–30 мая')
     expect(log.forPath('forecast')).toHaveLength(1)
   })
+  for (const width of [360, 1280]) {
+    test('Из недели в сезон и обратно без повторного расчёта · ' + width, async ({ page }) => {
+      await page.setViewportSize({ width, height: 720 })
+      const log = observe(page)
+      await start(page)
+      const f = await result(page)
+      const frequent = f.weeks.filter((w) => w.level === 'frequent')
+      expect(frequent.length).toBeGreaterThan(0)
+      await month(page).selectOption('7')
+      await page.locator('[data-date="2027-07-12"]').click()
+      await button(page, 'Весь сезон').press('Enter')
+      const title = page.getByRole('heading', { name: 'Недели сезона' })
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+      await expect(title).toBeFocused()
+      await expect(title).toBeInViewport({ ratio: 1 })
+      const all = page.locator('.links button')
+      const count = await all.count()
+      expect(count).toBeGreaterThan(frequent.length)
+      const key = page.locator('.season-key')
+      const totals = await key.innerText()
+      const filter = page.getByRole('checkbox', { name: /Только частые сигналы/ })
+      await filter.check()
+      await expect(all).toHaveCount(frequent.length)
+      await expect(page.locator('.links [data-level="frequent"]')).toHaveCount(frequent.length)
+      await expect(page.locator('.season-marks i')).toHaveCount(f.weeks.length)
+      expect(await key.innerText()).toBe(totals)
+      await filter.press('Space')
+      await expect(all).toHaveCount(count)
+      await expect(page.locator('.links')).toContainText('Без оценки')
+      await filter.check()
+      await all.first().click()
+      await expect(details(page)).toContainText('Частый сигнал')
+      await expect
+        .poll(() =>
+          log
+            .bodies('events')
+            .filter((e) => e.name === 'week_open')
+            .map((e) => e.week_start),
+        )
+        .toEqual(['2027-07-12', frequent[0].start])
+      expect(log.forPath('forecast')).toHaveLength(1)
+    })
+  }
   test('Посев и высадка разделены по способам выращивания, каждый срок открывает нужный день', async ({
     page,
   }) => {

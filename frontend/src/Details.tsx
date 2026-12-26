@@ -2,6 +2,7 @@ import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from '
 import {
   ArrowUpRight,
   BookOpen,
+  ChartColumn,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -319,7 +320,7 @@ export function Interest({ context, state }: { context: InterestContext; state: 
     </section>
   )
 }
-function WeekSummary({ w, crop }: { w: Week; crop: string }) {
+function WeekSummary({ w, crop, overview }: { w: Week; crop: string; overview: ReactNode }) {
   const missing = w.level === 'insufficient'
   return (
     <>
@@ -328,6 +329,7 @@ function WeekSummary({ w, crop }: { w: Week; crop: string }) {
           {missing ? <CircleDashed /> : w.level === 'none' ? <Minus /> : <TriangleAlert />}
           {levelText[w.level]}
         </div>
+        {overview}
       </div>
       {!missing && (
         <h3 className="count">
@@ -524,6 +526,7 @@ type Props = {
   error?: string
   mark: (week: string) => void
   controls?: ReactNode
+  showSeason: () => void
   ask: () => void
 }
 export function Details({
@@ -539,6 +542,7 @@ export function Details({
   error,
   ask,
   controls,
+  showSeason,
   mark,
 }: Props) {
   const panel = useRef<HTMLElement>(null)
@@ -570,6 +574,12 @@ export function Details({
   const part = w && withinSeason(w, support)
   const outside = support && !covers(support, date)
   const partial = w && part && (w.start !== part.start || w.end !== part.end)
+  const overview = f?.mode === 'historical' && f.weeks.length > 0 && (
+    <button className="flat all-season" type="button" onClick={showSeason}>
+      <ChartColumn size={17} />
+      Весь сезон
+    </button>
+  )
   return (
     <section
       ref={panel}
@@ -616,7 +626,7 @@ export function Details({
                 <DemoSeasonHistory key={w.start} w={w} />
               ) : (
                 <div key={w.start} className="week-summary">
-                  <WeekSummary w={w} crop={f.crop_id} />
+                  <WeekSummary w={w} crop={f.crop_id} overview={overview} />
                 </div>
               )}
             </>
@@ -625,6 +635,7 @@ export function Details({
               {f.mode === 'historical' ? 'Вне периода расчёта' : 'Для этого периода риск не рассчитывался'}
             </p>
           )}
+          {(outside || !w) && overview}
         </div>
       )}
       {f && info && issue && !outside && (

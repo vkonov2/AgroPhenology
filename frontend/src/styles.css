@@ -2257,7 +2257,9 @@ figcaption {
   height: 38px;
   /* The header's sprout fills the circle until the opaque crop plate is ready. */
   background-image: url('/botanical.webp'), url('/sprout.svg');
-  background-size: 300% 200%, 62%;
+  background-size:
+    300% 200%,
+    62%;
   background-repeat: no-repeat;
   vertical-align: middle;
 }
@@ -3005,15 +3007,18 @@ input::placeholder {
 .band-years .absent {
   border-style: dashed;
 }
-.band.frequent {
+.band.frequent,
+.jump-list .links button[data-level='frequent'] {
   background: linear-gradient(108deg, #ffdf92, #ffeebe);
   color: #6a3e00;
 }
-.band.recurring {
+.band.recurring,
+.jump-list .links button[data-level='recurring'] {
   background: linear-gradient(110deg, #ffebbd, #fff4d6);
   color: #744709;
 }
-.band.rare {
+.band.rare,
+.jump-list .links button[data-level='rare'] {
   background: linear-gradient(110deg, #fff1d7, #fdf7eb);
   color: #784906;
 }
@@ -3544,16 +3549,19 @@ input::placeholder {
   border-color: #5087a7;
 }
 .evening .band.frequent,
+.evening .jump-list .links button[data-level='frequent'],
 .evening .level.frequent {
   background: linear-gradient(103deg, #78481c, #664827);
   color: #ffe29e;
 }
 .evening .band.recurring,
+.evening .jump-list .links button[data-level='recurring'],
 .evening .level.recurring {
   background: linear-gradient(103deg, #5b4424, #503e2e);
   color: #ffe19f;
 }
 .evening .band.rare,
+.evening .jump-list .links button[data-level='rare'],
 .evening .level.rare {
   background: #423d32;
   color: #ffdfb4;
@@ -4090,6 +4098,15 @@ input::placeholder {
 .frequency .level {
   margin: 0;
 }
+.week-summary .frequency {
+  flex-wrap: wrap;
+}
+.details .all-season {
+  padding: 5px 3px;
+  min-height: 44px;
+  font-size: 13px;
+  gap: 5px;
+}
 .read-signal {
   padding: 6px;
   min-height: 34px;
@@ -4329,6 +4346,36 @@ input::placeholder {
 .jump-list .links button[aria-pressed='true'] {
   box-shadow: inset 0 0 0 1px currentColor;
 }
+.jump-list {
+  scroll-margin-top: 105px;
+}
+.frequent-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-weight: 580;
+  font-size: 14px;
+  color: var(--forest);
+  margin-top: 6px;
+  cursor: pointer;
+}
+.frequent-filter input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--green);
+  cursor: pointer;
+}
+.frequent-filter b {
+  background: var(--tile);
+  padding: 2px 7px;
+  border-radius: 12px;
+  font-size: 13px;
+}
+.frequent-filter + .links {
+  margin-top: 3px;
+}
 .season-note {
   font-size: 13px;
   color: var(--muted);
@@ -4376,6 +4423,11 @@ input::placeholder {
     justify-content: space-between;
     gap: 5px;
   }
+  .season-key:has(> span:nth-child(4)) {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+  }
   .season-key span i[data-mark] {
     width: 7px;
   }
@@ -4412,6 +4464,9 @@ input::placeholder {
 
 /* Keep the demo label with the result after the grid has left the viewport. */
 @media (max-width: 959px) {
+  .jump-list {
+    scroll-margin-top: 0;
+  }
   .jump-list .section-heading {
     position: sticky;
     flex-wrap: wrap;
@@ -4437,7 +4492,7 @@ input::placeholder {
   .section-heading .flat {
     min-height: 44px;
   }
-  .jump-list :is(button, .empty-season) {
+  .jump-list :is(button, input, .empty-season) {
     scroll-margin-top: var(--summary-clearance, 80px);
     scroll-margin-bottom: 6px;
   }
