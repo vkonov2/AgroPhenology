@@ -1796,7 +1796,9 @@ figcaption {
   isolation: isolate;
   container: answer / inline-size;
   scroll-margin-block: 10px;
-  overflow: hidden;
+  /* The ornamental lines extend below the card. Only the page should
+     scroll when a browser brings the answer button into view. */
+  overflow: clip;
   background: linear-gradient(130deg, #e8f3df, #f8fbef);
 }
 .interest:before {

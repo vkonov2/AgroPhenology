@@ -138,6 +138,23 @@ if (process.env.DACHA_HISTORICAL === '1') {
         await visibleFocus(later)
       })
 
+      test('При прокрутке к кнопке вопрос и подтверждение остаются внутри карточки', async ({ page }) => {
+        const answer = button(page, 'Хочу попробовать в сезоне')
+        const card = page.locator('.interest')
+        const checkTitle = async () => {
+          const top = await card.evaluate((box) => {
+            const title = box.querySelector('h3')!
+            return title.getBoundingClientRect().top - box.getBoundingClientRect().top
+          })
+          expect(top).toBeGreaterThan(0)
+        }
+        await answer.evaluate((b) => b.scrollIntoView({ block: 'center', behavior: 'instant' }))
+        await checkTitle()
+        await answer.click()
+        await expect(button(page, 'Изменить ответ')).toBeVisible()
+        await checkTitle()
+      })
+
       test('Цветок раскрывается один раз после сохранения ответа', async ({ page }) => {
         await page.emulateMedia({ reducedMotion: 'no-preference' })
         const opens: string[] = []
