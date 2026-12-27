@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Locator } from '@playwright/test'
 import {
   api,
   button,
@@ -10,6 +10,7 @@ import {
   expectMonth,
   observe,
   place,
+  start,
   submit,
 } from './garden'
 
@@ -113,6 +114,90 @@ test('Назад и вперёд открывают именно свой кал
 })
 
 if (process.env.DACHA_HISTORICAL === '1') {
+  async function visibleFocus(control: Locator) {
+    await expect(control).toBeFocused()
+    await expect(control).toBeInViewport({ ratio: 1 })
+    expect(await control.evaluate((node) => node.matches(':focus-visible'))).toBe(true)
+  }
+
+  for (const width of [360, 1440]) {
+    test.describe('Вопрос о сезоне с клавиатуры · ' + width, () => {
+      test.beforeEach(async ({ page }) => {
+        await page.setViewportSize({ width, height: width === 360 ? 640 : 900 })
+        await start(page)
+        await calculate(page).press('Enter')
+        await page.locator('.interest').scrollIntoViewIfNeeded()
+      })
+
+      test('Подтверждение и возврат к выбранному ответу', async ({ page }) => {
+        const later = button(page, 'Пока нет')
+        await later.press('Enter')
+        await visibleFocus(button(page, 'Изменить ответ'))
+        await page.keyboard.press('Enter')
+        await visibleFocus(later)
+      })
+
+      test('Ошибка, повтор и подтверждение', async ({ page }) => {
+        await page.route('**' + api + 'interest', (route) => route.abort('timedout'), { times: 1 })
+        await button(page, 'Хочу попробовать в сезоне').press('Enter')
+        await visibleFocus(button(page, 'Повторить'))
+        await page.keyboard.press('Enter')
+        await visibleFocus(button(page, 'Изменить ответ'))
+      })
+
+      test('Индикатор сохраняет место ответа, повтор полностью виден после сбоя', async ({ page }) => {
+        let resume!: () => void
+        const paused = new Promise<void>((resolve) => {
+          resume = resolve
+        })
+        await page.route('**' + api + 'interest', async (route) => {
+          await paused
+          await route.abort()
+        })
+        const later = button(page, 'Пока нет')
+        await page.evaluate(() => document.fonts.ready)
+        const layout = () => later.evaluate((el) => {
+          const button = el as HTMLButtonElement
+          return [button.offsetLeft, button.offsetTop, button.offsetWidth, button.offsetHeight]
+        })
+        const initial = await layout()
+        try {
+          await later.click()
+          await expect(later).toBeDisabled()
+          await expect(later.locator('.spin')).toBeVisible()
+          expect(await layout()).toEqual(initial)
+        } finally {
+          resume()
+        }
+        await expect(page.locator('.interest .failure')).toBeInViewport({ ratio: 1 })
+        await expect(button(page, 'Повторить')).toBeInViewport({ ratio: 1 })
+      })
+
+      test('Запоздалый ответ не забирает фокус из календаря', async ({ page }) => {
+        let resume!: () => void
+        const paused = new Promise<void>((resolve) => {
+          resume = resolve
+        })
+        await page.route('**' + api + 'interest', async (route) => {
+          await paused
+          await route.continue()
+        })
+        const sent = page.waitForRequest('**' + api + 'interest')
+        const outside = button(page, 'Изменить')
+        try {
+          await button(page, 'Пока нет').press('Enter')
+          await sent
+          await outside.focus()
+          await expect(outside).toBeFocused()
+        } finally {
+          resume()
+        }
+        await expect(button(page, 'Изменить ответ')).toBeVisible()
+        await expect(outside).toBeFocused()
+      })
+    })
+  }
+
   const countActions = (log: ReturnType<typeof observe>, name: string) => {
     // Невручённая запись при уходе со страницы повторяется с прежним ID.
     const actions = log.bodies('events').filter((event) => event.name === name)

@@ -314,12 +314,54 @@ export function Interest({ context, state }: { context: InterestContext; state: 
     () => impression('interest_view', context),
   )
   const busy = !!pending
+  const card = useRef<HTMLElement>(null)
+  // Only an action in this mounted card can request a focus change. A receipt
+  // restored on reload, from another tab or after a resize must stay passive.
+  const follow = useRef<'keyboard' | 'pointer' | null>(null)
+  useLayoutEffect(() => {
+    const region = card.current
+    if (!follow.current || !region) return
+    if (busy) {
+      // Disabling the submitter can leave focus on the document. Watch for
+      // intervening navigation, including scrolling without focusing a control.
+      const cancel = () => {
+        follow.current = null
+      }
+      const controller = new AbortController()
+      for (const type of ['focusin', 'pointerdown', 'touchmove', 'wheel', 'keydown']) {
+        window.addEventListener(type, cancel, { capture: true, passive: true, signal: controller.signal })
+      }
+      return () => controller.abort()
+    }
+    // Firefox can lose the keyboard indication when the previous button
+    // was disabled during a save. Other engines use their native heuristics.
+    const options = { preventScroll: true, focusVisible: follow.current === 'keyboard' }
+    follow.current = null
+    if (document.querySelector('dialog[open]')) return
+    const target = region.querySelector<HTMLButtonElement>(
+      error ? '.failure button' : showReceipt ? '.edit-interest' : '[data-choice="' + choice + '"]',
+    )
+    if (!target) return
+    target.focus(options)
+    const outcome = target.closest('.failure') ?? region
+    const room = (window.visualViewport?.height ?? innerHeight) - 24
+    const reveal = outcome.clientHeight < room ? outcome : target
+    reveal.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+  }, [busy, choice, error, showReceipt])
   function respond(value: Choice, retry = false) {
     edit(false)
     void state.respond(context, value, retry)
   }
   return (
-    <section className="interest card" aria-live="polite">
+    <section
+      ref={card}
+      className="interest card"
+      aria-live="polite"
+      onClickCapture={(event) => {
+        if (!busy && (event.target as Element).closest('button'))
+          follow.current = event.detail === 0 ? 'keyboard' : 'pointer'
+      }}
+    >
       {showReceipt ? (
         <>
           <h3>
@@ -328,7 +370,7 @@ export function Interest({ context, state }: { context: InterestContext; state: 
           </h3>
           <p>{choice === 'interested' ? 'Хочу попробовать в сезоне' : 'Пока нет'}</p>
           {state.conflict && <p>Показан более новый ответ из другой вкладки. Его можно изменить.</p>}
-          <button className="flat" onClick={() => edit(true)}>
+          <button className="flat edit-interest" onClick={() => edit(true)}>
             Изменить ответ
           </button>
         </>
@@ -337,11 +379,17 @@ export function Interest({ context, state }: { context: InterestContext; state: 
           <div ref={questionRef}>
             <h3>Хотите попробовать сервис в сезоне 2027 года?</h3>
             <div className="interest-buttons">
-              <button disabled={busy} onClick={() => respond('interested')} className="secondary">
+              <button
+                data-choice="interested"
+                disabled={busy}
+                onClick={() => respond('interested')}
+                className="secondary"
+              >
                 {busy && attempt === 'interested' ? <Busy /> : <Leaf size={17} />}Хочу попробовать в сезоне
               </button>
-              <button disabled={busy} className="flat" onClick={() => respond('later')}>
-                {busy && attempt === 'later' && <Busy />}Пока нет
+              <button data-choice="later" disabled={busy} className="flat" onClick={() => respond('later')}>
+                {busy && attempt === 'later' && <Busy />}
+                <span>Пока нет</span>
               </button>
             </div>
           </div>

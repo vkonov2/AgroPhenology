@@ -1712,6 +1712,7 @@ figcaption {
 .interest {
   position: relative;
   isolation: isolate;
+  scroll-margin-block: 10px;
   overflow: hidden;
   background: linear-gradient(130deg, #e8f3df, #f8fbef);
 }
@@ -1738,6 +1739,24 @@ figcaption {
   font-size: 13px;
   padding: 10px;
   min-height: 42px;
+}
+.interest .failure {
+  scroll-margin-block: 10px;
+}
+.interest-buttons .secondary .spin {
+  width: 17px;
+  height: 17px;
+}
+.interest-buttons .flat {
+  position: relative;
+}
+.interest-buttons .flat .spin {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+}
+.interest-buttons .flat .spin + span {
+  opacity: 0;
 }
 .jump-list .flat {
   padding: 6px;
