@@ -834,7 +834,7 @@ export function Grid({
                   </span>{' '}
                   <span className="band-gap" />
                   {!isMissing && (
-                    <>
+                    <span className="band-count">
                       <span className="band-years" aria-hidden>
                         {[2022, 2023, 2024, 2025, 2026]
                           .filter((y) => !historical || !week.missing_years.includes(y))
@@ -855,7 +855,7 @@ export function Grid({
                         {week.hits} из {week.valid}
                         {historical && ' сезонов'}
                       </b>
-                    </>
+                    </span>
                   )}
                   {!partial && <span className="sr">, {periodLabel(part)}</span>}
                   <ChevronRight className="end-arrow" />

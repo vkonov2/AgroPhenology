@@ -876,6 +876,7 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await page.setViewportSize({ width: 390, height: 844 })
     await start(page)
     await result(page)
+    await expect(page.locator('.band-years').first()).toBeVisible()
     await goMonth(page, 8)
     await expect(chosen).toHaveAttribute('data-date', '2027-08-01')
     const bridge = page.locator('.week[data-active] .week-bridge[aria-hidden=true]')
@@ -2154,6 +2155,13 @@ if (process.env.DACHA_HISTORICAL === '1') {
           [667, 375],
         ]) {
           await page.setViewportSize({ width, height })
+          await goMonth(page, 7)
+          await expect(page.locator('.band-count').first()).toBeVisible()
+          expect(
+            await page.locator('.band').evaluateAll((bands) =>
+              bands.filter((band) => band.scrollWidth > band.clientWidth + 1).map((band) => band.textContent),
+            ),
+          ).toEqual([])
           await trigger.press('Enter')
           const names = page.locator('.month-tiles strong:visible')
           await expect(names).toHaveCount(12)
@@ -2212,8 +2220,11 @@ if (process.env.DACHA_HISTORICAL === '1') {
         if (!index) await choose(page, 'place', 'Истра')
         await submit(page).click()
         await expect(page.locator('.pair h1')).toHaveText(c.title)
+        let forecast: Forecast | undefined
         if (c.forecast_available) {
+          const response = page.waitForResponse((r) => new URL(r.url()).pathname === api + 'forecast')
           await calculate(page).click()
+          forecast = await (await response).json()
           await expect(page.locator('.jump-list')).toBeVisible()
         }
         for (let n = 1; n <= 12; n++) {
@@ -2231,9 +2242,22 @@ if (process.env.DACHA_HISTORICAL === '1') {
             signal: !!el.querySelector('.band.frequent,.band.recurring,.band.rare'),
             missing: !!el.querySelector('.band.insufficient'),
             available: !!el.querySelector('.band'),
+            bands: [...el.querySelectorAll('.band')].map((band) => ({
+              start: band.getAttribute('data-week'),
+              count: band.querySelectorAll('.band-years i').length,
+              hits: band.querySelectorAll('.band-years .yes').length,
+              fits: band.scrollWidth <= band.clientWidth + 1,
+            })),
           }))
           const label = c.title + ' ' + n
           expect(rendered.days, label).toBe(new Date(2027, n, 0).getDate())
+          for (const band of rendered.bands) {
+            const week = forecast!.weeks.find((w) => w.start === band.start)!
+            const missing = week.level === 'insufficient'
+            expect(band.fits, label).toBe(true)
+            expect(band.count, label).toBe(missing ? 0 : week.valid)
+            expect(band.hits, label).toBe(missing ? 0 : week.hits)
+          }
           expect(year.marks, label).toEqual(rendered.marks)
           const weather = !c.forecast_available
             ? ''

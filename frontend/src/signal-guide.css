@@ -208,33 +208,114 @@
 
 /* The repeating leaf motif connects a week to its detail card. Only the seasons
    included in the denominator have a mark on the calendar. */
+.band-count {
+  display: contents;
+}
+.detailed-calendar .week {
+  container: week-row / inline-size;
+  font-size: 13px;
+}
+.detailed-calendar .band-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.detailed-calendar .band-count {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+}
 .detailed-calendar .band-years {
+  display: inline-flex;
+  flex: none;
   gap: 4px;
+  align-items: center;
 }
 .detailed-calendar .band-years i {
   position: relative;
-  width: 10px;
-  height: 11px;
+  width: 12px;
+  height: 13px;
   border-radius: 95% 2px 95% 2px;
-  opacity: 0.73;
+  opacity: 0.7;
 }
 .detailed-calendar .band-years i.yes {
   opacity: 1;
+  background: #ffbb46;
+  border-color: #935011;
+  color: #935011;
+}
+.evening .detailed-calendar .band-years i.yes {
+  background: #ffc971;
+  border-color: #ffe2aa;
+  color: #834114;
 }
 .detailed-calendar .band-years .yes::after {
   content: '';
   position: absolute;
   height: 1px;
-  width: 8px;
-  background: var(--surface);
+  width: 82%;
+  background: currentColor;
   transform: rotate(-48deg);
-  bottom: 3px;
-  left: -1px;
+  bottom: 25%;
+  left: -8%;
 }
-.app .detailed-calendar .week .band:not(.none, .insufficient) .end-arrow {
+.app .detailed-calendar .week .band .end-arrow {
   border-radius: 50%;
   color: inherit;
   background-color: color-mix(in srgb, currentColor 9%, transparent);
+}
+@container week-row (width > 415px) {
+  .detailed-calendar .week .band .end-arrow {
+    width: 20px;
+    height: 20px;
+    padding: 2px;
+  }
+}
+@container week-row (width <= 415px) {
+  .detailed-calendar .band-count {
+    flex-direction: column-reverse;
+    line-height: 1.1;
+    gap: 2px;
+  }
+  .detailed-calendar .band-years {
+    gap: 5px;
+  }
+  .detailed-calendar .band-years i {
+    width: 9px;
+    height: 8px;
+  }
+  .detailed-calendar .week .band {
+    padding-block: 3px;
+  }
+}
+/* A browser minimum font size can leave no room for the longest label
+   next to a count. Keep the action on the right, move the count below. */
+@container week-row (width < 32ch) or (width < 19em) {
+  .detailed-calendar .week .band {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    row-gap: 2px;
+    padding-block: 5px;
+  }
+  .detailed-calendar .band-gap {
+    display: none;
+  }
+  .detailed-calendar .band-count {
+    grid-column: 2;
+    flex-flow: row wrap;
+    gap: 4px 8px;
+  }
+  .detailed-calendar .band-count b {
+    padding: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .detailed-calendar .band-years {
+    order: 1;
+  }
+  .detailed-calendar .band:has(.band-count) .end-arrow {
+    grid-area: 1 / 3 / span 2;
+  }
 }
 .detailed-calendar .week .band[aria-pressed='true']:not(.none, .insufficient) {
   box-shadow:

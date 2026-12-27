@@ -1164,6 +1164,10 @@ aside :is(.period-title, .plan-title h3):focus-visible {
   letter-spacing: inherit;
   border-radius: 12px;
 }
+/* The sticky crop and place line can sit directly below the month. */
+.pick-period:focus-visible {
+  outline-offset: -3px;
+}
 .pick-month:has(.pick-period):focus-within {
   outline: none;
 }
