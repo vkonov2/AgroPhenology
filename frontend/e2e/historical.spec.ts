@@ -371,6 +371,39 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await checkRange('observation', 30, 1, 15)
   })
 
+  test('Срок из сводки подсвечивает оба месяца и дни открытого месяца без перехода', async ({
+    page,
+    browserName,
+  }) => {
+    await start(page, 'Огурец')
+    await goMonth(page, 4)
+    const buttons = page.locator('.season-item.planting button')
+    const months = page.locator('.year-rail button[data-period="planting"]')
+    const days = page.locator('.day[data-period="planting"]')
+    const selected = page.locator('.day[aria-pressed=true]')
+    const before = await selected.getAttribute('data-date')
+    const check = async () => {
+      await expect(months).toHaveText(['Апр', 'Май'])
+      await expect(days).toHaveCount(6)
+      await expect(days.first()).toHaveAttribute('data-date', '2027-04-25')
+      await expect(days.last()).toHaveAttribute('data-date', '2027-04-30')
+      await expect(selected).toHaveAttribute('data-date', before!)
+    }
+    await buttons.first().hover()
+    await check()
+    await page.mouse.move(0, 0)
+    await expect(months).toHaveCount(0)
+    await expect(days).toHaveCount(0)
+    const tab = browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab'
+    await buttons.nth(1).press('Shift+' + tab)
+    await expect(buttons.first()).toBeFocused()
+    await check()
+    await page.locator('.layer-list label.planting').click()
+    await buttons.first().hover()
+    await expect(months).toHaveCount(0)
+    await expect(days).toHaveCount(0)
+  })
+
   test('В плане подсвечивается только срок выбранной работы, сам день не меняется', async ({ page, browserName }) => {
     await start(page)
     const tab = browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab'
@@ -1176,6 +1209,14 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await day('06-03').press('Enter')
     const plan = page.locator('dialog .reference')
     await expect(plan).toContainText('через рассаду или сразу в грунт')
+    const art = plan.locator('.reference-planting .planting-art[aria-hidden="true"]')
+    await expect(art).toHaveCount(2)
+    const seed = art.locator('.falling-seed').first()
+    await expect(seed).toHaveCSS('animation-name', 'none')
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await expect(seed).toHaveCSS('animation-name', 'sow-seed')
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await expect(seed).toHaveCSS('animation-name', 'none')
     await plan.getByRole('button', { name: 'Уход и подкормки' }).click()
     await expect(plan).toContainText('от даты высадки на вашем участке')
     await expect(plan).toContainText('Через 10 дней после высадки')
