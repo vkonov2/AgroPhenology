@@ -191,3 +191,77 @@ dialog .fields:has(.choose-hint) .go {
   height: 100%;
   display: block;
 }
+
+/* The same two pictograms always accompany the full text, also in search results. */
+.picker-popup [role='option'] small[data-forecast] {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 17px;
+}
+.picker-popup [role='option'] small[data-forecast='true'] {
+  color: var(--green);
+}
+.picker .picker-popup small[data-forecast] > svg {
+  color: inherit;
+  margin: 0;
+  width: 14px;
+  height: 14px;
+}
+.picker .picker-popup [role='option'] > .botanical {
+  position: relative;
+  isolation: isolate;
+  filter: none;
+  transition: transform 230ms var(--spring);
+}
+.picker-popup [role='option'] .botanical::before {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  z-index: -1;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--green) 12%, transparent);
+}
+.picker-popup [role='option']:has(.botanical) {
+  position: relative;
+  padding-block: 6px;
+  gap: 12px;
+}
+.picker-popup [role='option'] + [role='option']:has(.botanical)::before {
+  content: '';
+  position: absolute;
+  inset: 0 11px auto 55px;
+  border-top: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
+  pointer-events: none;
+}
+.picker-popup ul:has(.botanical) {
+  container: crop-list / inline-size;
+}
+@container crop-list (width < 265px) {
+  .picker .picker-popup small[data-forecast] > svg {
+    display: none;
+  }
+  .picker-popup [role='option']:has(.botanical) {
+    padding-inline: 5px;
+    gap: 8px;
+  }
+}
+.picker-popup [role='option'][aria-selected='true'] {
+  background-image: linear-gradient(110deg, color-mix(in srgb, var(--green) 10%, transparent), transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app:not(.paused) .picker-popup .highlight .botanical {
+    transform: rotate(-6deg) scale(1.09);
+  }
+  .app:not(.paused) .picker-popup .highlight > .lucide-map-pin {
+    animation: pin-drop 300ms var(--spring);
+  }
+}
+@keyframes pin-drop {
+  from {
+    transform: translateY(-4px);
+  }
+  65% {
+    transform: translateY(1px);
+  }
+}

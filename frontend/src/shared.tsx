@@ -14,6 +14,7 @@ import {
   RotateCw,
   BookOpen,
   CalendarDays,
+  CloudSun,
   Sprout,
   Search,
 } from 'lucide-react'
@@ -259,7 +260,7 @@ export function Failure({ message, retry }: { message: string; retry: () => void
   )
 }
 
-type Option = { value: string; label: string; aliases?: string[]; description?: string }
+type Option = { value: string; label: string; aliases?: string[]; description?: string; forecast?: boolean }
 
 const normalize = (text: string) =>
   text
@@ -598,7 +599,13 @@ function Picker({
                   {place ? <MapPin size={18} aria-hidden /> : <Botanical cropId={item.value} />}
                   <span>
                     {item.label}
-                    {item.description && <small>{item.description}</small>}
+                    {item.description && (
+                      <small data-forecast={item.forecast}>
+                        {item.forecast === true && <CloudSun aria-hidden />}
+                        {item.forecast === false && <CalendarDays aria-hidden />}
+                        {item.description}
+                      </small>
+                    )}
                   </span>
                   {item.value === value && <Check size={18} />}
                 </li>
@@ -795,6 +802,7 @@ export function PairForm({
           items={crops.map((c) => ({
             value: c.crop_id,
             label: c.title,
+            forecast: c.forecast_available,
             description: c.forecast_available ? 'Календарь и расчёт по погоде' : 'Календарь',
             aliases: c.aliases,
           }))}
