@@ -31,6 +31,11 @@ export type Issue = {
   type: 'disease' | 'pest' | 'disorder'
   condition?: string
 }
+export type SubstanceEntry = {
+  name: string
+  kind: 'substance' | 'organism'
+  issue_ids: string[]
+}
 export type Product = {
   product_id: string
   title: string

@@ -1,0 +1,71 @@
+.substance-guide {
+  margin-top: 15px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+  scroll-margin-bottom: max(10px, env(safe-area-inset-bottom));
+}
+.substance-guide .disclosure {
+  min-height: 44px;
+  padding: 8px 0;
+  text-align: left;
+  border-radius: 9px;
+}
+.substance-guide-body {
+  padding-top: 8px;
+}
+.substance-guide-body p {
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+.substance-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.substance-filters button {
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--tile);
+  font-size: 14px;
+  font-weight: 600;
+}
+.substance-filters button:hover {
+  border-color: var(--green);
+}
+.substance-filters button[aria-pressed='true'] {
+  background: var(--green);
+  border-color: var(--green);
+  color: var(--surface);
+}
+.substance-results {
+  display: grid;
+  gap: 14px;
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--surface), var(--green) 6%);
+}
+.substance-results h4 {
+  color: var(--green);
+  margin-bottom: 4px;
+}
+.substance-results ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  margin: 6px 0 0;
+  padding-left: 16px;
+}
+.substance-results li::marker {
+  color: var(--green);
+}
+@media (min-width: 960px) and (min-height: 286px) and (max-height: 519px) {
+  .planner .substance-guide {
+    scroll-margin-top: 105px;
+  }
+}

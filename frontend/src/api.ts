@@ -6,7 +6,14 @@ import {
   visitKey,
   type InterestContext,
 } from './analytics'
-import type { Availability, CalendarLayer, Issue, IssueDetails, ReviewedAdvice } from './catalog'
+import type {
+  Availability,
+  CalendarLayer,
+  Issue,
+  IssueDetails,
+  ReviewedAdvice,
+  SubstanceEntry,
+} from './catalog'
 export { newRequestId }
 import { archives } from './archives'
 
@@ -45,6 +52,7 @@ export type Calendar = {
   content_version: string
   layers: CalendarLayer[]
   issues: Issue[]
+  substance_guide?: SubstanceEntry[]
   availability: Availability[]
 }
 export function calendarFields(c: Calendar) {

@@ -1,6 +1,7 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal, flushSync } from 'react-dom'
 import {
+  BookOpen,
   CalendarDays,
   ChevronDown,
   ChevronRight,
@@ -13,7 +14,7 @@ import {
   Sprout,
 } from 'lucide-react'
 import { type Calendar, type Crop, type Forecast, calendarFields } from './api'
-import { type CalendarLayer, type LayerKind } from './catalog'
+import { type CalendarLayer, type LayerKind, type SubstanceEntry } from './catalog'
 import { track } from './analytics'
 import {
   covers,
@@ -32,6 +33,7 @@ import { Materials } from './Materials'
 import { SeasonArt } from './SeasonArt'
 import { canAnimate } from './shared'
 import './care.css'
+import './substance-guide.css'
 
 export const groups = {
   planting: { label: 'Посев и посадка', short: 'Посадка', Icon: Sprout },
@@ -275,21 +277,8 @@ function PeriodRows({
   )
 }
 
-function Care({
-  rows,
-  calendar,
-  selected,
-  jump,
-}: {
-  rows: CalendarLayer[]
-  calendar: Calendar
-  selected?: string
-  jump?: Jump
-}) {
-  const [open, setOpen] = useState(false)
+function useExpandedPanel(open: boolean) {
   const section = useRef<HTMLDivElement>(null)
-  const detailed = rows.some((row) => row.guidance || row.nutrients?.length)
-  const relative = rows.some((row) => row.condition?.startsWith('Через '))
   useLayoutEffect(() => {
     const panel = section.current
     if (!open || !panel) return
@@ -306,6 +295,24 @@ function Care({
       behavior: canAnimate() ? 'smooth' : 'instant',
     })
   }, [open])
+  return section
+}
+
+function Care({
+  rows,
+  calendar,
+  selected,
+  jump,
+}: {
+  rows: CalendarLayer[]
+  calendar: Calendar
+  selected?: string
+  jump?: Jump
+}) {
+  const [open, setOpen] = useState(false)
+  const section = useExpandedPanel(open)
+  const detailed = rows.some((row) => row.guidance || row.nutrients?.length)
+  const relative = rows.some((row) => row.condition?.startsWith('Через '))
   return (
     <div className="care-info" ref={section}>
       <button
@@ -333,6 +340,74 @@ function Care({
           <PeriodRows rows={rows} jump={jump} selected={detailed ? selected : undefined} />
         </>
       )}
+    </div>
+  )
+}
+
+function SubstanceGuide({ entries, issues }: { entries: SubstanceEntry[]; issues: Calendar['issues'] }) {
+  const [open, setOpen] = useState(false)
+  const [filter, setFilter] = useState('')
+  const panel = useExpandedPanel(open)
+  const id = useId()
+  // Only an explicit link in the guide makes an entry eligible for a problem filter.
+  const linked = issues.filter((issue) => entries.some((item) => item.issue_ids.includes(issue.issue_id)))
+  const items = entries
+    .filter((entry) => !filter || entry.issue_ids.includes(filter))
+    .sort((a, b) => a.name.localeCompare(b.name, 'ru'))
+  return (
+    <div className="substance-guide" ref={panel}>
+      <button
+        className="disclosure"
+        type="button"
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setOpen(!open)}
+      >
+        <BookOpen size={17} />
+        Действующие вещества
+        <ChevronDown size={16} />
+      </button>
+      <div id={id} className="substance-guide-body" hidden={!open}>
+        {open && (
+          <>
+            <p>
+              Справочник по культуре на весь сезон. Список не означает, что пора проводить обработку или что
+              средства можно смешивать. Проверьте в инструкции, указаны ли ваша культура и проблема.
+            </p>
+            {linked.length > 0 && (
+              <div className="substance-filters" role="group" aria-label="Выберите проблему">
+                {[{ issue_id: '', title: 'Все' }, ...linked].map(({ issue_id, title }) => (
+                  <button
+                    key={issue_id}
+                    type="button"
+                    aria-pressed={filter === issue_id}
+                    onClick={() => setFilter(issue_id)}
+                  >
+                    {title}
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className="substance-results" aria-live="polite" aria-atomic="true">
+              {(['substance', 'organism'] as const).map((kind) => {
+                const names = items.filter((item) => item.kind === kind)
+                if (!names.length) return null
+                return (
+                  <div key={kind}>
+                    <h4>{kind === 'organism' ? 'Микроорганизмы' : 'Вещества'}</h4>
+                    {kind === 'organism' && <p>Указаны виды без уточнения штаммов.</p>}
+                    <ul>
+                      {names.map(({ name }) => (
+                        <li key={name}>{name}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )
+              })}
+            </div>
+          </>
+        )}
+      </div>
     </div>
   )
 }
@@ -696,6 +771,9 @@ export function ReferencePlan({
             ))}
           </ul>
         </div>
+      )}
+      {calendar.mode === 'historical' && !!calendar.substance_guide?.length && (
+        <SubstanceGuide key={calendar.crop_id} entries={calendar.substance_guide} issues={calendar.issues} />
       )}
       {!dayOnly && calendar.mode === 'historical' && typeof window.print === 'function' && (
         <button type="button" className="flat print-plan" onClick={() => window.print()}>
