@@ -783,6 +783,28 @@ export function Details({
   mark,
 }: Props) {
   const panel = useRef<HTMLElement>(null)
+  const journal = f?.mode === 'historical' && !!controls
+  useLayoutEffect(() => {
+    const card = panel.current
+    const heading = card?.querySelector<HTMLElement>('.week-heading')
+    const side = card?.closest('aside')
+    if (!journal || !card || !side || !heading) return
+    const size = () => {
+      // Leave most of a short panel for its text, including at larger font sizes.
+      const height = heading.offsetHeight
+      card.toggleAttribute('data-pin-week', height * 3 <= side.clientHeight)
+      card.style.setProperty('--week-clearance', height + 6 + 'px')
+    }
+    size()
+    const observer = new ResizeObserver(size)
+    observer.observe(heading, { box: 'border-box' })
+    observer.observe(side)
+    return () => {
+      observer.disconnect()
+      card.removeAttribute('data-pin-week')
+      card.style.removeProperty('--week-clearance')
+    }
+  }, [journal])
   const offerRef = useExposure<HTMLButtonElement>(
     f && w && signal(w) && !advice && !error && !loading ? f.forecast_id + w.start : undefined,
     () => {
@@ -836,6 +858,7 @@ export function Details({
       data-testid="details"
       className="card details"
       data-level={outside ? undefined : w?.level}
+      data-journal={journal || undefined}
       aria-label="Выбранный день и неделя"
     >
       {f?.mode !== 'historical' && (
@@ -857,6 +880,18 @@ export function Details({
       {f && (
         <div className="diagnosis">
           <div className="week-heading">
+            {journal && (
+              <svg className="journal-binding" viewBox="0 0 44 18" aria-hidden fill="none">
+                {[0, 24].map((x) => (
+                  <g key={x} transform={`translate(${x})`} strokeLinecap="round">
+                    <circle cx="12" cy="12" r="5" fill="#2e392d" stroke="#f5e7b8" />
+                    <path d="M3 4C5 0 13 0 12 12" stroke="#724221" strokeWidth="4" />
+                    <path d="M3 4C5 0 13 0 12 11" stroke="#dda256" strokeWidth="2.7" />
+                    <path d="M4 3Q10-1 11 8" stroke="#fff1ae" strokeWidth="1.25" />
+                  </g>
+                ))}
+              </svg>
+            )}
             <div className={place ? 'week-context' : undefined}>
               <h2
                 className="period-title"

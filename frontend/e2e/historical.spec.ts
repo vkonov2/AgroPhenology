@@ -1684,6 +1684,47 @@ if (process.env.DACHA_HISTORICAL === '1') {
     )
   }
 
+  test('Недельная карточка • пролистывание после расчёта не сдвигает стрелку', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await start(page)
+    await result(page)
+    const next = button(page, 'Следующая неделя')
+    const date = details(page).locator('.period-title')
+    const box = (await next.boundingBox())!
+    for (let step = 0; step < 4; step++) {
+      const previous = await date.innerText()
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+      await expect(date).not.toHaveText(previous)
+      expect(Math.abs((await next.boundingBox())!.y - box.y)).toBeLessThan(2)
+    }
+  })
+
+  test('Недельная карточка • при чтении справки дата и стрелки остаются доступны', async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 640 })
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await start(page, 'Яблоня')
+    await result(page)
+    await goMonth(page, 7)
+    await date(page, '07-12').press('Enter')
+    const card = details(page)
+    const next = button(page, 'Следующая неделя')
+    const info = card.locator('.material > .disclosure')
+    await info.press('Enter')
+    await expect(card.locator('.material-copy')).toBeVisible()
+    await expect(info).toBeInViewport({ ratio: 1 })
+    await expect(card.locator('.period-title')).toHaveText('12–18 июля')
+    await expect(card.locator('.period-title')).toBeInViewport({ ratio: 1 })
+    await expect(next).toBeInViewport({ ratio: 1 })
+    const box = (await next.boundingBox())!
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+    await expect(card.locator('.period-title')).toHaveText('19–25 июля')
+    await expect(card.locator('.week-evidence')).toBeInViewport({ ratio: 1 })
+    await expect(card.locator('.material-copy')).toHaveCount(0)
+    await next.press('Escape')
+    await expect(date(page, '07-19')).toBeFocused()
+  })
+
   test('Стрелки недели остаются под пальцем, выбранная строка видна на низком экране', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await start(page, 'Яблоня')

@@ -691,3 +691,106 @@
     transform: scaleX(0.42);
   }
 }
+
+/* The binding travels only with the week it names. The rest of the
+   right-hand column (and the mobile sheet) has its own navigation. */
+@media screen and (min-width: 960px) {
+  .details[data-journal]::before {
+    display: none;
+  }
+  .details[data-journal] .diagnosis {
+    display: contents;
+  }
+  .details[data-journal] .week-heading {
+    position: relative;
+    z-index: 2;
+    align-items: flex-start;
+    margin: -21px -24px 0;
+    padding: 15px 19px 10px 24px;
+    background: linear-gradient(112deg, var(--tile), var(--surface) 84%);
+    border-radius: 23px 23px 0 0;
+    border-bottom: 1px solid var(--line);
+    box-shadow: 0 7px 12px -12px #22342a47;
+  }
+  .journal-binding {
+    position: absolute;
+    left: 24px;
+    top: 0;
+    width: 44px;
+    height: 16px;
+    pointer-events: none;
+  }
+  .details[data-journal] .week-controls {
+    margin-top: 3px;
+  }
+  .details[data-journal] .week-heading h2 {
+    line-height: 1.26;
+    margin: 0;
+    font-size: clamp(22px, 1.84vw, 28px);
+    letter-spacing: -0.025em;
+    font-variant-numeric: lining-nums;
+  }
+  .details[data-journal] .disease-name {
+    color: var(--muted);
+    font-size: 15px;
+    font-weight: 550;
+    line-height: 1.3;
+    margin-top: 3px;
+  }
+}
+@media screen and (min-width: 960px) and (min-height: 520px) {
+  .details[data-pin-week] .week-heading {
+    position: sticky;
+    top: 0;
+  }
+  .planner .details[data-pin-week] :is(.week-summary, .material) :is(button, a, [tabindex]) {
+    scroll-margin-top: var(--week-clearance);
+  }
+}
+@media screen {
+  .app .week-controls {
+    gap: 0;
+    position: relative;
+    border-radius: 16px;
+    color: var(--green);
+    background: color-mix(in srgb, var(--green) 6%, var(--surface));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--green) 14%, transparent);
+  }
+  .app .week-controls::before {
+    content: '';
+    position: absolute;
+    inset: 25% auto 25% 50%;
+    width: 1px;
+    background: color-mix(in srgb, var(--green) 21%, transparent);
+    pointer-events: none;
+  }
+  .app .week-controls .icon {
+    height: 44px;
+    width: 44px;
+    border-radius: 16px;
+    border-color: transparent;
+    background: transparent;
+    color: inherit;
+  }
+  .app .week-controls .icon:not([aria-disabled='true']):active {
+    color: var(--surface);
+    background: var(--green);
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .app .week-controls .icon:not([aria-disabled='true']):hover {
+    color: var(--surface);
+    background: var(--green);
+  }
+}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+  .app:not(.paused) .week-controls .icon svg {
+    transition: translate 180ms ease;
+  }
+  .app:not(.paused) .week-controls .icon:not([aria-disabled='true']):hover svg {
+    translate: 2px 0;
+  }
+  .app:not(.paused) .week-controls .icon:first-child:not([aria-disabled='true']):hover svg {
+    translate: -2px 0;
+  }
+}

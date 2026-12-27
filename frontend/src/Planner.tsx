@@ -289,6 +289,10 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
       return
     }
     if (historical && document.activeElement === document.body) {
+      // Dock the two columns together before moving to the chosen week.
+      // The next row can then scroll into view without moving the arrows
+      // from under a pointer that is already on the next-week button.
+      wrap.current?.scrollIntoView({ block: 'start', behavior: 'instant' })
       focusDay(s.date)
       return
     }
