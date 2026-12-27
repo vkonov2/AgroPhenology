@@ -64,7 +64,8 @@
   .balloon {
     animation: sail 16s ease-in-out infinite;
   }
-  .evening .burner {
+  /* Keep the landscape pause rule stronger than the animation shorthand. */
+  :where(.evening) .burner {
     animation: kindle 7s ease-in-out infinite;
   }
 }
