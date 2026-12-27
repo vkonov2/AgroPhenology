@@ -737,7 +737,11 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await expect(plan).toContainText('от даты высадки на вашем участке')
     await expect(plan).toContainText('Через 10 дней после высадки')
     await page.keyboard.press('Escape')
+    // Возврат фокуса после закрытия диалога происходит на следующем кадре.
+    await expect(plan).toHaveCount(0)
+    await expect(day('06-03')).toBeFocused()
     await day('06-08').press('Enter')
+    await expect(page.getByRole('dialog')).toHaveAccessibleName(/8 июня/)
     await expect(plan).not.toContainText('или сразу в грунт')
     await checkPublicCopy(page)
   })
