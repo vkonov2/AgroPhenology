@@ -379,8 +379,17 @@
 }
 .detailed-calendar .layer-list .layer input:checked + span {
   color: var(--ink);
-  background: var(--tile);
-  border-color: var(--line);
+  background: color-mix(in srgb, var(--shade, var(--green)) 8%, var(--surface));
+  border-color: color-mix(in srgb, var(--shade, var(--green)) 26%, var(--surface));
+}
+.detailed-calendar .layer-list .layer input:checked + span svg:last-child {
+  color: var(--shade, var(--green));
+}
+.detailed-calendar .layer-list .risk {
+  --shade: var(--pick);
+}
+.detailed-calendar .layer-list .layer input:not(:checked) + span {
+  border-style: dashed;
 }
 :is(.detailed-calendar, .month-index) {
   --plant: #33854d;

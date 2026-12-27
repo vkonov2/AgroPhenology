@@ -72,3 +72,76 @@
 .week-summary .inspection-hint .inspection-phase {
   color: var(--muted);
 }
+
+/* The repeating leaf motif connects a week to its detail card. Only the seasons
+   included in the denominator have a mark on the calendar. */
+.detailed-calendar .band-years {
+  gap: 4px;
+}
+.detailed-calendar .band-years i {
+  position: relative;
+  width: 10px;
+  height: 11px;
+  border-radius: 95% 2px 95% 2px;
+  opacity: 0.73;
+}
+.detailed-calendar .band-years i.yes {
+  opacity: 1;
+}
+.detailed-calendar .band-years .yes::after {
+  content: '';
+  position: absolute;
+  height: 1px;
+  width: 8px;
+  background: var(--surface);
+  transform: rotate(-48deg);
+  bottom: 3px;
+  left: -1px;
+}
+.app .detailed-calendar .week .band:not(.none, .insufficient) .end-arrow {
+  border-radius: 50%;
+  color: inherit;
+  background-color: color-mix(in srgb, currentColor 9%, transparent);
+}
+.detailed-calendar .week .band[aria-pressed='true']:not(.none, .insufficient) {
+  box-shadow:
+    inset 3px 0 #c77812,
+    0 3px 7px #99540816;
+}
+.evening .detailed-calendar .week .band[aria-pressed='true']:not(.none, .insufficient) {
+  box-shadow:
+    inset 3px 0 #ffbf60,
+    0 3px 7px #04182730;
+}
+.detailed-calendar .week:has(.band:focus-visible) .day:not([data-outside]) {
+  background: color-mix(in srgb, var(--green) 6%, transparent);
+}
+@media (hover: hover) {
+  .detailed-calendar .week:has(.band:hover) .day:not([data-outside]) {
+    background: color-mix(in srgb, var(--green) 6%, transparent);
+  }
+  .detailed-calendar .band:hover .end-arrow {
+    transform: translateX(2px);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app:not(.paused) .detailed-calendar .day {
+    transition: background-color 0.18s;
+  }
+  .app:not(.paused) .detailed-calendar .band[aria-pressed='true'] .band-years .yes {
+    transform-origin: left bottom;
+    animation: leaf-unfurl 0.34s ease-out var(--leaf-delay, 0ms) backwards;
+  }
+  .band-years i:nth-child(2) {
+    --leaf-delay: 45ms;
+  }
+  .band-years i:nth-child(3) {
+    --leaf-delay: 90ms;
+  }
+  .band-years i:nth-child(4) {
+    --leaf-delay: 135ms;
+  }
+  .band-years i:nth-child(5) {
+    --leaf-delay: 180ms;
+  }
+}
