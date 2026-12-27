@@ -1,27 +1,109 @@
 .month-index [data-month] {
-  --wash: #80c0e0;
-  background-image: radial-gradient(
-    ellipse at 50% 0,
-    color-mix(in srgb, var(--wash) 20%, transparent),
-    transparent 78%
-  );
-  padding-block: 9px;
-  gap: 5px;
+  --sky: #cee9f9;
+  --ridge: #b7d2eb;
+  --grove: #649ba9;
+  --meadow: #dfedf9;
+  --stamp-paper: var(--surface);
+  --edge: var(--line);
+  position: relative;
+  padding: 0 0 6px;
+  background: var(--stamp-paper);
+  border-color: var(--edge);
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 4px;
 }
 .month-index [data-month]:nth-child(n + 3):nth-child(-n + 5) {
-  --wash: #98cb73;
+  --sky: #d3efdf;
+  --ridge: #bbe3b0;
+  --grove: #71ac7d;
+  --meadow: #a4d48a;
 }
 .month-index [data-month]:nth-child(n + 6):nth-child(-n + 8) {
-  --wash: #ffc754;
+  --sky: #ffecab;
+  --ridge: #efd788;
+  --grove: #69a066;
+  --meadow: #b4d874;
 }
 .month-index [data-month]:nth-child(n + 9):nth-child(-n + 11) {
-  --wash: #fc9561;
+  --sky: #ffdfbc;
+  --ridge: #f2bf7f;
+  --grove: #d98537;
+  --meadow: #f7bd63;
 }
 .month-index button[data-month][aria-pressed='true'] {
-  background-image: linear-gradient(160deg, transparent, color-mix(in srgb, var(--green) 11%, transparent));
-  box-shadow:
-    inset 0 0 0 1px var(--green),
-    inset 0 -4px 0 var(--green);
+  --stamp-paper: color-mix(in srgb, var(--green) 10%, var(--surface));
+  --edge: var(--green);
+  background: var(--stamp-paper);
+}
+.month-index [data-month]::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  pointer-events: none;
+  border: 1px solid var(--edge);
+}
+.month-index [data-month][aria-pressed='true']::after {
+  border-width: 2px;
+}
+.selected-month {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  padding: 2px;
+  color: var(--surface);
+  background: var(--green);
+  border-radius: 50%;
+  stroke-width: 3;
+}
+.stamp-scene {
+  display: grid;
+  place-items: center;
+  grid-template-areas: 'stamp';
+  position: relative;
+  pointer-events: none;
+  width: 100%;
+  border-radius: inherit;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  overflow: hidden;
+  padding-top: 6px;
+  background: linear-gradient(160deg, var(--sky), #fffce9);
+}
+.stamp-horizon,
+.month-stamp {
+  grid-area: stamp;
+}
+.stamp-horizon {
+  position: absolute;
+  inset: -6px 0 0;
+  width: 100%;
+  height: calc(100% + 6px);
+  opacity: 0.8;
+}
+.evening .stamp-scene {
+  background: linear-gradient(160deg, color-mix(in srgb, var(--sky) 28%, var(--surface)), var(--stamp-paper));
+}
+.evening .stamp-horizon {
+  opacity: 0.4;
+}
+.stamp-cloud {
+  opacity: 0.77;
+}
+.month-index [data-month] small {
+  line-height: 1.4;
+  padding-inline: 4px;
+  min-height: 18px;
+  max-width: 100%;
+  border-radius: 6px;
+}
+.month-index [data-month] small[data-signal] {
+  background: color-mix(in srgb, #f8b438 24%, var(--surface));
+}
+.month-index [data-month] small[data-incomplete] {
+  outline: 1px dashed var(--muted);
+  outline-offset: -1px;
 }
 .month-stamp {
   height: clamp(24px, 4.3dvh, 38px);
@@ -33,9 +115,19 @@
 .evening .month-stamp {
   filter: brightness(1.14);
 }
+@container month-tile (width < 90px) {
+  .month-index [data-month] small {
+    padding-inline: 1px;
+  }
+}
+@container month-tile (width < 6.4em) {
+  .month-index [data-month] small svg {
+    display: none;
+  }
+}
 @media (max-height: 720px), (max-width: 385px) {
   .month-index [data-month] {
-    padding-block: 6px;
+    padding-bottom: 5px;
     gap: 3px;
   }
   .month-stamp {
@@ -62,11 +154,30 @@
   }
 }
 @media (max-height: 620px) {
-  .month-stamp {
+  .stamp-scene {
     display: none;
+  }
+  .month-index [data-month] {
+    padding-top: 6px;
+    align-content: center;
+  }
+  .selected-month {
+    display: none;
+  }
+  .month-index [data-month][aria-pressed='true']::after {
+    box-shadow: inset 0 -3px var(--green);
   }
 }
 @media (prefers-reduced-motion: no-preference) {
+  .app:not(.paused) .selected-month {
+    animation: stamp-arrive 0.3s var(--spring);
+  }
+  .app:not(.paused) .stamp-cloud {
+    animation: stamp-cloud-drift 1.3s ease-out;
+  }
+  .app:not(.paused) .stamp-specks {
+    animation: stamp-settle 0.85s var(--spring);
+  }
   .app:not(.paused) .month-stamp {
     animation: stamp-arrive 0.31s var(--spring) backwards;
   }
@@ -87,5 +198,17 @@
   from {
     opacity: 0;
     transform: translateY(3px) scale(0.8);
+  }
+}
+
+@keyframes stamp-cloud-drift {
+  from {
+    transform: translateX(-8px);
+  }
+}
+@keyframes stamp-settle {
+  from {
+    opacity: 0;
+    transform: translateY(-9px);
   }
 }

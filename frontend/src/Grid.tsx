@@ -59,19 +59,20 @@ function yearSummary(work: (CalendarLayer | Period)[], weeks?: Week[], coverage?
       return part && inMonth(part)
     })
     const risk = !!periods?.some(signal)
+    const incomplete = !risk && periods?.some((w) => w.level === 'insufficient')
     const weather = !periods
       ? ''
       : !periods.length
         ? 'Вне расчёта'
         : risk
           ? 'Есть сигнал'
-          : periods.some((w) => w.level === 'insufficient')
+          : incomplete
             ? 'Мало данных'
             : 'Без сигнала'
     const title = [label + ' 2027', ...entries.map((e) => e.title), ...(risk ? ['Есть сигнал'] : [])].join(
       ' · ',
     )
-    return { num, label, kinds, weather, risk, title, withWork: entries.length > 0 }
+    return { num, label, kinds, weather, risk, incomplete, title, withWork: entries.length > 0 }
   })
 }
 
@@ -133,7 +134,7 @@ function MonthPicker({
           <div className="month-index">
             <p className="ym-hide-content">{siteLabel} · 2027</p>
             <div className="month-tiles" ref={tiles}>
-              {year.map(({ label, num, kinds, weather, risk }) => {
+              {year.map(({ label, num, kinds, weather, risk, incomplete }) => {
                 const description = kinds.map((k) => groups[k].label).join(', ') || 'Нет выбранных меток'
                 return (
                   <button
@@ -149,6 +150,7 @@ function MonthPicker({
                     }}
                   >
                     <MonthStamp month={num} />
+                    {month === num && <Check className="selected-month" size={16} aria-hidden />}
                     <span className="sr">{label}</span>
                     <strong aria-hidden>{label}</strong>
                     {label.length > 6 && (
@@ -160,7 +162,7 @@ function MonthPicker({
                       {kinds.length ? kinds.map((k) => <i key={k} className={k} />) : '—'}
                     </span>
                     {weather && (
-                      <small data-signal={risk || undefined}>
+                      <small data-signal={risk || undefined} data-incomplete={incomplete || undefined}>
                         {risk && <TriangleAlert size={12} />}
                         {weather}
                       </small>

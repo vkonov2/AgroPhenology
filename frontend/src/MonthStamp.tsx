@@ -132,9 +132,63 @@ function Illustration({ month }: { month: number }) {
   }
 }
 
+// A flexible background lets the landscape fill wide tiles without stretching
+// the botanical illustration in front of it. The day plan only uses the latter.
+function Horizon({ month }: { month: number }) {
+  const winter = month === 12 || month < 3
+  const autumn = month >= 9 && month < 12
+  return (
+    <svg
+      className="stamp-horizon"
+      viewBox="0 0 120 52"
+      preserveAspectRatio="none"
+      focusable="false"
+      aria-hidden
+    >
+      <g transform={month % 2 ? undefined : 'translate(120 0) scale(-1 1)'}>
+        <path
+          className="stamp-cloud"
+          d="M-5 17q11-3 15-1 6-9 13-1 5-1 10 3H-5M91 23q4-3 10-2 5-7 11 0 8-1 13 3Z"
+          fill="#fff"
+        />
+        <path d="M0 27Q21 23 67 42Q106 24 120 28V52H0Z" fill="var(--ridge)" />
+        <g fill="var(--grove)">
+          {winter ? (
+            <path d="M1 43l6-9H4l4-7H6l5-8 5 8h-2l5 8h-3l6 8Zm88 3 6-8h-3l5-7h-3l5-8 5 8h-3l5 7h-3l6 8Z" />
+          ) : (
+            <path d="M-3 42V31q7-6 10 1 4-6 8 1 9-5 12 9ZM89 45q0-9 7-8 3-10 10-4 5-8 10-3 3-3 7-1v16Z" />
+          )}
+        </g>
+        <path d="M0 36Q16 32 49 44Q93 30 120 39V52H0Z" fill="var(--meadow)" />
+        <path d="M0 42Q34 34 85 43Q101 44 120 38V52H0Z" fill="var(--stamp-paper)" />
+        <path d="M0 47Q55 56 120 44V52H0Z" fill="var(--stamp-paper)" />
+        <g className="stamp-specks">
+          {winter ? (
+            <path
+              d="M6 9h.1M16 23h.1M30 7h.1M89 14h.1M104 8h.1M113 28h.1"
+              stroke="#fff"
+              strokeWidth="2.8"
+              strokeLinecap="round"
+            />
+          ) : autumn ? (
+            <path fill="#d56d23" d="M15 22q6 0 8 6-6 0-8-6M89 16q0-6 7-7-2 6-7 7M102 32q2-6 8-5-2 6-8 5" />
+          ) : (
+            <path
+              d="M11 36h.1M20 33h.1M27 37h.1M99 35h.1M111 32h.1M116 36h.1"
+              stroke="#fff7c0"
+              strokeWidth="2.6"
+              strokeLinecap="round"
+            />
+          )}
+        </g>
+      </g>
+    </svg>
+  )
+}
+
 export function MonthStamp({ month, inPlan = false }: { month: number; inPlan?: boolean }) {
   const id = useId()
-  return (
+  const stamp = (
     <svg
       className={inPlan ? 'plan-stamp' : 'month-stamp'}
       viewBox="0 0 52 42"
@@ -154,5 +208,13 @@ export function MonthStamp({ month, inPlan = false }: { month: number; inPlan?: 
         <ellipse cx="26" cy="21" rx="19" ry="18" fill={`url(#${id})`} />
       </g>
     </svg>
+  )
+  return inPlan ? (
+    stamp
+  ) : (
+    <span className="stamp-scene" aria-hidden>
+      <Horizon month={month} />
+      {stamp}
+    </span>
   )
 }
