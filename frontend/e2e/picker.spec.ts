@@ -29,6 +29,25 @@ test('Поиск • Enter подтверждает единственный в�
   await expect(submit(page)).toBeEnabled()
 })
 
+test('Поиск • после Enter можно заменить название или открыть поле для правки стрелкой', async ({ page }) => {
+  await page.goto('/')
+  const field = place(page)
+  await field.fill('Истр')
+  await field.press('Enter')
+  await expect(field).toBeFocused()
+  await expect(field).toHaveValue('Истра')
+  await field.pressSequentially('Тула')
+  await expect(field).toHaveValue('Тула')
+  await field.press('Enter')
+  await expect(field).toHaveAttribute('aria-expanded', 'false')
+  await field.press('ArrowLeft')
+  await expect(field).toHaveCSS('opacity', '1')
+  await expect(field).toHaveAttribute('aria-expanded', 'true')
+  await field.press('Escape')
+  await field.pressSequentially('Каз')
+  await expect(field).toHaveValue('Каз')
+})
+
 test('Правка • Escape сначала закрывает только список, Tab меняет поле', async ({ page }) => {
   await start(page)
   await button(page, 'Изменить').click()

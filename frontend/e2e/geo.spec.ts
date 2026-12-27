@@ -95,6 +95,47 @@ test('Поиск места • неизвестный пункт не подс�
   expect(JSON.stringify(log.bodies('events'))).not.toContain('Секретное товарищество')
 })
 
+test('Длинный ориентир читается целиком, новый поиск заменяет прежний выбор', async ({ page }) => {
+  await page.goto('/')
+  await choose(page, 'crop', 'Лук на репку из севка')
+  await button(page, 'На карте').click()
+  await coordinates(page).fill('56.6, 38.55')
+  await apply(page).click()
+  const field = place(page)
+  await expect(field).toHaveValue('Ориентир — Переславль-Залесский')
+  await page.evaluate(() => document.fonts.ready)
+  const labels = page.locator('.picked-label')
+  await expect(labels).toHaveText(['Лук на репку из севка', 'Ориентир — Переславль-Залесский'])
+  for (const width of [320, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 844 })
+    for (const label of await labels.all()) {
+      await expect(label).toBeVisible()
+      const visible = await label.evaluate((node) => {
+        const range = document.createRange()
+        range.selectNodeContents(node)
+        const text = range.getBoundingClientRect()
+        const frame = node.closest('.input-wrap')!.getBoundingClientRect()
+        const arrow = node.nextElementSibling!.getBoundingClientRect()
+        return (
+          text.left >= frame.left &&
+          text.right <= arrow.left &&
+          text.top >= frame.top &&
+          text.bottom <= frame.bottom
+        )
+      })
+      expect(visible).toBe(true)
+    }
+  }
+  await field.click()
+  await expect(field).toBeFocused()
+  await expect(labels.last()).toBeHidden()
+  await field.pressSequentially('Каз')
+  await expect(field).toHaveValue('Каз')
+  await page.getByRole('option', { name: /^Казань/ }).click()
+  await expect(field).toHaveValue('Казань')
+  await expect(labels.last()).toHaveText('Казань')
+})
+
 test('Карта • центры всех городов дают тот же район и название, что выбор из списка', () => {
   expect(cities).toHaveLength(geography.towns.length)
   for (const [i, [title, , lat, lng]] of geography.towns.entries()) {

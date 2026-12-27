@@ -29,6 +29,37 @@ dialog .picker:has(.crop-label) {
   margin-right: -4px;
   animation: plant-open 0.24s var(--spring);
 }
+/* The native combobox remains the only input and hit target. Its closed
+   label can wrap, even with a long landmark or a large system font. */
+.picker .input-wrap[data-picked] {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  height: auto;
+}
+.input-wrap[data-picked] input,
+.input-wrap .picked-label {
+  grid-area: 1 / 2;
+}
+.input-wrap[data-picked] .picker-action {
+  grid-area: 1 / 3;
+}
+.input-wrap .picked-label {
+  pointer-events: none;
+  padding-block: 2px;
+  font-size: 16px;
+  font-weight: 550;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  text-align: left;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.picker.expanded .picked-label {
+  visibility: hidden;
+}
+.picker:not(.expanded) .input-wrap[data-picked] input {
+  opacity: 0;
+}
 @keyframes plant-open {
   from {
     opacity: 0.25;

@@ -1,10 +1,15 @@
+/* The map action takes its actual width on both the landing page and the
+   edit dialog, including with a browser minimum font size. */
 .picker:has(.open-map) {
   container-type: inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  align-items: center;
+  column-gap: 8px;
 }
 .picker .open-map {
-  position: absolute;
-  top: -9px;
-  right: 0;
+  grid-area: 1 / 2;
+  margin-block: -6px 3px;
   font-size: 14px;
   font-weight: 680;
   min-height: 36px;
@@ -19,7 +24,10 @@
   background: color-mix(in srgb, var(--green) 13%, var(--tile));
 }
 .picker:has(.open-map) label {
-  padding-right: 88px;
+  overflow-wrap: anywhere;
+}
+.picker:has(.open-map) :is(.input-wrap, .choose-hint) {
+  grid-column: 1 / -1;
 }
 .picker .picker-popup small {
   display: block;
@@ -48,7 +56,6 @@
   .picker .open-map {
     font-size: 13px;
     min-height: 32px;
-    top: -8px;
   }
 }
 .regional-demo {

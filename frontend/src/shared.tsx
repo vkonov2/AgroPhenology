@@ -432,6 +432,13 @@ function Picker({
     }, 350)
     return () => window.clearTimeout(timer)
   }, [open, place, search, choices.length, flow_id])
+  // Enter or Escape can leave the keyboard in a closed picker. Treat the
+  // confirmed label as a single value until the user moves the caret.
+  useLayoutEffect(() => {
+    const field = input.current
+    if (!open && value && field && field === document.activeElement) field.select()
+  }, [open, value])
+
   function navigate(e: React.KeyboardEvent<HTMLElement>) {
     if (
       e.currentTarget === menu.current &&
@@ -451,6 +458,10 @@ function Picker({
       return
     }
     if (e.nativeEvent.isComposing) return
+    if (!open && selected && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) {
+      expand()
+      return
+    }
     if (e.key === 'Escape' && open) {
       e.stopPropagation()
       e.preventDefault()
@@ -627,6 +638,14 @@ function Picker({
           aria-describedby={!!query && !value && !open ? id + 'hint' : undefined}
           value={selected?.label ?? query}
           onFocus={expand}
+          onMouseDown={(e) => {
+            // WebKit can put the caret back inside a confirmed name after
+            // click. Start a new search with the whole previous value selected.
+            if (selected && !open && e.button === 0) {
+              e.preventDefault()
+              e.currentTarget.focus()
+            }
+          }}
           onClick={() => {
             expand()
             if (value) input.current?.select()
@@ -634,6 +653,11 @@ function Picker({
           onChange={(e) => edit(e.target.value)}
           onKeyDown={navigate}
         />
+        {selected && (
+          <span className="picked-label ym-hide-content" aria-hidden>
+            {selected.label}
+          </span>
+        )}
         <button
           type="button"
           className="picker-action"

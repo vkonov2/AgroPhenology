@@ -196,6 +196,25 @@ async function checkWelcomeForm(page: Page) {
   await choose(page, 'crop', 'Картофель')
   await choose(page, 'place', 'Истра')
   await expect(submit(page)).toBeEnabled()
+  await submit(page).click()
+  await button(page, 'Изменить').click()
+  const placePicker = page.getByRole('dialog').locator('.picker:has(.open-map)')
+  await expect(placePicker).toBeVisible()
+  for (const [width, height] of [
+    [320, 568],
+    [390, 844],
+    [414, 900],
+    [844, 390],
+    [1280, 800],
+  ]) {
+    await page.setViewportSize({ width, height })
+    const clear = await placePicker.evaluate((picker) => {
+      const rect = (selector: string) => picker.querySelector(selector)!.getBoundingClientRect()
+      const map = rect('.open-map')
+      return rect('label').right <= map.left && map.bottom <= rect('.input-wrap').top
+    })
+    expect(clear, 'Изменение места, ' + width + '×' + height).toBe(true)
+  }
 }
 
 test('Кнопка карты, подсказки и подпись действия помещаются в обеих ориентациях', async ({ page }) => {

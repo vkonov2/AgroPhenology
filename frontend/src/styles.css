@@ -595,6 +595,7 @@ small {
     box-shadow 0.25s;
   cursor: text;
   height: 56px;
+  min-height: 56px;
 }
 .input-wrap svg {
   width: 20px;
@@ -661,27 +662,8 @@ input::placeholder {
   margin-top: 12px;
   width: 100%;
 }
-/* The map action takes its actual width, even with a browser minimum font size. */
 .hero .picker {
   container-type: inline-size;
-}
-.hero .picker:has(.open-map) {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) max-content;
-  align-items: center;
-  column-gap: 8px;
-}
-.hero .picker:has(.open-map) label {
-  padding-right: 0;
-  overflow-wrap: anywhere;
-}
-.hero .picker .open-map {
-  position: static;
-  grid-area: 1 / 2;
-  margin-block: -6px 3px;
-}
-.hero .picker :is(.input-wrap, .choose-hint) {
-  grid-column: 1 / -1;
 }
 .hero .input-wrap {
   height: var(--field-height);
