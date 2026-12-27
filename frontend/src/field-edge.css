@@ -46,10 +46,10 @@
   filter: drop-shadow(0 3px 4px #6c530f1f);
 }
 .season-item button {
-  background: color-mix(in srgb, var(--surface) 85%, transparent);
+  background: color-mix(in srgb, var(--surface) 89%, transparent);
   box-shadow:
-    inset 0 1px 0 color-mix(in srgb, var(--surface) 50%, transparent),
-    0 2px 6px #26390706;
+    inset 0 0 0 1px color-mix(in srgb, var(--glint) 18%, transparent),
+    0 2px 6px #26390708;
 }
 .season-item button:is(:hover, :focus-visible) {
   box-shadow:
@@ -58,6 +58,11 @@
 }
 .season-item button > svg {
   color: var(--green);
+  width: 20px;
+  height: 20px;
+  padding: 2px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--glint) 14%, transparent);
 }
 .season-item.harvest button > svg {
   color: #935e15;
@@ -75,12 +80,20 @@
   }
 }
 @media (max-width: 640px) {
+  .season-item button > svg {
+    width: 16px;
+    height: 16px;
+    padding: 1px;
+  }
   .season-pairs:has(.season-routes) .harvest .field-edge svg {
     width: 140px;
     height: 24px;
   }
 }
 @media (prefers-reduced-motion: no-preference) {
+  .app:not(.paused) .season-steps:is(:hover, :focus-within) .route-link path {
+    animation: connect-steps 550ms var(--spring) both;
+  }
   .app:not(.paused) .planner:not([data-restored]) .field-edge svg {
     animation: hill-rise 0.55s 0.04s cubic-bezier(0.15, 0.55, 0.37, 1) backwards;
   }
@@ -89,6 +102,12 @@
   }
   .app:not(.paused) .season-item:is(:hover, :focus-within) .field-bloom {
     animation: meadow-breeze 0.85s ease-in-out;
+  }
+}
+@keyframes connect-steps {
+  from {
+    transform: translateX(-3px);
+    opacity: 0.6;
   }
 }
 @keyframes hill-rise {

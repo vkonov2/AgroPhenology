@@ -2,6 +2,7 @@ import { Fragment, useId, useLayoutEffect, useState, type DOMAttributes, type Re
 import { createPortal, flushSync } from 'react-dom'
 import {
   CalendarDays,
+  ArrowRight,
   Bug,
   ChevronDown,
   ChevronRight,
@@ -135,7 +136,7 @@ function SeasonOptions({ rows, jump }: { rows: CalendarLayer[]; jump: PlanJump }
       <button type="button" {...periodActions(row, jump)}>
         <span>
           {label && <small>{label}</small>}
-          <strong>{periodText(row)}</strong>
+          <strong>{periodCaption(row)}</strong>
           {row.condition && <small className="season-condition">{row.condition}</small>}
         </span>
         <ChevronRight size={17} />
@@ -143,15 +144,20 @@ function SeasonOptions({ rows, jump }: { rows: CalendarLayer[]; jump: PlanJump }
     )
   }
   // Only present mutually exclusive routes when the catalogue supplies both.
-  if (rows.length === 3 && seedlings && direct && planting.length === 1) {
+  if (seedlings && planting.length === 1 && rows.length === (direct ? 3 : 2)) {
     return (
       <div className="season-routes">
-        <div className="season-route" role="group" aria-label="Через рассаду">
-          {option(seedlings, 'Посев на рассаду')}
-          {option(planting[0], 'Высадка рассады')}
+        <div className="season-route season-steps" role="group" aria-label="Через рассаду">
+          {option(seedlings, seedlings.title)}
+          <ArrowRight className="route-link" size={20} aria-hidden />
+          {option(planting[0], planting[0].title)}
         </div>
-        <span className="alternative">или</span>
-        {option(direct, 'Сразу в грунт')}
+        {direct && (
+          <>
+            <span className="alternative">или</span>
+            {option(direct, 'Сразу в грунт')}
+          </>
+        )}
       </div>
     )
   }

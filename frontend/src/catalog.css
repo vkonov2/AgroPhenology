@@ -68,13 +68,15 @@
 }
 .season-heading {
   text-wrap: balance;
+  letter-spacing: -0.02em;
+  line-height: 1.22;
 }
 @media (min-width: 1151px) {
   .season-heading {
-    width: 218px;
+    width: 227px;
     max-width: 100%;
-    font-size: 17px;
-    line-height: 1.18;
+    font: 610 19px/1.17 var(--serif);
+    letter-spacing: -0.035em;
   }
 }
 @media (max-width: 1150px) {
@@ -151,11 +153,16 @@
   min-width: 0;
   grid-template-columns: minmax(0, 1fr);
 }
+.season-routes {
+  container: routes / inline-size;
+}
 .season-item button {
   width: 100%;
   justify-content: space-between;
   padding: 7px 10px;
-  min-height: 42px;
+  min-height: 44px;
+  min-width: 0;
+  overflow-wrap: anywhere;
   border-radius: 11px;
   font-weight: 470;
   text-align: left;
@@ -170,9 +177,14 @@
 }
 .season-item small {
   font-size: 13px;
+  text-wrap: pretty;
 }
-.season-item small + strong {
-  margin-left: 0.5em;
+.season-item button > span {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 9px;
+  min-width: 0;
 }
 .season-item button:hover,
 .season-item button:focus-visible {
@@ -185,13 +197,13 @@
   }
 }
 .season-item strong {
-  font-weight: 635;
-  text-wrap: pretty;
+  font-weight: 660;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
 }
 .season-condition {
-  display: block;
+  flex-basis: 100%;
   color: var(--muted);
-  margin-top: 3px;
 }
 .season-condition::first-letter {
   text-transform: uppercase;
@@ -224,14 +236,44 @@
   flex: 1;
 }
 .season-route small {
-  display: block;
-  margin-bottom: 3px;
-}
-.season-route small + strong {
-  margin-left: 0;
+  flex-basis: 100%;
 }
 .season-route .alternative {
   gap: 0;
+}
+.season-steps {
+  gap: 0;
+  align-items: stretch;
+}
+.season-steps button {
+  justify-content: center;
+  text-align: center;
+}
+.season-steps button > span {
+  justify-content: center;
+}
+.season-steps button > svg {
+  display: none;
+}
+.season-steps .route-link {
+  width: 25px;
+  align-self: center;
+  flex: none;
+  color: var(--green);
+}
+/* Keep the sequence and the alternative readable when enlarged text would
+   leave only a few letters per line. The arrow follows the reading order. */
+@container routes (width < 30ch) {
+  .season-route {
+    flex-direction: column;
+  }
+  .season-steps .route-link {
+    transform: rotate(90deg);
+    height: 18px;
+  }
+  .season-route small {
+    flex-basis: auto;
+  }
 }
 @media (min-width: 641px) {
   .season-pairs:has(.season-routes) {
@@ -244,10 +286,6 @@
   }
 }
 @media (max-width: 1150px) {
-  .season-options small + strong {
-    display: block;
-    margin: 2px 0 0;
-  }
   .season-pairs:not(:has(.season-routes)) .season-options:has(> div:only-child) button {
     min-height: 52px;
   }
@@ -504,7 +542,7 @@
 @media (max-width: 1150px) {
   .season-item {
     display: grid;
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     align-content: start;
   }
 }
@@ -609,29 +647,28 @@
     font-size: 14px;
     padding: 7px;
     gap: 2px;
-    min-height: 42px;
-  }
-  .season-item button svg {
-    width: 14px;
   }
   .season-item small {
     font-size: 12.5px;
   }
   .season-pairs:has(.season-routes) {
     display: grid;
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
-  .season-pairs:has(.season-routes) .harvest {
+  .season-pairs:has(.season-routes) .harvest:has(.season-options > :only-child) {
     display: flex;
+  }
+  .season-pairs:has(.season-routes) .harvest .season-options {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 196px), 1fr));
+  }
+  .season-pairs:has(.season-routes) .harvest button {
+    height: 100%;
   }
   .season-route small {
     line-height: 1.25;
   }
   .season-route button {
     min-width: 0;
-  }
-  .season-routes > button {
-    min-height: 42px;
   }
   .season-routes .alternative {
     font-size: 12px;
