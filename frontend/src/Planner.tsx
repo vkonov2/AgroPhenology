@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { GuideArt } from './GuideArt'
+import { GuideArt, WaitingFields } from './GuideArt'
 import { SeasonLandscape } from './SeasonLandscape'
 import {
   ArrowRight,
@@ -580,12 +580,15 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
   )
   function offerMessage() {
     if (!historical) return 'Посмотрим, в какие недели условия повторялись в прошлые годы'
-    if (busy) return 'Составляем календарь. Первый расчёт может занять до минуты.'
-    if (reading) return 'Открываем сохранённый расчёт…'
     if (retryResult) return 'Не удалось открыть сохранённый расчёт. Календарём можно пользоваться.'
     if (restoreFailed) return 'Прежний расчёт недоступен. Можно рассчитать риск заново.'
     return 'По прошлым сезонам подскажем, когда стоит осмотреть растения.'
   }
+  const readyNote = offerMessage()
+  const waitNote = reading
+    ? 'Открываем сохранённый расчёт…'
+    : 'Составляем календарь. Первый расчёт может занять до минуты.'
+  const waiting = historical && (busy || reading)
   const offer = !available ? (
     <section className="card reference-offer">
       <p ref={absentRef}>Для этой культуры пока доступен только справочный календарь.</p>
@@ -612,7 +615,9 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
         <div className="cta">
           <span className="eyebrow">{historical ? 'План осмотров на 2027 год' : 'Риск заболевания'}</span>
           <h2>{crop.disease_title}</h2>
-          <p role="status">{offerMessage()}</p>
+          <p role="status" data-reserve={historical ? (waiting ? readyNote : waitNote) : undefined}>
+            <span>{waiting ? waitNote : readyNote}</span>
+          </p>
           {retryResult && (
             <button
               ref={loadButton}
@@ -627,26 +632,26 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
           <button
             ref={offerRef}
             aria-busy={busy || undefined}
-            className={retryResult ? 'flat new-result' : 'primary'}
+            className={retryResult ? 'flat new-result start-risk' : 'primary start-risk'}
             disabled={busy || reading || renewal !== 'ready'}
             onClick={calculate}
             data-forecast-retry={error ? true : undefined}
             aria-describedby={error ? 'forecast-error' : undefined}
           >
-            {busy ? (
-              <>
-                <GuideArt step={2} />
-                Считаем…
-              </>
-            ) : error ? (
-              <>
+            <span aria-hidden={busy || !!error || undefined}>
+              {retryResult ? 'Новый расчёт' : riskAction(crop.crop_id)}
+              <ArrowRight size={19} />
+            </span>
+            {busy && !retryResult && <WaitingFields />}
+            {busy && (
+              <span>
+                <GuideArt step={2} /> Считаем…
+              </span>
+            )}
+            {error && !busy && (
+              <span>
                 <RefreshCw size={17} /> Повторить
-              </>
-            ) : (
-              <>
-                {retryResult ? 'Новый расчёт' : riskAction(crop.crop_id)}
-                <ArrowRight size={19} />
-              </>
+              </span>
             )}
           </button>
           {error && (

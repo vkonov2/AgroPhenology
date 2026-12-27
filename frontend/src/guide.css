@@ -84,12 +84,93 @@
     padding: 12px 0;
   }
 }
-.cta button[aria-busy] > svg:not(.spin) {
+/* Keep the long action label in flow even if the request takes a while.
+   The pending and retry labels share its cell, including at large font sizes. */
+.cta .start-risk {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+.start-risk > span {
+  grid-area: 1 / 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.start-risk > span[aria-hidden] {
+  visibility: hidden;
+}
+/* The short note can wrap differently from the status at the same width.
+   Only the real message belongs in the live region. */
+.cta [data-reserve] {
+  display: grid;
+}
+.cta [data-reserve]::after,
+.cta [data-reserve] > span {
+  grid-area: 1 / 1;
+  align-self: center;
+}
+.cta [data-reserve]::after {
+  content: attr(data-reserve);
+  visibility: hidden;
+}
+.start-risk[aria-busy] > span > svg:not(.lucide) {
   /* Occupy the same line box as the arrow while a calculation is in flight. */
   width: 30px;
   height: 30px;
   margin-block: -5px;
   overflow: visible;
+}
+.cta .primary.start-risk[aria-busy] {
+  --ridge: #81ad73;
+  --meadow: #b6cb68;
+  --grove: #36795b;
+  --straw: #ffe599;
+  color: #fff;
+  background: linear-gradient(100deg, #6ea48f, #20604c 29%, #195940 71%, #689f84);
+}
+.evening .cta .primary.start-risk[aria-busy] {
+  --ridge: #447984;
+  --meadow: #58957e;
+  --grove: #235257;
+  --straw: #97bd9c;
+  background: linear-gradient(100deg, #3e6175, #213e56 29%, #1a364c 71%, #345977);
+}
+.waiting-field {
+  position: absolute;
+  bottom: 0;
+  width: min(105px, 50% - 4.5em);
+  height: min(60px, 100%);
+  pointer-events: none;
+}
+.waiting-field.west {
+  left: 0;
+}
+.waiting-field.east {
+  right: 0;
+}
+.waiting-moon,
+.evening .waiting-sun {
+  display: none;
+}
+.evening .waiting-moon {
+  display: inline;
+}
+.waiting-cloud {
+  opacity: 0.62;
+}
+.evening .waiting-cloud {
+  opacity: 0.19;
+}
+.mill-sails {
+  transform-origin: 49px 21px;
+  transform: rotate(38deg);
+}
+@media (forced-colors: active) {
+  .waiting-field {
+    display: none;
+  }
 }
 /* Рисунки на кнопках остаются в пределах прежних мест для значков. */
 .picker .open-map > svg {
@@ -119,6 +200,30 @@
   .app:not(.paused) .cta .guide-lens {
     animation: inspect-leaf 1.4s ease-in-out 3;
   }
+  /* Fast responses skip the landscape altogether. Keep the label visible
+     during the reveal, and let the view settle even on a slow connection. */
+  .app:not(.paused) .waiting-field {
+    animation: fields-rise 470ms 360ms ease-out backwards;
+  }
+  .app:not(.paused) .mill-sails {
+    animation: catch-wind 4.2s 400ms ease-in-out;
+  }
+  .app:not(.paused) .waiting-cloud {
+    animation: cloud-passing 4s 400ms ease-in-out both;
+  }
+}
+@keyframes fields-rise {
+  from {
+    opacity: 0;
+    transform: translateY(28%);
+  }
+}
+@keyframes catch-wind {
+  to { transform: rotate(758deg); }
+}
+@keyframes cloud-passing {
+  from { transform: translateX(-8px); }
+  to { transform: translateX(6px); }
 }
 @keyframes mark-plot {
   from {

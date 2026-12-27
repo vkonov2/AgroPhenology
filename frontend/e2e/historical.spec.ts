@@ -495,6 +495,42 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await expect(button(page, 'Понятно')).toBeInViewport({ ratio: 1 })
   })
 
+  test('Расчёт • длинная кнопка и пояснение сохраняют высоту при ожидании', async ({ page }) => {
+    await start(page, 'Огурец')
+    await page.evaluate(() => document.fonts.ready)
+    const sizes = [320, 480, 768, 1024]
+    const measure = async (width: number) => {
+      await page.setViewportSize({ width, height: 720 })
+      await expect(page.locator('.columns > .get-risk')).toHaveCount(width < 960 ? 1 : 0)
+      return page.locator('.get-risk').evaluate((card: HTMLElement) => {
+        const action = card.querySelector('button')!
+        return [action.offsetHeight, action.offsetTop - card.offsetTop, card.offsetHeight]
+      })
+    }
+    const heights = new Map<number, number[]>()
+    for (const width of sizes) heights.set(width, await measure(width))
+    let finish!: () => void
+    const hold = new Promise<void>((ok) => {
+      finish = ok
+    })
+    await page.route('**' + api + 'forecast', async (route) => {
+      await hold
+      await route.continue()
+    })
+    try {
+      await calculate(page).press('Enter')
+      await expect(page.locator('.get-risk [role=status]')).toHaveText(/Первый расчёт/)
+      for (const width of sizes) {
+        expect(await measure(width), width + ' px').toEqual(heights.get(width))
+        await expect(button(page, 'Считаем…')).toBeDisabled()
+        await expect(calculate(page)).toHaveCount(0)
+      }
+    } finally {
+      finish()
+    }
+    await expect(page.locator('.jump-list')).toBeVisible()
+  })
+
   test('Расчёт • во время ожидания лупа следует настройке движения и исчезает с ответом', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.emulateMedia({ reducedMotion: 'no-preference' })
@@ -508,20 +544,34 @@ if (process.env.DACHA_HISTORICAL === '1') {
       await route.continue()
     })
     const pending = page.locator('.get-risk [aria-busy=true]')
-    const height = (await calculate(page).boundingBox())!.height
+    // Measure layout independently of the press transform and WebKit's subpixel interpolation.
+    const height = await calculate(page).evaluate((b: HTMLElement) => b.offsetHeight)
     try {
       await calculate(page).click()
       await expect(pending).toBeDisabled()
       await expect(pending).toHaveAccessibleName('Считаем…')
       await expect(pending.locator('.guide-lens')).toHaveCSS('animation-name', 'inspect-leaf')
-      expect((await pending.boundingBox())!.height).toBe(height)
+      await expect(pending.locator('.mill-sails')).toHaveCSS('animation-name', 'catch-wind')
+      await expect(pending.locator('.waiting-field')).toHaveCount(2)
+      const gap = await pending.evaluate((action) => {
+        const label = action.querySelector('span:not([aria-hidden])')!
+        const range = document.createRange()
+        range.selectNodeContents(label)
+        const text = range.getBoundingClientRect()
+        const [left, right] = action.querySelectorAll('.waiting-field')
+        return Math.min(text.left - left.getBoundingClientRect().right, right.getBoundingClientRect().left - text.right)
+      })
+      expect(gap).toBeGreaterThan(0)
+      expect(await pending.evaluate((b: HTMLElement) => b.offsetHeight)).toBe(height)
       await page.emulateMedia({ reducedMotion: 'reduce' })
       await expect(pending.locator('.guide-lens')).toHaveCSS('animation-name', 'none')
+      await expect(pending.locator('.mill-sails')).toHaveCSS('animation-name', 'none')
     } finally {
       finish()
     }
     await expect(page.locator('.open-week')).toBeVisible()
     await expect(pending).toHaveCount(0)
+    await expect(page.locator('.waiting-field')).toHaveCount(0)
   })
 
   test('Форма читаема сразу, пауза сохраняет кадр сада и не повторяет выбор', async ({ page }) => {

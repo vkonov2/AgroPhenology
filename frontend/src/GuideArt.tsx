@@ -108,3 +108,60 @@ export function GuideArt({ step }: { step: number }) {
     </svg>
   )
 }
+
+// Scenery, not a progress meter. The app doesn't know how much time is left.
+export function WaitingFields() {
+  return (
+    <>
+      <svg
+        className="waiting-field west"
+        viewBox="0 0 84 48"
+        preserveAspectRatio="xMinYMax meet"
+        aria-hidden
+        focusable="false"
+      >
+        <circle className="waiting-sun" cx="25" cy="21" r="10" fill="#ffce69" />
+        <path className="waiting-moon" d="M29 11a11 11 0 1 0 6 16A12 12 0 0 1 29 11" fill="#fff3c9" />
+        <path
+          className="waiting-cloud"
+          d="M8 28Q10 25 20 25Q25 19 32 23Q38 13 48 22Q57 21 59 25L75 27Z"
+          fill="#fff"
+        />
+        <path fill="var(--ridge)" d="M0 26Q22 26 61 48H0Z" />
+        <path fill="var(--meadow)" d="M0 38Q38 15 84 48H0Z" />
+        <path fill="var(--grove)" d="M0 31Q32 37 53 48H0Z" />
+        <path fill="var(--straw)" d="M19 48Q26 38 51 35Q32 38 28 48M34 48Q42 39 59 37Q48 39 43 48" />
+      </svg>
+      <svg
+        className="waiting-field east"
+        viewBox="0 0 84 48"
+        preserveAspectRatio="xMaxYMax meet"
+        aria-hidden
+        focusable="false"
+      >
+        <path fill="var(--ridge)" d="M0 48Q21 27 52 33Q70 19 84 24V48Z" />
+        <path fill="var(--grove)" d="M17 43L24 25L31 43M67 39L73 18L81 39M74 39L81 13L88 39" />
+        <path fill="#f3deab" d="M39 44L43 22H56L60 44Z" />
+        <path fill="#c28251" d="M52 24L54 44H60L56 23Z" />
+        <path fill="#753826" d="M45 42V35a3 3 0 0 1 6 0V42Z" />
+        <path fill="#e67649" d="M39 25L49 15L60 25Z" />
+        <g className="mill-sails">
+          {[0, 90, 180, 270].map((angle) => (
+            <path
+              key={angle}
+              transform={`rotate(${angle} 49 21)`}
+              d="M49 21V4H54L52 16H49"
+              fill="#fff1d2"
+              stroke="#87523a"
+              strokeWidth="1.25"
+              strokeLinejoin="round"
+            />
+          ))}
+        </g>
+        <circle cx="49" cy="21" r="2.5" fill="#ffbc54" stroke="#743c27" />
+        <path fill="var(--meadow)" d="M0 48Q38 34 84 43V48Z" />
+        <path fill="var(--grove)" d="M34 48Q73 35 84 34V48Z" />
+      </svg>
+    </>
+  )
+}
