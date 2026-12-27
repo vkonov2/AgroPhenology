@@ -308,3 +308,230 @@
     transform: rotate(-40deg) scale(0);
   }
 }
+
+/* The butterfly, gaze and head follow the same arc on one CSS clock. */
+.garden-friend {
+  --chase: 12s ease-in-out infinite;
+  position: absolute;
+  width: clamp(112px, min(14vw, 21svh), 224px);
+  bottom: -2px;
+  left: 22%;
+}
+.garden-cat {
+  width: 100%;
+  display: block;
+  overflow: visible;
+  filter: drop-shadow(0 4px 4px #33240a5c);
+}
+.garden-friend .amber {
+  left: 71%;
+  bottom: 93%;
+  width: 22%;
+  transform: rotate(19deg);
+  animation: none;
+}
+.kitten-ear {
+  transform-origin: 78px 41px;
+}
+.kitten-face {
+  transform-origin: 107px 80px;
+  transform: rotate(6deg);
+}
+.kitten-awake {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.kitten-asleep,
+.evening .kitten-awake {
+  display: none;
+}
+.kitten-tail {
+  transform-origin: 54px 111px;
+}
+.kitten-flank {
+  transform-origin: 81px 113px;
+}
+.evening .kitten-asleep {
+  display: block;
+}
+.evening .kitten-face {
+  transform: translate(-3px, 7px) rotate(-10deg);
+}
+.evening .garden-cat {
+  filter: saturate(0.82) brightness(0.79) drop-shadow(0 -1px 1px #adcffc91) drop-shadow(0 5px 5px #05082982);
+}
+@media (max-width: 960px) {
+  .garden-friend {
+    width: clamp(80px, min(28vw, 15svh), 138px);
+    left: 10%;
+  }
+}
+@media (max-height: 665px) {
+  .garden-friend {
+    width: 79px;
+  }
+}
+@media (max-width: 530px) and (max-height: 590px) {
+  .garden-friend {
+    width: clamp(62px, 45svh - 181px, 79px);
+  }
+}
+@media (min-width: 531px) and (max-height: 500px) {
+  .garden-friend {
+    width: clamp(44px, 16.5svh, 79px);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .garden-friend .amber {
+    animation: flutter-past var(--chase);
+  }
+  .kitten-face {
+    animation: follow-butterfly var(--chase);
+  }
+  .kitten-gaze {
+    animation: trace-wings var(--chase);
+  }
+  .kitten-awake {
+    animation: kitten-blink var(--chase);
+  }
+  .kitten-tail {
+    animation: tail-flick 5.5s ease-in-out infinite;
+  }
+  .kitten-ear {
+    animation: ear-flick 6s ease-in-out infinite;
+  }
+  .evening .kitten-face {
+    animation: doze 4.6s ease-in-out infinite;
+  }
+  .evening .kitten-flank {
+    animation: breathe-in 4.6s ease-in-out infinite;
+  }
+  .evening .kitten-tail {
+    animation-duration: 12s;
+  }
+  .evening .kitten-gaze {
+    animation: none;
+  }
+  .paused .garden-friend * {
+    animation-play-state: paused;
+  }
+}
+@keyframes flutter-past {
+  14% {
+    transform: translate(97%, -71%) rotate(33deg);
+  }
+  23% {
+    transform: translate(133%, 8%) rotate(-16deg);
+  }
+  33% {
+    transform: translate(51%, 24%) rotate(-30deg);
+  }
+  44% {
+    transform: translate(-70%, -76%) rotate(-35deg);
+  }
+  55% {
+    transform: translate(-196%, -26%) rotate(-15deg);
+  }
+  66% {
+    transform: translate(-244%, 85%) rotate(33deg);
+  }
+  76% {
+    transform: translate(-171%, 16%) rotate(14deg);
+  }
+  87% {
+    transform: translate(-103%, -57%) rotate(35deg);
+  }
+}
+@keyframes follow-butterfly {
+  16% {
+    transform: translate(3px, -2px) rotate(14deg);
+  }
+  29% {
+    transform: translate(5px, 1px) rotate(9deg);
+  }
+  46% {
+    transform: translateY(-3px) rotate(0deg);
+  }
+  59% {
+    transform: translate(-3px, 0) rotate(-12deg);
+  }
+  69% {
+    transform: translate(-6px, 3px) rotate(-16deg);
+  }
+  90% {
+    transform: translateY(-2px) rotate(-3deg);
+  }
+}
+@keyframes trace-wings {
+  0%,
+  100% {
+    transform: translate(0.9px, -1.4px);
+  }
+  14%,
+  31% {
+    transform: translate(2px, -0.9px);
+  }
+  44%,
+  85% {
+    transform: translate(0, -1.7px);
+  }
+  55%,
+  76% {
+    transform: translate(-1.6px, -1px);
+  }
+  66% {
+    transform: translate(-2px, 0.6px);
+  }
+}
+@keyframes kitten-blink {
+  0%,
+  17%,
+  18.6%,
+  70%,
+  71.7%,
+  74%,
+  75.6%,
+  100% {
+    transform: scaleY(1);
+  }
+  17.7%,
+  70.7%,
+  74.7% {
+    transform: scaleY(0.08);
+  }
+}
+@keyframes tail-flick {
+  16%,
+  39% {
+    transform: rotate(-7deg);
+  }
+  30% {
+    transform: rotate(15deg);
+  }
+  65% {
+    transform: rotate(11deg);
+  }
+}
+@keyframes ear-flick {
+  0%,
+  64%,
+  70%,
+  76%,
+  100% {
+    transform: rotate(0deg);
+  }
+  67%,
+  73% {
+    transform: rotate(-15deg);
+  }
+}
+@keyframes doze {
+  50% {
+    transform: translate(-3px, 4px) rotate(-7deg);
+  }
+}
+@keyframes breathe-in {
+  50% {
+    transform: scale(1.02, 1.08);
+  }
+}

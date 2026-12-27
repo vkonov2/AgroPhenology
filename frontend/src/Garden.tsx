@@ -1,5 +1,6 @@
 import { memo, useEffect, useRef, type CSSProperties } from 'react'
 import { Balloon } from './Balloon'
+import { GardenCat } from './GardenCat'
 
 // Keep the glints in the open sky, clear of the headline and the form.
 const stars = [
@@ -181,6 +182,10 @@ export const Garden = memo(function Garden({ evening, paused }: { evening: boole
         <Balloon />
       </div>
       <div className="painting" />
+      <div className="garden-friend">
+        <GardenCat />
+        {!evening && <Butterfly />}
+      </div>
       {!evening && (
         <>
           <div className="flock">
@@ -190,7 +195,6 @@ export const Garden = memo(function Garden({ evening, paused }: { evening: boole
               </svg>
             ))}
           </div>
-          <Butterfly />
           <Butterfly blue />
         </>
       )}
