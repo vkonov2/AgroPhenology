@@ -1712,6 +1712,7 @@ figcaption {
 .interest {
   position: relative;
   isolation: isolate;
+  container: answer / inline-size;
   scroll-margin-block: 10px;
   overflow: hidden;
   background: linear-gradient(130deg, #e8f3df, #f8fbef);
@@ -1727,6 +1728,102 @@ figcaption {
 }
 .interest p {
   margin: 8px 0;
+}
+.interest-question,
+.interest h3 {
+  position: relative;
+}
+.interest h3 {
+  text-wrap: balance;
+}
+.interest h3:has(.answer-plant) {
+  padding-right: 60px;
+}
+.interest .answer-plant {
+  pointer-events: none;
+  position: absolute;
+  right: 0;
+  width: 56px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.interest-answer {
+  position: relative;
+  padding-right: min(32%, 108px);
+}
+.interest-answer .answer-plant {
+  width: min(31%, 104px);
+  filter: drop-shadow(0 3px 4px #57402316);
+}
+.interest-answer .lucide-check {
+  padding: 3px;
+  color: var(--surface);
+  background: var(--green);
+  border-radius: 50%;
+  stroke-width: 3;
+}
+.interest-answer p {
+  line-height: 1.38;
+  margin: 4px 0 6px;
+  text-wrap: pretty;
+}
+.interest .edit-interest {
+  min-height: 40px;
+  background: color-mix(in srgb, var(--surface) 82%, transparent);
+  border: 1px solid var(--line);
+  font-weight: 580;
+  padding: 7px 12px;
+}
+@container answer (width < 290px) {
+  .interest h3:has(.answer-plant) {
+    padding-right: 46px;
+  }
+  .interest h3 .answer-plant {
+    width: 43px;
+  }
+}
+@container answer (width < 24ch) {
+  .interest .answer-plant {
+    display: none;
+  }
+  .interest :is(.interest-answer, h3:has(.answer-plant)) {
+    padding-right: 0;
+  }
+}
+@container answer (width >= 500px) {
+  .interest h3:has(.answer-plant) {
+    position: static;
+    padding-right: 105px;
+  }
+  .interest-question .answer-plant {
+    width: 90px;
+    right: 0;
+  }
+  .interest-buttons {
+    padding-right: 100px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app:not(.paused) [data-bloom] .answer-flower {
+    animation: answer-open 560ms 110ms var(--spring) backwards;
+  }
+  .app:not(.paused) [data-bloom] .answer-leaves {
+    transform-origin: 46px 52px;
+    animation: answer-leaves 490ms var(--spring) backwards;
+  }
+  .app:not(.paused) [data-bloom] .lucide-check path {
+    stroke-dasharray: 26;
+    animation: answer-confirm 340ms ease-out backwards;
+  }
+  @keyframes answer-open {
+    from { transform: translate(-2px, 13px) rotate(-35deg) scale(.22); }
+  }
+  @keyframes answer-leaves {
+    from { transform: scale(.64, .5); }
+  }
+  @keyframes answer-confirm {
+    from { stroke-dashoffset: 26; }
+  }
 }
 .interest-buttons {
   margin: 15px 0 -6px;

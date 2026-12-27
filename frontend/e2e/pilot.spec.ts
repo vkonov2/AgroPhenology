@@ -133,8 +133,34 @@ if (process.env.DACHA_HISTORICAL === '1') {
         const later = button(page, 'Пока нет')
         await later.press('Enter')
         await visibleFocus(button(page, 'Изменить ответ'))
+        await expect(page.locator('.interest-answer')).not.toHaveAttribute('data-bloom')
         await page.keyboard.press('Enter')
         await visibleFocus(later)
+      })
+
+      test('Цветок раскрывается один раз после сохранения ответа', async ({ page }) => {
+        await page.emulateMedia({ reducedMotion: 'no-preference' })
+        const opens: string[] = []
+        await page.exposeFunction('opened', () => opens.push('open'))
+        function watchFlower() {
+          document.addEventListener('animationstart', (event) => {
+            if (event.animationName === 'answer-open') Reflect.get(window, 'opened')()
+          })
+        }
+        await page.addInitScript(watchFlower)
+        await page.evaluate(watchFlower)
+        const flower = page.locator('.interest .answer-flower')
+        await expect(flower).toHaveCount(0)
+        await button(page, 'Пока нет').press('Enter')
+        await expect(flower).toBeVisible()
+        await expect.poll(() => opens.length).toBe(1)
+        await expect(page.locator('.interest-answer')).not.toHaveAttribute('data-bloom')
+        await page.emulateMedia({ reducedMotion: 'reduce' })
+        await page.emulateMedia({ reducedMotion: 'no-preference' })
+        await page.reload()
+        await expect(flower).toBeVisible()
+        await expect(page.locator('.interest-answer')).not.toHaveAttribute('data-bloom')
+        expect(opens).toHaveLength(1)
       })
 
       test('Ошибка, повтор и подтверждение', async ({ page }) => {
@@ -165,6 +191,7 @@ if (process.env.DACHA_HISTORICAL === '1') {
           await later.click()
           await expect(later).toBeDisabled()
           await expect(later.locator('.spin')).toBeVisible()
+          await expect(page.locator('.interest .answer-flower')).toHaveCount(0)
           expect(await layout()).toEqual(initial)
         } finally {
           resume()

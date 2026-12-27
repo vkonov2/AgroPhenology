@@ -13,6 +13,7 @@ import {
   Leaf,
   MapPin,
   Minus,
+  Pencil,
   Search,
   Shield,
   ShieldCheck,
@@ -51,10 +52,10 @@ import {
   withinSeason,
   type Interval,
 } from './dates'
-import { Busy, Dialog, Failure, openDialogFrom } from './shared'
+import { Busy, Dialog, Failure, canAnimate, openDialogFrom } from './shared'
 import type { Layers } from './session'
 import { track, impression, visitKey, type InterestContext } from './analytics'
-import { InspectionPlant } from './SeasonArt'
+import { AnswerPlant, InspectionPlant } from './SeasonArt'
 import { Materials } from './Materials'
 import type { Availability } from './catalog'
 import { useExposure } from './visibility'
@@ -342,12 +343,22 @@ export function Interest({ context, state }: { context: InterestContext; state: 
       error ? '.failure button' : showReceipt ? '.edit-interest' : '[data-choice="' + choice + '"]',
     )
     if (!target) return
+    const receipt = target.closest<HTMLElement>('.interest-answer')
+    if (receipt && !state.conflict && canAnimate()) {
+      // Remove the trigger on completion or cancellation so resuming motion
+      // cannot play an old confirmation again.
+      receipt.dataset.bloom = ''
+      const motions = receipt
+        .getAnimations({ subtree: true })
+        .filter((a) => a instanceof CSSAnimation && a.animationName.startsWith('answer-'))
+      void Promise.allSettled(motions.map((a) => a.finished)).then(() => delete receipt.dataset.bloom)
+    }
     target.focus(options)
     const outcome = target.closest('.failure') ?? region
     const room = (window.visualViewport?.height ?? innerHeight) - 24
     const reveal = outcome.clientHeight < room ? outcome : target
     reveal.scrollIntoView({ block: 'nearest', behavior: 'instant' })
-  }, [busy, choice, error, showReceipt])
+  }, [busy, choice, error, showReceipt, state.conflict])
   function respond(value: Choice, retry = false) {
     edit(false)
     void state.respond(context, value, retry)
@@ -363,21 +374,26 @@ export function Interest({ context, state }: { context: InterestContext; state: 
       }}
     >
       {showReceipt ? (
-        <>
+        <div className="interest-answer">
           <h3>
-            <Check />
+            <Check size={23} aria-hidden />
             Ответ сохранён
           </h3>
+          <AnswerPlant open />
           <p>{choice === 'interested' ? 'Хочу попробовать в сезоне' : 'Пока нет'}</p>
           {state.conflict && <p>Показан более новый ответ из другой вкладки. Его можно изменить.</p>}
           <button className="flat edit-interest" onClick={() => edit(true)}>
+            <Pencil size={14} aria-hidden />
             Изменить ответ
           </button>
-        </>
+        </div>
       ) : (
         <>
-          <div ref={questionRef}>
-            <h3>Хотите попробовать сервис в сезоне 2027 года?</h3>
+          <div ref={questionRef} className="interest-question">
+            <h3>
+              Хотите попробовать сервис в сезоне 2027 года?
+              <AnswerPlant />
+            </h3>
             <div className="interest-buttons">
               <button
                 data-choice="interested"

@@ -2,6 +2,55 @@ import { useId } from 'react'
 import { fruit } from './Botanical'
 import type { Issue } from './catalog'
 
+// The same flower opens for both answers, only after the server confirms.
+export function AnswerPlant({ open = false }: { open?: boolean }) {
+  return (
+    <svg className="answer-plant" viewBox="0 0 96 86" fill="none" aria-hidden focusable="false">
+      <ellipse cx="46" cy="79" rx="33" ry="4" fill="#173629" opacity=".16" />
+      <path d="M47 54Q40 38 51 24M42 54Q38 44 29 39M47 53Q56 42 65 42" stroke="#347055" strokeWidth="3" />
+      <g className="answer-leaves">
+        <path d="M39 46Q14 51 12 25Q36 23 39 46" fill="#488854" />
+        <path d="M12 25Q36 23 39 46Q22 40 12 25" fill="#8bb849" />
+        <path d="M51 50Q58 30 84 34Q74 55 51 50Z" fill="#3c8653" />
+        <path d="M51 50Q58 30 84 34Q64 37 51 50" fill="#9cc44d" />
+        <path
+          d="M39 46Q23 37 19 31M27 37l-1-6M52 49Q57 43 75 37M62 43l9 1"
+          stroke="#d7ec8a"
+          strokeWidth="1.6"
+        />
+      </g>
+      <g transform="translate(52 21)">
+        {open ? (
+          <g className="answer-flower">
+            {[0, 60, 120, 180, 240, 300].map((angle) => (
+              <g transform={`rotate(${angle})`} key={angle}>
+                <path d="M0 1C-18-15-3-23 0-17C8-22 14-9 0 1" fill="#ffb394" stroke="#cc5941" />
+                <path d="M0 1Q-9-18 2-14Q8-11 0 1" fill="#f57b5f" />
+              </g>
+            ))}
+            <circle r="7.5" fill="#dc722b" />
+            <circle cy="-1" r="6" fill="#ffcf48" />
+            <path d="M-3-1h1m1-3h.5M2 0h1" stroke="#fff9b7" strokeWidth="2" strokeLinecap="round" />
+          </g>
+        ) : (
+          <g transform="rotate(18)">
+            <path d="M0 6Q-13 1-7-10Q-3-7-1-13Q2-18 5-10Q14-5 0 6" fill="#ec704d" />
+            <path d="M-3 3Q-7-2 0-11Q6-7-3 3" fill="#ffd18c" />
+            <path d="M-2 9Q-14 3-10-5L0 3 10-4Q10 6-2 9" fill="#559558" />
+          </g>
+        )}
+      </g>
+      <path d="M26 56H67L62 76Q61 80 46 80T31 76Z" fill="#ba5940" />
+      <path d="M28 58H56L53 79H39Q32 78 31 76Z" fill="#e88253" />
+      <path d="M32 63L35 75" stroke="#ffbb78" strokeWidth="3" strokeLinecap="round" />
+      <rect x="22" y="52" width="49" height="9" rx="3" fill="#9e4b31" />
+      <rect x="22" y="51" width="49" height="8" rx="3" fill="#f0995c" />
+      <path d="M27 53H51" stroke="#ffca88" strokeWidth="2.5" strokeLinecap="round" />
+      <path d="M39 66Q45 61 46 67Q51 61 54 66Q55 70 46 74Q37 69 39 66Z" fill="#ffe5b8" />
+    </svg>
+  )
+}
+
 // Decoration is independent of the dates. Nothing in this drawing represents a day or a risk.
 export function FieldEdge({ planting }: { planting: boolean }) {
   return (
