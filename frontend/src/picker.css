@@ -318,3 +318,37 @@ dialog .fields:has(.choose-hint) .go {
     transform: translateY(1px);
   }
 }
+
+/* В альбомной ориентации у формы смены культуры та же пара полей,
+   что на главной. Кнопка остаётся целиком видна над краем экрана. */
+@media (min-width: 531px) and (max-height: 440px) {
+  dialog:has(.modal-inner > .choice) {
+    width: min(660px, calc(100% - 24px));
+    max-height: 96dvh;
+  }
+  .modal-inner:has(> .choice) {
+    padding: 0 clamp(12px, 5vw - 15px, 24px) 12px;
+  }
+  .modal-inner:has(> .choice) .modal-head {
+    padding-block: 9px 19px;
+  }
+  dialog .choice .cancel {
+    margin-top: 4px;
+  }
+  dialog .choice .fields {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, max(235px, 21ch)), 1fr));
+    gap: 12px 10px;
+  }
+  dialog .choice .go {
+    grid-column: 1 / -1;
+    margin: 0;
+    padding-block: 8px;
+  }
+  dialog .choice :is(.input-wrap, .go) {
+    min-height: 46px;
+    height: auto;
+  }
+  dialog .choice .hint {
+    margin-top: 10px;
+  }
+}

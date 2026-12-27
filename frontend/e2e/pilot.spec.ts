@@ -533,6 +533,7 @@ test('Поиск и смена культуры • полное названи�
     await expect(place(page)).toHaveValue(city)
     for (const [width, height] of [[320, 568], [342, 640], [568, 320], [780, 360], [844, 390], [390, 844]]) {
       await page.setViewportSize({ width, height })
+      await expect(submit(page)).toBeInViewport({ ratio: 0.99 })
       for (const input of [field, place(page)])
         expect(await input.evaluate((el) => el.scrollWidth <= el.clientWidth), width + '×' + height).toBe(true)
     }
