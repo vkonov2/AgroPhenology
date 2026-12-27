@@ -77,9 +77,20 @@
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: 5px 8px;
-  background: linear-gradient(120deg, color-mix(in srgb, var(--accent) 10%, var(--surface)), var(--tile));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 14%, transparent);
+  border-radius: 17px;
+  background:
+    radial-gradient(ellipse at 2% 2%, color-mix(in srgb, var(--accent) 13%, transparent), transparent 80%),
+    color-mix(in srgb, var(--surface), var(--tile) 70%);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--accent) 18%, transparent),
+    0 3px 8px #18382906;
   text-wrap: pretty;
+}
+.week-summary .inspection-hint strong {
+  font-size: 16px;
+  letter-spacing: -0.02em;
+  line-height: 1.24;
+  text-wrap: balance;
 }
 .details[data-level='frequent'] .inspection-hint {
   --accent: #a55209;
@@ -87,14 +98,62 @@
 .evening .details[data-level='frequent'] .inspection-hint {
   --accent: #ffc673;
 }
-.week-summary .inspection-hint > svg {
-  width: 32px;
-  height: 32px;
-  padding: 5px;
+.inspection-emblem {
+  position: relative;
+  display: block;
+  width: 54px;
+  height: 46px;
+  margin: -4px 1px -2px -3px;
+}
+.inspection-hint .inspection-plant {
+  width: 100%;
+  margin: 0;
+  overflow: visible;
+  filter: drop-shadow(0 2px 2px #122e2915);
+}
+.inspection-hint .inspection-emblem .lucide {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 25px;
+  height: 25px;
+  padding: 4px;
   margin: 0;
   border-radius: 50%;
   color: var(--accent);
   background: var(--surface);
+  box-shadow: 0 2px 4px #0e24211a;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app:not(.paused) .inspection-shoot {
+    transform-origin: 21px 43px;
+    animation: inspect-grow 610ms 80ms var(--spring) backwards;
+  }
+  .app:not(.paused) .inspection-dew {
+    transform-origin: 43px 20px;
+    animation: dew-settle 460ms 310ms var(--spring) backwards;
+  }
+  .app:not(.paused) .inspection-emblem .lucide {
+    animation: inspect-badge 360ms 210ms var(--spring) backwards;
+  }
+}
+@keyframes inspect-grow {
+  from {
+    transform: rotate(-15deg) scale(0.7);
+  }
+  66% {
+    transform: rotate(4deg) scale(1.02);
+  }
+}
+@keyframes dew-settle {
+  from {
+    transform: translate(4px, -6px) scale(0.2);
+  }
+}
+@keyframes inspect-badge {
+  from {
+    transform: translate(3px, 2px) scale(0.78);
+  }
 }
 .week-summary .inspection-hint p {
   grid-column: 1 / -1;
