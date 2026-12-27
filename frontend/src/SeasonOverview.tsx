@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type FocusEvent, type PointerEvent } from 'react'
-import { ArrowRight, ChevronRight } from 'lucide-react'
+import { useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type PointerEvent } from 'react'
+import { ArrowRight, CalendarDays, ChevronRight } from 'lucide-react'
 import type { Forecast, Week } from './api'
 import { MonthStamp } from './MonthStamp'
 import { SeasonLeaves } from './shared'
@@ -173,11 +173,40 @@ function useSeasonPreview() {
   return { active, bind, clear, matches }
 }
 
-// Decorative marker above the month, kept outside the bar scale.
-function OrchardBee({ position }: { position: number }) {
+// The widths of four- and five-week groups, gaps and padding depend on
+// layout. Aim at the rendered mark without changing the height of a bar.
+function OrchardBee({ destination }: { destination: string | number }) {
+  const marker = useRef<HTMLSpanElement>(null)
+  useLayoutEffect(() => {
+    const bee = marker.current
+    const sky = bee?.parentElement
+    const chart = sky?.parentElement?.querySelector('.season-chart')
+    if (!bee || !sky || !chart) return
+    const target =
+      chart.querySelector('i[data-match]') ??
+      chart.querySelector('button[data-match]') ??
+      chart.querySelector('i[data-selected]')
+    if (!target) return
+    const aim = (fly: boolean) => {
+      const box = target.getBoundingClientRect()
+      if (!box.width) return
+      const x = box.left + box.width / 2 - sky.getBoundingClientRect().left
+      const last = parseFloat(bee.style.getPropertyValue('--landing'))
+      if (Math.abs(last - x) > 0.5) {
+        if (fly) bee.toggleAttribute('data-west', last > x)
+        bee.toggleAttribute('data-flying', fly)
+      }
+      bee.style.setProperty('--landing', x + 'px')
+    }
+    aim(true)
+    const observer = new ResizeObserver(() => aim(false))
+    observer.observe(sky)
+    observer.observe(target)
+    return () => observer.disconnect()
+  }, [destination])
   return (
-    <span className="orchard-bee" aria-hidden style={{ left: position + '%' }}>
-      <svg viewBox="0 0 52 42" fill="none" focusable="false" strokeLinecap="round">
+    <span ref={marker} className="orchard-bee" aria-hidden>
+      <svg key={destination} viewBox="0 0 52 42" fill="none" focusable="false" strokeLinecap="round">
         <g transform="rotate(-12 26 23)">
           <path d="M17 25L9 22l6 7" fill="#4a332a" />
           <g className="bee-wings" stroke="#548477" strokeWidth="1.25">
@@ -214,6 +243,17 @@ function numberOfWeeks(count: number) {
   return count + ' ' + (form === 'one' ? 'неделя' : form === 'few' ? 'недели' : 'недель')
 }
 
+function monthReading(weeks: Week[]) {
+  if (!weeks.length) return 'Вне расчёта'
+  const measured = weeks.filter((w) => w.level !== 'insufficient')
+  if (!measured.length) return 'Без оценки'
+  const hits = measured.filter(signal).length
+  const missing = weeks.length - measured.length
+  return missing
+    ? hits + ' с сигналом · ' + missing + ' без оценки'
+    : 'С сигналом — ' + numberOfWeeks(hits)
+}
+
 function SeasonChart({
   weeks,
   coverage,
@@ -248,14 +288,17 @@ function SeasonChart({
   const none = included.length - hits - missing
   const inPeriod = !coverage || covers(coverage, date)
   const selected = inPeriod && included.find((w) => covers(w, date))
-  const marker = preview.active?.month ?? (selected ? monthOf(selected.start) : undefined)
-  const markerIndex = marker === undefined ? -1 : [...byMonth.keys()].indexOf(marker)
+  const marker = preview.active?.monday ?? preview.active?.month ?? (selected && selected.start)
+  const activeWeek = typeof marker === 'string' ? included.find((w) => w.start === marker) : undefined
+  const part = activeWeek && withinSeason(activeWeek, coverage)
+  const activeMonth =
+    typeof marker === 'number' ? byMonth.get(marker)?.filter((w) => withinSeason(w, coverage)) : undefined
   return (
     <div className="season-overview" role="group" aria-label="Обзор по понедельникам">
       <div ref={chart} className="season-panel">
         <div className="orchard-scene">
           <Orchard />
-          {markerIndex >= 0 && <OrchardBee position={((markerIndex + 0.5) / byMonth.size) * 100} />}
+          {marker && <OrchardBee destination={marker} />}
         </div>
         <div className="season-chart">
           {[...byMonth].map(([month, group]) => {
@@ -303,6 +346,28 @@ function SeasonChart({
               </button>
             )
           })}
+        </div>
+        <div className="season-readout">
+          <CalendarDays size={17} aria-hidden />
+          {activeWeek && part ? (
+            <>
+              <strong>{periodLabel(part).replace(/(\d) /g, '$1 ')}</strong>
+              <span data-signal={signal(activeWeek) || undefined}>
+                {activeWeek.level === 'insufficient'
+                  ? 'Без оценки'
+                  : signal(activeWeek)
+                    ? activeWeek.hits + ' из ' + activeWeek.valid + ' сезонов'
+                    : 'Без сигнала'}
+              </span>
+            </>
+          ) : typeof marker === 'number' && activeMonth ? (
+            <>
+              <strong>{months[marker - 1]}</strong>
+              <span>{monthReading(activeMonth)}</span>
+            </>
+          ) : (
+            <strong>Выберите месяц на графике</strong>
+          )}
         </div>
       </div>
       <div className="season-total">Всего недель — {weeks.length}</div>

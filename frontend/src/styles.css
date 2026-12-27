@@ -4702,10 +4702,14 @@ input::placeholder {
 .orchard-bee {
   position: absolute;
   pointer-events: none;
+  left: 0;
   width: clamp(29px, 8cqi, 45px);
-  bottom: 3%;
-  transform: translateX(-50%);
+  bottom: 6%;
+  transform: translateX(calc(var(--landing, 0px) - 50%));
   filter: drop-shadow(0 1px 1px #fffbd9) drop-shadow(0 3px 3px #44270c30);
+}
+.orchard-bee[data-west] svg {
+  scale: -1 1;
 }
 .orchard-bee svg {
   display: block;
@@ -4745,11 +4749,14 @@ input::placeholder {
   transform-origin: 0 0;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .app:not(.paused) .orchard-bee {
-    transition: left 430ms cubic-bezier(0.2, 0.8, 0.25, 1);
+  .app:not(.paused) .season-panel[data-arrived] .orchard-bee[data-flying] {
+    transition: transform 435ms cubic-bezier(0.22, 0.65, 0.33, 1);
   }
   .app:not(.paused) .season-panel[data-arrived] .orchard-bee svg {
     animation: bee-land 780ms var(--spring) both;
+  }
+  .app:not(.paused) .season-panel[data-arrived] .orchard-bee[data-flying] svg {
+    animation: bee-arc 475ms ease-in-out;
   }
   .app:not(.paused) .season-panel[data-arrived] .bee-wings {
     animation: bee-wing 85ms ease-in-out 10 alternate;
@@ -4768,8 +4775,12 @@ input::placeholder {
   }
 }
 @keyframes bee-land {
-  from { opacity: 0; transform: translate(-12px, -11px) rotate(-12deg); }
+  from { opacity: 0; transform: translateY(-10px) rotate(-12deg); }
   60% { transform: translateY(2px) rotate(5deg); }
+}
+@keyframes bee-arc {
+  32% { transform: translateY(-23%) rotate(-9deg); }
+  80% { transform: translateY(4%) rotate(6deg); }
 }
 @keyframes bee-wing {
   to { transform: scaleY(0.43) skewX(15deg); }
@@ -4794,10 +4805,68 @@ input::placeholder {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   background: linear-gradient(160deg, color-mix(in srgb, var(--surface) 44%, var(--tile)), var(--tile));
-  box-shadow: inset 0 -1px 0 var(--line);
   padding: 5px 4px;
-  border-radius: 0 0 17px 17px;
   gap: 2px;
+}
+.season-readout {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 6px 10px 9px;
+  min-height: 40px;
+  color: var(--green);
+  background: var(--tile);
+  border-radius: 0 0 17px 17px;
+  box-shadow: inset 0 -1px 0 var(--line);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+  font-size: 14px;
+}
+.season-readout strong {
+  color: var(--forest);
+  font-weight: 650;
+}
+.season-readout span {
+  color: var(--muted);
+  font-weight: 550;
+  margin-left: auto;
+  text-align: right;
+}
+.season-readout [data-signal] {
+  color: #8a510b;
+}
+.evening .season-readout [data-signal] {
+  color: #ffd788;
+}
+/* The longest date crosses two months. Keep the chart and the links under
+   the pointer stationary while previewing a different week. */
+@container season (width < 38ch) or (width < 330px) {
+  .season-readout {
+    font-size: 13px;
+    min-height: calc(2lh + 15px);
+    padding-inline: 7px;
+    text-wrap: balance;
+  }
+  .season-readout svg {
+    display: none;
+  }
+}
+@container season (width < 28ch) {
+  .season-readout {
+    flex-direction: column;
+    gap: 0;
+    text-align: center;
+  }
+  .season-readout span {
+    margin: 0;
+    text-align: inherit;
+  }
+}
+@container season (width < 22ch) {
+  .season-readout {
+    min-height: calc(3lh + 15px);
+  }
 }
 .season-chart button {
   min-width: 0;

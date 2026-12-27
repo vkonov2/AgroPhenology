@@ -1208,6 +1208,15 @@ if (process.env.DACHA_HISTORICAL === '1') {
     const chosen = page.locator('.day[aria-pressed=true]')
     const date = await chosen.getAttribute('data-date')
     const chart = page.locator('.season-chart')
+    const readout = page.locator('.season-readout')
+    const markerError = () =>
+      chart.evaluate((node) => {
+        const mark = node.querySelector('i[data-match]') ?? node.querySelector('i[data-selected]')
+        const bee = document.querySelector('.orchard-bee')?.getBoundingClientRect()
+        const box = mark?.getBoundingClientRect()
+        return bee && box ? Math.abs(bee.left + bee.width / 2 - box.left - box.width / 2) : Infinity
+      })
+    await expect.poll(markerError).toBeLessThan(1)
     await expect(page.locator('.season-total')).toHaveText('Всего недель — ' + forecast.weeks.length)
     const heights = await chart.locator('.season-marks i').evaluateAll((bars) =>
       bars.map((bar) => bar.getBoundingClientRect().height / bar.parentElement!.getBoundingClientRect().height),
@@ -1228,6 +1237,7 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await expect(group.locator('h4 svg')).toHaveAttribute('aria-hidden', 'true')
     const juneWeeks = forecast.weeks.filter((w) => w.start.startsWith('2027-06') && w.level !== 'none')
     await june.hover()
+    await expect(readout.locator('strong')).toHaveText('Июнь')
     await expect(matches).toHaveCount(juneWeeks.length)
     await expect(crossing).toHaveAttribute('data-match')
     await july.hover()
@@ -1249,16 +1259,43 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await expect(crossing).toBeFocused()
     await expect(june.locator('i[data-match]')).toHaveCount(1)
     await expect(june.locator('i').last()).toHaveAttribute('data-match')
+    await expect(readout.locator('strong')).toHaveText('28 июня – 4 июля')
+    const time = forecast.weeks.find((w) => w.start === '2027-06-28')!
+    await expect(readout.locator('span')).toHaveText(`${time.hits} из ${time.valid} сезонов`)
+    await expect.poll(markerError).toBeLessThan(1)
     await july.hover()
     await expect(matches).toHaveCount(4)
     await page.mouse.move(0, 0)
     await expect(june.locator('i').last()).toHaveAttribute('data-match')
     await page.locator('.frequent-filter input').check()
     await expect(chart.locator('i[data-match]')).toHaveCount(0)
+    await expect.poll(markerError).toBeLessThan(1)
     await expect(chart.locator('i')).toHaveCount(forecast.weeks.length)
     await expect(chosen).toHaveAttribute('data-date', date!)
     expect(log.forPath('forecast')).toHaveLength(1)
     expect(log.events()).not.toContain('week_open')
+  })
+
+  test('На узком экране длинная дата не сдвигает список, пропуск отличается от отсутствия сигнала', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 568 })
+    await start(page)
+    await result(page)
+    await page.evaluate(() => document.fonts.ready)
+    const readout = page.locator('.season-readout')
+    const height = () => readout.evaluate((node) => node.getBoundingClientRect().height)
+    const original = await height()
+    const chart = page.locator('.season-chart')
+    await chart.getByRole('button', { name: /^Апр\./ }).hover()
+    await expect(readout.locator('span')).toHaveText('Вне расчёта')
+    await chart.getByRole('button', { name: /^Май\./ }).hover()
+    await expect(readout.locator('span')).toHaveText('0 с сигналом · 1 без оценки')
+    await page.locator('.links button').filter({ hasText: '25–30 мая' }).hover()
+    await expect(readout.locator('span')).toHaveText('Без оценки')
+    await page.locator('.links button').filter({ hasText: '30 августа – 5 сентября' }).hover()
+    await expect(readout.locator('strong')).toHaveText('30 августа – 5 сентября')
+    expect(await height()).toBe(original)
   })
 
   test('Панорама появляется над графиком, оставляет метки на месте и учитывает сокращение движения', async ({
