@@ -619,6 +619,45 @@ function Picker({
   )
 }
 
+function TrailBloom({ last = false }: { last?: boolean }) {
+  return (
+    <svg className={last ? 'trail-bloom last' : 'trail-bloom'} viewBox="0 0 108 30" focusable="false">
+      <path
+        d="M1 29Q27 29 43 23Q59 19 75 26L107 29M38 25Q55 21 55 11"
+        fill="none"
+        stroke="#71974a"
+        strokeWidth="2"
+      />
+      <path
+        fill="#5c953f"
+        d="M35 26Q16 31 12 16Q30 14 35 26M59 22Q64 9 78 7Q76 21 59 22M84 27Q94 17 102 21Q99 28 84 27"
+      />
+      <path fill="#91b947" d="M46 23Q32 21 29 5Q44 7 46 23M70 25Q77 12 89 14Q86 26 70 25" />
+      <path
+        stroke="#deeda5"
+        strokeWidth="1.3"
+        strokeLinecap="round"
+        fill="none"
+        d="M34 26l-15-6m26 3-10-12m26 10 12-10m-1 13 10-7"
+      />
+      <g className="trail-flower">
+        {[0, 72, 144, 216, 288].map((turn) => (
+          <path
+            key={turn}
+            transform={`rotate(${turn} 55 13)`}
+            d="M55 14C42 5 54-3 58 3Q62 8 55 14"
+            stroke="#cb8738"
+            strokeWidth=".7"
+            fill="currentColor"
+          />
+        ))}
+        <circle cx="55" cy="13" r="5" fill="#ef9825" />
+        <circle cx="54" cy="12" r="3" fill="#ffd566" />
+      </g>
+    </svg>
+  )
+}
+
 // The drawing follows confirmed choices in either order. The form controls remain
 // the only source of state, including after clearing a field or navigating back.
 function GardenTrail({ steps }: { steps: number }) {
@@ -626,6 +665,8 @@ function GardenTrail({ steps }: { steps: number }) {
   return (
     <div className="garden-trail" data-steps={steps} aria-hidden>
       <div className="vine" />
+      {steps > 0 && <TrailBloom />}
+      {steps === 2 && <TrailBloom last />}
       <div className="ladybird">
         <svg viewBox="0 0 46 32" focusable="false">
           <defs>

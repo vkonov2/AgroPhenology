@@ -19,6 +19,42 @@ import { Busy, DemoBadge, Failure, Help, PairForm, openDialogFrom } from './shar
 import { Planner } from './Planner'
 import { focusDay } from './Grid'
 
+// Keep the familiar sprout silhouette from sprout.svg. At dusk only the
+// celestial body and the palette change, so the header keeps its size.
+function BrandMark() {
+  return (
+    <svg
+      className="brand-mark"
+      width="43"
+      height="43"
+      viewBox="0 0 52 52"
+      fill="none"
+      aria-hidden
+      focusable="false"
+    >
+      <g className="brand-sky">
+        <circle className="brand-sun" cx="20" cy="11" r="8" fill="#efa431" />
+        <path
+          className="brand-moon"
+          fill="#ffe5a7"
+          d="M22 2A9 9 0 1 0 29 15A8 8 0 0 1 22 2M29 3l1 3 3 1-3 1-1 3-1-3-3-1 3-1Z"
+        />
+      </g>
+      <g strokeWidth="3.5" strokeLinecap="round">
+        <g className="brand-right">
+          <path fill="var(--right-leaf)" d="M26 32C25 15 35 8 49 8c1 15-6 25-23 24Z" />
+          <path stroke="currentColor" d="M25 46q-1-15 13-28" />
+        </g>
+        <g className="brand-left">
+          <path fill="var(--left-leaf)" d="M24 38C9 39 2 33 2 19c13-1 23 6 22 19Z" />
+          <path stroke="currentColor" d="M25 44q-3-9-13-15" />
+        </g>
+      </g>
+      <path d="M6 49q18-15 40 0Z" fill="currentColor" />
+    </svg>
+  )
+}
+
 function App() {
   const [data, set] = useState<Awaited<ReturnType<typeof bootstrap>>>()
   const [error, fail] = useState('')
@@ -108,7 +144,7 @@ function App() {
       <header>
         <div className="wrap top">
           <a href="/" className="brand">
-            <img width="43" height="43" alt="" src="/sprout.svg" />
+            <BrandMark />
             Цифровая дача
           </a>
           <div className="header-actions">

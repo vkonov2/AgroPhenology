@@ -201,10 +201,10 @@
   .home:not(.paused) .garden-trail .vine {
     transition: transform 0.72s cubic-bezier(0.36, 0.03, 0.19, 1);
   }
-  .home:not(.paused) .garden-trail[data-steps='1'] svg {
+  .home:not(.paused) .garden-trail[data-steps='1'] .ladybird svg {
     animation: scuttle 0.72s ease-in-out;
   }
-  .home:not(.paused) .garden-trail[data-steps='2'] svg {
+  .home:not(.paused) .garden-trail[data-steps='2'] .ladybird svg {
     animation: alight 0.76s ease-in-out;
   }
 }
@@ -227,5 +227,84 @@
   }
   86% {
     transform: scale(1.05, 0.94);
+  }
+}
+
+.trail-bloom {
+  position: absolute;
+  bottom: 1px;
+  height: 23px;
+  left: 9%;
+  color: #fffaf0;
+  transform-origin: 50% 100%;
+  filter: drop-shadow(0 1px 2px #622e021c);
+}
+.trail-bloom.last {
+  left: auto;
+  right: 9%;
+  color: #ffcfb3;
+}
+.evening .trail-bloom {
+  filter: drop-shadow(0 0 4px #ffe29050);
+}
+@media (max-width: 720px), (max-height: 780px) {
+  .trail-bloom {
+    height: 17px;
+  }
+}
+@media (max-height: 680px) {
+  .trail-bloom {
+    height: 12px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .brand-left,
+  .brand-right {
+    transform-origin: 25px 46px;
+  }
+  .app:not(.paused, .settled) .brand-left {
+    animation: unfold-mark 560ms 75ms var(--spring) backwards;
+  }
+  .app:not(.paused, .settled) .brand-right {
+    animation: unfold-mark 680ms 175ms var(--spring) backwards;
+  }
+  .app:not(.paused, .settled) .brand-sky {
+    animation: dawn-mark 730ms 250ms var(--spring) backwards;
+  }
+  .app:not(.paused) .brand:is(:hover, :focus-visible) .brand-mark {
+    transform-origin: 50% 90%;
+    animation: meadow-breeze 800ms ease-in-out;
+  }
+  .home:not(.paused) .trail-bloom {
+    --opening: 240ms;
+    animation: trail-grow 440ms var(--opening) var(--spring) backwards;
+  }
+  .home:not(.paused) .trail-bloom.last {
+    --opening: 420ms;
+  }
+  .home:not(.paused) .trail-flower {
+    transform-origin: 55px 13px;
+    animation: petal-open 510ms calc(140ms + var(--opening)) var(--spring) backwards;
+  }
+}
+@keyframes unfold-mark {
+  from {
+    transform: scale(0.35) rotate(-8deg);
+  }
+}
+@keyframes dawn-mark {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@keyframes trail-grow {
+  from {
+    transform: scale(0.4, 0);
+  }
+}
+@keyframes petal-open {
+  from {
+    transform: rotate(-40deg) scale(0);
   }
 }

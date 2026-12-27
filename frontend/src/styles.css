@@ -225,11 +225,17 @@ small {
   color: var(--forest);
   text-decoration: none;
 }
-.brand img {
-  transition: transform 0.5s var(--spring);
+.brand-mark {
+  --right-leaf: #267447;
+  --left-leaf: #75a840;
+  color: #164e36;
 }
-.brand:hover img {
-  transform: rotate(-12deg) scale(1.09);
+.brand-moon,
+.evening .brand-sun {
+  display: none;
+}
+.evening .brand-moon {
+  display: inline;
 }
 .how,
 .icon {
@@ -1075,7 +1081,7 @@ dialog .fields {
 .planning .brand {
   font-size: 22px;
 }
-.planning .brand img {
+.planning .brand-mark {
   width: 37px;
   height: 37px;
 }
@@ -1958,8 +1964,8 @@ figcaption {
     gap: 7px;
     letter-spacing: -0.9px;
   }
-  .brand img,
-  .planning .brand img {
+  .brand-mark,
+  .planning .brand-mark {
     width: 35px;
     height: 35px;
   }
@@ -3036,8 +3042,10 @@ input::placeholder {
   background: #50362f;
   color: #ffdfc1;
 }
-.evening .brand img {
-  filter: brightness(1.5);
+.evening .brand-mark {
+  --right-leaf: #54bc91;
+  --left-leaf: #acdb6c;
+  color: #80ba95;
 }
 /* Calendar typography and interaction */
 .planner {
@@ -4173,7 +4181,7 @@ input::placeholder {
     font-size: 19px;
     gap: 8px;
   }
-  .home .brand img {
+  .home .brand-mark {
     width: 32px;
     height: 32px;
   }
@@ -4300,7 +4308,7 @@ input::placeholder {
   .home .brand {
     gap: 5px;
   }
-  .home .brand img {
+  .home .brand-mark {
     width: 31px;
     height: 31px;
   }
