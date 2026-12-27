@@ -1,17 +1,92 @@
 .week-evidence {
+  --shade: var(--tile);
+  --tone: var(--muted);
+  --rule: color-mix(in srgb, var(--tone) 17%, transparent);
   container: evidence / inline-size;
   display: grid;
   grid-template-columns: minmax(0, 1fr) min(29%, 128px);
-  gap: 2%;
+  gap: 8px 2%;
   align-items: center;
-  border-radius: 16px;
-  padding: 10px 12px;
-  background: var(--tile);
+  margin-top: 12px;
+  border-radius: 18px;
+  padding: 0 14px 12px;
+  color: var(--tone);
+  background: linear-gradient(118deg, var(--shade), color-mix(in srgb, var(--shade) 28%, var(--surface)));
+  box-shadow: inset 0 0 0 1px var(--rule);
 }
 .week-evidence:has(.count strong) {
   position: relative;
   isolation: isolate;
-  background: linear-gradient(110deg, color-mix(in srgb, #f8b745 16%, var(--surface)), var(--tile));
+  --tone: #875011;
+  --shade: #fff3d4;
+}
+.week-evidence[data-level='rare'] {
+  --shade: #fff6e5;
+}
+.week-evidence[data-level='frequent'] {
+  --shade: #ffe4a3;
+}
+.evening .week-evidence:has(.count strong) {
+  --tone: #ffda92;
+  --shade: #484333;
+}
+.evening .week-evidence[data-level='frequent'] {
+  --shade: #5b4329;
+}
+.week-evidence .frequency {
+  grid-column: 1 / -1;
+  margin: 0;
+  border-bottom: 1px solid var(--rule);
+}
+.week-summary .week-evidence .frequency .level {
+  background: none;
+  padding: 0;
+  color: var(--tone);
+  font-weight: 680;
+  min-height: 36px;
+}
+.week-evidence .level svg {
+  flex-shrink: 0;
+}
+.week-evidence .all-season {
+  position: relative;
+  isolation: isolate;
+  margin-right: -6px;
+  padding-inline: 8px;
+  color: var(--forest);
+}
+.week-evidence .all-season::before {
+  content: '';
+  position: absolute;
+  inset: 7px 0;
+  z-index: -1;
+  background: var(--surface);
+  border-radius: 10px;
+  box-shadow: 0 1px 3px #643c0e18, inset 0 0 0 1px var(--rule);
+}
+.week-evidence .missing {
+  color: var(--muted);
+  font-weight: 500;
+  margin: 0;
+}
+.week-evidence .season-sprig + .missing,
+.week-evidence .count + .missing {
+  grid-column: 1 / -1;
+  padding-top: 7px;
+  border-top: 1px dashed var(--rule);
+}
+@container evidence (width < 303px) {
+  .week-evidence .level .lucide-triangle-alert {
+    display: none;
+  }
+  .week-evidence .frequency .level {
+    font-size: 13px;
+  }
+}
+@container evidence (width < 276px) {
+  .week-evidence .all-season svg {
+    display: none;
+  }
 }
 .week-evidence:has(.count strong)::before {
   content: '';
@@ -26,7 +101,7 @@
     #c08e4552 10px 11px,
     transparent 12px
   );
-  mask-image: radial-gradient(ellipse 48% 94% at 94% 108%, black, transparent);
+  mask-image: radial-gradient(ellipse 48% 68% at 94% 108%, black, transparent);
 }
 .week-evidence .count:has(strong) {
   grid-column: 1 / -1;
@@ -63,21 +138,20 @@
     sans-serif;
   letter-spacing: -0.04em;
   margin: 0;
-  color: #8c510d;
+  color: var(--tone);
 }
 .week-summary .count strong small {
   font-size: 0.62em;
   font-weight: 580;
   letter-spacing: -0.02em;
 }
-.evening .week-summary .count strong {
-  color: #ffd385;
-}
 /* Keep the action and the qualification in view on short phones. Leave
    the stacked version intact when a browser minimum font size needs it. */
 @media (max-height: 740px) {
-  .week-summary .frequency {
-    margin: 4px 0;
+  .week-evidence {
+    margin-top: 8px;
+    row-gap: 5px;
+    padding-bottom: 8px;
   }
   @container evidence (width > 25ch) {
     .week-evidence .count:has(strong) {
@@ -114,6 +188,18 @@
   stroke-dasharray: 3 4;
 }
 @media (prefers-reduced-motion: no-preference) {
+  .app:not(.paused) .week-summary[data-direction] {
+    animation: week-turn 265ms cubic-bezier(0.2, 0.78, 0.2, 1);
+  }
+  .week-summary[data-direction='previous'] {
+    --week-offset: -10px;
+  }
+  @keyframes week-turn {
+    from {
+      opacity: 0.52;
+      transform: translateX(var(--week-offset, 10px));
+    }
+  }
   .app:not(.paused) .week-summary .count strong {
     transform-origin: left center;
     animation: number-arrival 350ms var(--spring) both;

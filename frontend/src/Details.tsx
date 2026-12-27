@@ -559,36 +559,37 @@ function SeasonSprig({ w }: { w: Week }) {
 
 function WeekSummary({ w, overview, children }: { w: Week; overview: ReactNode; children: ReactNode }) {
   const missing = w.level === 'insufficient'
+  const available = `${w.valid}\u00a0из\u00a0${seasons.length}`
   return (
     <>
-      <div className="frequency">
-        <div className={'level ' + w.level}>
-          {missing && <CircleDashed aria-hidden />}
-          {levelText[w.level]}
+      <div className="week-evidence" data-level={w.level}>
+        <div className="frequency">
+          <div className={'level ' + w.level}>
+            {missing ? <CircleDashed aria-hidden /> : signal(w) && <TriangleAlert aria-hidden />}
+            {levelText[w.level]}
+          </div>
+          {overview}
         </div>
-        {overview}
-      </div>
-      <div className="week-evidence">
         {missing ? (
-          <p className="missing">Сезонов с данными — {w.valid} из 5. Для оценки нужны хотя бы три.</p>
+          <p className="missing">Сезонов с данными — {available}. Для оценки нужны хотя бы три.</p>
         ) : w.hits ? (
           <h3 className="count">
-            <span>Условия для болезни в эту неделю</span>{' '}
+            <span>Условия для болезни возникали</span>{' '}
             <strong>
-              {w.hits} <small>из</small> {w.valid}
+              <small>в</small> {w.hits} <small>из</small> {w.valid}
             </strong>{' '}
             <span>прошлых сезонов</span>
             <SeasonSprig w={w} />
           </h3>
         ) : (
-          <h3 className="count">Таких условий не было ни в одном из {w.valid} прошлых сезонов</h3>
+          <h3 className="count">Условий для болезни не было ни в одном из {w.valid} прошлых сезонов</h3>
         )}
         {(missing || !w.hits) && <SeasonSprig w={w} />}
+        {!missing && w.valid < seasons.length && (
+          <p className="missing">В расчёт вошли {available} сезонов.</p>
+        )}
       </div>
       {children}
-      {!missing && w.valid < 5 && (
-        <p className="missing">В расчёт вошли {w.valid} из 5 сезонов. По остальным данных недостаточно.</p>
-      )}
     </>
   )
 }
@@ -806,6 +807,23 @@ export function Details({
   const part = w && withinSeason(w, support)
   const outside = support && !covers(support, date)
   const partial = w && part && (w.start !== part.start || w.end !== part.end)
+  // Only the keyed summary moves. The heading and focused week controls stay put.
+  const summary = useRef<HTMLDivElement>(null)
+  const lastWeek = useRef<{ id: string; start: string } | null>(null)
+  const forecastId = f?.forecast_id
+  const start = w?.start
+  useLayoutEffect(() => {
+    const previous = lastWeek.current
+    const node = summary.current
+    if (!node || !forecastId || !start) {
+      lastWeek.current = null
+      return
+    }
+    if (previous?.id === forecastId && previous.start !== start) {
+      node.dataset.direction = previous.start < start ? 'next' : 'previous'
+    }
+    lastWeek.current = { id: forecastId, start }
+  }, [forecastId, start, outside])
   const overview = f?.mode === 'historical' && f.weeks.length > 0 && (
     <button className="flat all-season" type="button" onClick={showSeason}>
       <ChartColumn size={17} />
@@ -869,7 +887,7 @@ export function Details({
               {f.mode === 'demo' ? (
                 <DemoSeasonHistory key={w.start} w={w} />
               ) : (
-                <div key={w.start} className="week-summary">
+                <div ref={summary} key={w.start} className="week-summary">
                   <WeekSummary w={w} overview={overview}>
                     {part && (
                       <InspectionHint w={w} period={part} calendar={calendar} forecast={f} layers={layers} />
