@@ -16,7 +16,7 @@ import { track, newRequestId } from './analytics'
 import { reason, calendarFields, errorCode, type Pair, type Calendar } from './api'
 import { bootstrap, fresh, type Saved, type View } from './session'
 import { useVisitInterest } from './Details'
-import { Busy, DemoBadge, Failure, Help, PairForm, openDialogFrom } from './shared'
+import { Busy, CatalogWait, DemoBadge, Failure, Help, PairForm, openDialogFrom } from './shared'
 import { Planner } from './Planner'
 import { focusDay } from './Grid'
 
@@ -172,7 +172,7 @@ function App() {
           </div>
         </div>
       </header>
-      {!data ? (
+      {!data && (planning || error) ? (
         <main className="loading">
           {error ? (
             <div className="boot-error">
@@ -197,7 +197,7 @@ function App() {
         />
       ) : (
         <main className="hero">
-          {data.catalog.config.mode === 'demo' && <DemoBadge />}
+          {data?.catalog.config.mode === 'demo' && <DemoBadge />}
           <h1>
             Когда сажать и за чем
             <br className="desktop-break" /> следить{' '}
@@ -213,10 +213,14 @@ function App() {
             <MapPin size={20} />
             Календарь для средней полосы России
           </p>
-          <PairForm
-            {...data.catalog}
-            onReady={(pair, cal, renewed) => ready(pair, cal, undefined, renewed)}
-          />
+          {data ? (
+            <PairForm
+              {...data.catalog}
+              onReady={(pair, cal, renewed) => ready(pair, cal, undefined, renewed)}
+            />
+          ) : (
+            <CatalogWait />
+          )}
         </main>
       )}
       {!planning && (

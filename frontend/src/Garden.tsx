@@ -1,6 +1,7 @@
 import { memo, useLayoutEffect, useRef, type CSSProperties } from 'react'
 import { Balloon } from './Balloon'
 import { GardenCat } from './GardenCat'
+import { SeasonLandscape } from './SeasonLandscape'
 
 // Keep the glints in the open sky, clear of the headline and the form.
 const stars = [
@@ -191,7 +192,9 @@ export const Garden = memo(function Garden({ evening, paused }: { evening: boole
       <div className="flight" ref={flight}>
         <Balloon />
       </div>
-      <div className="painting" />
+      <div className="painting">
+        <SeasonLandscape month={7} />
+      </div>
       <div className="garden-friend">
         <GardenCat />
         {!evening && <Butterfly />}

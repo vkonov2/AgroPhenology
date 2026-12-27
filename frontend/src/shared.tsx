@@ -342,6 +342,28 @@ function matchedTitle(title: string, query: string) {
   )
 }
 
+const cropTitle = 'Что выращиваете?'
+const submitTitle = 'Показать календарь'
+
+// The same text must wrap into the same number of lines before and after the
+// catalogue arrives, including when a browser enforces a larger minimum font.
+function PickerCaption({ id, place, count }: { id?: string; place?: boolean; count?: number }) {
+  return (
+    <label htmlFor={id} className={place ? undefined : 'crop-label'}>
+      {place ? (
+        <>
+          Где <span className="long-label">находится </span>участок?
+        </>
+      ) : (
+        <>
+          {cropTitle}
+          <small aria-hidden="true">{count ?? <i className="counter-space" />} культур</small>
+        </>
+      )}
+    </label>
+  )
+}
+
 function Picker({
   label,
   hint,
@@ -569,18 +591,7 @@ function Picker({
   const group = place ? 'населённых пунктов' : 'культур'
   return (
     <div className={'picker ' + (open ? 'expanded' : '')}>
-      <label htmlFor={id} className={place ? undefined : 'crop-label'}>
-        {mapButton ? (
-          <>
-            Где <span className="long-label">находится </span>участок?
-          </>
-        ) : (
-          <>
-            {label}
-            <small aria-hidden="true">{items.length} культур</small>
-          </>
-        )}
-      </label>
+      <PickerCaption id={id} place={place} count={items.length} />
       <div
         className="input-wrap"
         data-picked={selected ? true : undefined}
@@ -788,6 +799,39 @@ function GardenTrail({ steps }: { steps: number }) {
   )
 }
 
+function LocationHint() {
+  return (
+    <div className="hint">
+      <ShieldCheck size={17} aria-hidden />
+      <span>Точный адрес не нужен. Достаточно выбрать ближайший город или район на карте.</span>
+    </div>
+  )
+}
+
+// Keep the heading in place while the catalogue is loading. Do not mount
+// controls, read the saved selection or count a form impression until ready.
+export function CatalogWait() {
+  return (
+    <div className="pair-card waiting-catalog">
+      <div className="fields" aria-hidden>
+        <div className="picker">
+          <PickerCaption />
+        </div>
+        <div className="picker">
+          <PickerCaption place />
+          <span className="open-map">На карте</span>
+        </div>
+        <span className="action-space">{submitTitle}</span>
+      </div>
+      <LocationHint />
+      <div role="status">
+        <GuideArt step={1} />
+        Загружаем календарь…
+      </div>
+    </div>
+  )
+}
+
 export function PairForm({
   crops,
   places,
@@ -920,7 +964,7 @@ export function PairForm({
     <form
       ref={form}
       aria-busy={loading}
-      className="choice ym-hide-content"
+      className="pair-card choice ym-hide-content"
       onSubmit={(e) => {
         e.preventDefault()
         void submit()
@@ -930,7 +974,7 @@ export function PairForm({
       <div className="fields">
         <Picker
           flow_id={flow_id}
-          label="Что выращиваете?"
+          label={cropTitle}
           hint="Выберите культуру"
           items={crops.map((c) => ({
             value: c.crop_id,
@@ -978,16 +1022,13 @@ export function PairForm({
             </>
           ) : (
             <>
-              Показать календарь
+              {submitTitle}
               {crop && place ? <GuideArt step={1} /> : <ArrowRight size={20} />}
             </>
           )}
         </button>
       </div>
-      <div className="hint">
-        <ShieldCheck size={17} />
-        <span>Точный адрес не нужен. Достаточно выбрать ближайший город или район на карте.</span>
-      </div>
+      <LocationHint />
       {mapping && (
         <Dialog
           title="Место участка"

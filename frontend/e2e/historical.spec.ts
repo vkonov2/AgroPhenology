@@ -7,6 +7,7 @@ import {
   checkPublicCopy,
   change,
   choose,
+  crop,
   date,
   details,
   mobileViewport,
@@ -64,6 +65,66 @@ if (process.env.DACHA_HISTORICAL === '1') {
     }
     await expect(page.getByRole('combobox', { name: /Что выращиваете/ })).toBeVisible()
     await simpleCopy(page)
+  })
+
+  test('Медленный старт • заголовок сохраняет место, показ формы учитывается только после загрузки', async ({
+    page,
+  }) => {
+    const log = observe(page)
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.route('**/garden.webp', (r) => r.abort())
+    let resume!: () => void
+    const hold = new Promise<void>((ok) => {
+      resume = ok
+    })
+    await page.route('**' + api + 'crops', async (route) => {
+      await hold
+      await route.continue()
+    })
+    const title = page.getByRole('heading', { level: 1 })
+    const titleY = () => title.evaluate((el) => el.getBoundingClientRect().top)
+    let before: number
+    try {
+      await page.goto('/')
+      await expect(title).toContainText('Когда сажать')
+      await expect(page.getByRole('status')).toContainText('Загружаем календарь')
+      await expect(page.locator('.painting .cottage')).toBeVisible()
+      await expect(page.locator('.choice, [role=combobox]')).toHaveCount(0)
+      await expect(button(page, 'Как это работает')).toBeDisabled()
+      await page.evaluate(() => document.fonts.ready)
+      before = await titleY()
+      expect(log.events()).not.toContain('landing_view')
+    } finally {
+      resume()
+    }
+    await expect(crop(page)).toBeEnabled()
+    await page.evaluate(() => document.fonts.ready)
+    expect(Math.abs((await titleY()) - before)).toBeLessThan(2)
+    await expect(page.locator('.waiting-catalog')).toHaveCount(0)
+    await expect.poll(log.events).toContain('landing_view')
+    await choose(page, 'crop', 'Яблоня')
+    await expect(crop(page)).toHaveValue('Яблоня')
+    expect(log.events().filter((e) => e === 'landing_view')).toHaveLength(1)
+  })
+
+  test('Медленный старт • сохранённый календарь открывается без главной страницы', async ({ page }) => {
+    await start(page)
+    let resume!: () => void
+    const hold = new Promise<void>((ok) => {
+      resume = ok
+    })
+    await page.route('**' + api + 'crops', async (route) => {
+      await hold
+      await route.continue()
+    })
+    try {
+      await page.reload({ waitUntil: 'domcontentloaded' })
+      await expect(page.locator('.planning .loading')).toContainText('Загружаем календарь')
+      await expect(page.locator('.hero, .landscape, .choice')).toHaveCount(0)
+    } finally {
+      resume()
+    }
+    await expect(page.locator('.planner[data-restored]')).toBeVisible()
   })
 
   test('При возврате на календарь градусы Цельсия обходятся без полной латиницы', async ({ page }) => {

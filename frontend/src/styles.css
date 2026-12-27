@@ -491,7 +491,7 @@ small {
 .sub svg {
   color: #398552;
 }
-.choice {
+.pair-card {
   text-align: left;
   background: linear-gradient(125deg, #fff, #fffffff7);
   border-radius: 26px;
@@ -504,6 +504,66 @@ small {
     0 0 0 1px #243e1e10,
     inset 0 1px 1px #fff;
   position: relative;
+}
+.waiting-catalog .hint,
+.waiting-catalog .fields {
+  visibility: hidden;
+}
+.waiting-catalog .picker {
+  padding-bottom: var(--field-height);
+}
+.waiting-catalog .counter-space {
+  display: inline-block;
+  width: 1.5ch;
+}
+.waiting-catalog .open-map {
+  display: flex;
+}
+.waiting-catalog .open-map::before {
+  content: '';
+  width: 16px;
+}
+.waiting-catalog .action-space {
+  display: flex;
+  align-items: center;
+  min-height: var(--field-height);
+  padding: 7px 20px;
+  font-weight: 750;
+  line-height: 1.4;
+  letter-spacing: -0.015em;
+  gap: 13px;
+}
+.waiting-catalog .action-space::after {
+  content: '';
+  flex: 0 0 20px;
+}
+.waiting-catalog [role='status'] {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: var(--forest);
+  font-weight: 580;
+  text-align: center;
+  border-radius: inherit;
+  background: radial-gradient(ellipse at 50% 40%, color-mix(in srgb, var(--green) 6%, transparent), transparent 70%);
+}
+.waiting-catalog [role='status'] svg {
+  width: 58px;
+  height: 58px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app:not(.paused) .waiting-catalog [role='status'] {
+    animation: reveal 180ms ease-out 160ms backwards;
+  }
+}
+@media (max-width: 720px) and (min-height: 606px), (max-width: 530px) {
+  .waiting-catalog .action-space {
+    margin-top: 3px;
+  }
 }
 .fields {
   display: grid;
@@ -763,12 +823,52 @@ input::placeholder {
   inset: auto 0 0;
   height: 33.35vw;
   max-height: 63svh;
-  background-image: var(--garden);
   background-position: center bottom;
   background-size: cover;
-  background-repeat: no-repeat;
   mask-image: linear-gradient(to bottom, transparent, #0001 4%, #0008 12%, #000e 20%, black 28%);
   animation: reveal 0.56s both;
+}
+/* The little house from the calendar is already in the bundle. Give the
+   kitten a meadow while WebP is in flight, or if the network drops. */
+.painting::before,
+.painting::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.painting::before {
+  background:
+    radial-gradient(ellipse 75% 38% at 20% 118%, var(--near-hill, #70a55b) 99%, transparent 100%),
+    radial-gradient(ellipse 70% 51% at 83% 122%, var(--far-hill, #a2c46b) 99%, transparent 100%),
+    radial-gradient(ellipse 77% 48% at 23% 114%, var(--hill-light, #d2e39d) 99%, transparent 100%);
+}
+.painting .season-landscape {
+  position: absolute;
+  width: min(94%, 139svh);
+  height: 72%;
+  bottom: 0;
+  right: max(-19%, -19svh);
+}
+.painting .sky-disc {
+  display: none;
+}
+.evening .painting {
+  --near-hill: #215452;
+  --far-hill: #28645c;
+  --hill-light: #35696d;
+}
+.evening .painting .season-landscape {
+  --leaf: #5da581;
+  --shade: #266d5e;
+  --pine: #205061;
+  --meadow: #488470;
+}
+.painting::after {
+  background-image: var(--garden);
+  background-position: inherit;
+  background-size: inherit;
+  background-repeat: no-repeat;
 }
 .motion {
   position: absolute;
@@ -996,7 +1096,7 @@ dialog[open] {
   font-size: 14px;
   margin-top: 2px;
 }
-dialog .choice {
+dialog .pair-card {
   box-shadow: none;
   margin: 0;
   padding: 0;
@@ -1903,7 +2003,7 @@ figcaption {
   .sub {
     margin-top: 19px;
   }
-  .choice {
+  .pair-card {
     margin-top: 27px;
     padding-block: 20px;
   }
@@ -1960,13 +2060,13 @@ figcaption {
   .hero h1 {
     font-size: clamp(43px, 6.3vw, 61px);
   }
-  .choice {
+  .pair-card {
     max-width: 650px;
   }
   .fields {
     grid-template-columns: 1fr 1fr;
   }
-  .go {
+  :is(.go, .action-space) {
     grid-column: 1/-1;
   }
   .home {
@@ -2083,7 +2183,7 @@ figcaption {
   .home {
     padding-bottom: clamp(141px, 100svh - 642px, min(24svh, 260px));
   }
-  .home .choice {
+  .home .pair-card {
     width: min(460px, 100%);
     border-radius: 22px;
     margin-top: 25px;
@@ -2443,7 +2543,7 @@ figcaption {
     top: 23%;
     left: 9%;
   }
-  .home .choice {
+  .home .pair-card {
     background: linear-gradient(130deg, #fffffff9, #fffef9fa);
   }
   .hero h1 {
@@ -2802,7 +2902,7 @@ figcaption {
   font-size: 14px;
   font-weight: 420;
 }
-.hero .choice {
+.hero .pair-card {
   border: 1px solid #ffffffd9;
   box-shadow:
     0 18px 55px -22px #133b1f45,
@@ -2885,7 +2985,7 @@ input::placeholder {
   .header-actions {
     gap: 9px;
   }
-  .hero .choice {
+  .hero .pair-card {
     padding-inline: 14px;
   }
 }
@@ -2955,7 +3055,7 @@ input::placeholder {
 .evening .hero h1 svg {
   fill: #fdc76c;
 }
-.evening .choice,
+.evening .pair-card,
 .evening .card,
 .evening .modal-inner,
 .evening .modal-head,
@@ -2965,15 +3065,15 @@ input::placeholder {
   background: var(--surface);
   border-color: var(--line);
 }
-.evening .choice {
+.evening .pair-card {
   box-shadow:
     0 18px 60px #08162160,
     0 0 0 1px var(--line);
 }
-.evening .modal-inner .choice {
+.evening .modal-inner .pair-card {
   box-shadow: none;
 }
-.evening .hero .choice {
+.evening .hero .pair-card {
   background: linear-gradient(155deg, #14344bfa, #0b293bf5);
 }
 .evening .input-wrap,
@@ -4277,7 +4377,7 @@ input::placeholder {
   .hero .sub {
     margin-top: clamp(10px, calc(5svh - 18px), 19px);
   }
-  .home .choice {
+  .home .pair-card {
     margin-top: clamp(12px, calc(6svh - 22px), 24px);
     padding-block: clamp(12px, calc(4svh - 12px), 18px);
   }
@@ -4336,7 +4436,7 @@ input::placeholder {
     font-size: 14px;
     margin-top: 10px;
   }
-  .home .choice {
+  .home .pair-card {
     container-type: inline-size;
     width: 100%;
     margin-top: 13px;
@@ -4348,7 +4448,7 @@ input::placeholder {
     grid-template-columns: 1fr 1fr minmax(198px, 0.92fr);
     gap: 10px;
   }
-  .hero .go {
+  .hero :is(.go, .action-space) {
     grid-column: auto;
     font-size: 14px;
     gap: 7px;
@@ -4396,10 +4496,10 @@ input::placeholder {
   .hero .fields {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .hero .go {
+  .hero :is(.go, .action-space) {
     grid-column: 1/-1;
   }
-  .home .choice {
+  .home .pair-card {
     width: 100%;
     max-width: 590px;
   }
@@ -4410,7 +4510,7 @@ input::placeholder {
     .hero .fields {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
-    .hero .fields .go {
+    .hero .fields :is(.go, .action-space) {
       grid-column: 1 / -1;
       margin-top: 0;
     }
@@ -4425,7 +4525,7 @@ input::placeholder {
   .hero {
     padding-inline: 12px;
   }
-  .home .choice {
+  .home .pair-card {
     padding-inline: 12px;
   }
 }
@@ -4440,7 +4540,7 @@ input::placeholder {
     width: 31px;
     height: 31px;
   }
-  .hero .go {
+  .hero :is(.go, .action-space) {
     padding-inline: 12px;
     gap: 8px;
   }
@@ -4451,20 +4551,20 @@ input::placeholder {
   .app.home {
     padding-bottom: clamp(48px, 17svh - 5px, 68px);
   }
-  .home .choice {
+  .home .pair-card {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 7px 10px;
     padding-block: 9px;
   }
-  .home .choice > * {
+  .home .pair-card > * {
     grid-column: 1 / -1;
   }
   @container (min-width: calc(27ch + 113px)) {
     .hero .fields {
       display: contents;
     }
-    .hero .fields .go {
+    .hero .fields :is(.go, .action-space) {
       grid-area: 2 / 2;
     }
     .hero .hint {
@@ -4491,7 +4591,7 @@ input::placeholder {
   .hero .sub {
     margin-top: 4px;
   }
-  .hero .choice {
+  .hero .pair-card {
     margin-top: 6px;
   }
   .hero .picker .open-map {
@@ -4572,10 +4672,10 @@ input::placeholder {
     margin-top: 17px;
   }
   .hero .sub,
-  .hero .choice {
+  .hero .pair-card {
     margin-top: 15px;
   }
-  .hero .choice {
+  .hero .pair-card {
     padding: 16px 21px;
   }
   .hero .hint {
