@@ -1,0 +1,112 @@
+/* The drawings fill free space, never reserve space above the calendar. */
+.season-item {
+  position: relative;
+  isolation: isolate;
+  --hill: #b7d786;
+  --field: #8dbe5b;
+  --furrow: #569551;
+  --stripe: #b8d95e;
+  --hedge: #417d49;
+  --glint: #91bb43;
+}
+.season-item.harvest {
+  --hill: #ffce75;
+  --field: #efad44;
+  --furrow: #d98636;
+  --stripe: #ffcc68;
+  --hedge: #c39339;
+  --glint: #e99435;
+}
+.field-edge {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 25% -10%, #ffffff95, transparent 60%);
+}
+.field-edge svg {
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  height: min(36%, 60px);
+  width: 280px;
+  max-width: 100%;
+  mask-image: linear-gradient(90deg, black 44%, transparent 98%);
+  opacity: 0.8;
+}
+.evening .field-edge {
+  background: radial-gradient(ellipse at 10% 110%, #ffeb9c21, transparent 64%);
+}
+.evening .field-edge svg {
+  opacity: 0.56;
+}
+.season-item .season-sketch {
+  filter: drop-shadow(0 3px 4px #6c530f1f);
+}
+.season-item button {
+  background: color-mix(in srgb, var(--surface) 85%, transparent);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--surface) 50%, transparent),
+    0 2px 6px #26390706;
+}
+.season-item button:is(:hover, :focus-visible) {
+  box-shadow:
+    inset 0 0 0 1px var(--glint),
+    0 5px 12px #24371610;
+}
+.season-item button > svg {
+  color: var(--green);
+}
+.season-item.harvest button > svg {
+  color: #935e15;
+}
+.evening .season-item.harvest button > svg {
+  color: #ffd18a;
+}
+@media (max-width: 1150px) {
+  .field-edge svg {
+    height: min(41%, 54px);
+    width: min(100%, 245px);
+  }
+  .season-item:has(.season-routes) .field-edge {
+    opacity: 0.35;
+  }
+}
+@media (max-width: 640px) {
+  .season-pairs:has(.season-routes) .harvest .field-edge svg {
+    width: 140px;
+    height: 24px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app:not(.paused) .planner:not([data-restored]) .field-edge svg {
+    animation: hill-rise 0.55s 0.04s cubic-bezier(0.15, 0.55, 0.37, 1) backwards;
+  }
+  .app:not(.paused) .field-bloom {
+    transform-origin: 28px 58px;
+  }
+  .app:not(.paused) .season-item:is(:hover, :focus-within) .field-bloom {
+    animation: meadow-breeze 0.85s ease-in-out;
+  }
+}
+@keyframes hill-rise {
+  from {
+    opacity: 0;
+    transform: translateY(18%);
+  }
+}
+@keyframes meadow-breeze {
+  28% {
+    transform: rotate(7deg);
+  }
+  65% {
+    transform: rotate(-3deg);
+  }
+}
+@media print, (forced-colors: active) {
+  .field-edge {
+    display: none;
+  }
+}

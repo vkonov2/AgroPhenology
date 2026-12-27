@@ -30,7 +30,7 @@ import {
 } from './dates'
 import type { Layers } from './session'
 import { Materials } from './Materials'
-import { SeasonArt } from './SeasonArt'
+import { FieldEdge, SeasonArt } from './SeasonArt'
 import { canAnimate } from './shared'
 import './care.css'
 import './substance-guide.css'
@@ -167,6 +167,7 @@ export function SeasonDates({ calendar, jump }: { calendar: Calendar; jump: Jump
             .sort((a, b) => a.start.localeCompare(b.start))
           return (
             <div key={kind} className={'season-item ' + kind} role="group" aria-label={label}>
+              <FieldEdge planting={kind === 'planting'} />
               <div className="season-heading">
                 <SeasonArt compact planting={kind === 'planting'} crop={calendar.crop_id} />
                 {label}

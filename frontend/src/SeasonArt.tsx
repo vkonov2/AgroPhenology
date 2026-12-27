@@ -1,6 +1,56 @@
 import { useId } from 'react'
 import { fruit } from './Botanical'
 
+// Decoration is independent of the dates. Nothing in this drawing represents a day or a risk.
+export function FieldEdge({ planting }: { planting: boolean }) {
+  return (
+    <div className="field-edge" aria-hidden>
+      <svg viewBox="0 0 280 60" preserveAspectRatio="xMinYMax slice" focusable="false">
+        <path fill="var(--hill)" opacity=".55" d="M-5 24Q42 2 105 27T220 22Q259 9 289 15V70H-5Z" />
+        <path fill="var(--hill)" d="M0 39Q64 16 127 31T218 34L281 21V61H0Z" />
+        <path fill="var(--field)" d="M0 32Q53 23 119 42Q184 20 282 28V62H0Z" />
+        <path fill="var(--furrow)" d="M0 46Q66 29 148 47T284 32V62H0Z" />
+        <path
+          fill="var(--stripe)"
+          opacity=".8"
+          d="M82 61Q101 43 159 32Q121 42 100 61M112 61Q127 44 175 32Q143 42 133 61M150 61Q153 46 190 31Q163 46 171 61M196 61Q178 47 206 30Q191 45 226 61M47 61Q70 46 121 41Q78 48 67 61"
+        />
+        <path fill="var(--hedge)" d="M-1 35q17-9 24 6 14-7 19 6 11-2 17 10 20-6 28 7H-1Z" />
+        {planting ? (
+          <g className="field-bloom">
+            {[8, 24, 39, 54].map((x, i) => (
+              <g
+                key={x}
+                transform={`translate(${x} ${[20, 32, 24, 42][i]}) rotate(${(i % 2 ? 1 : -1) * 12})`}
+              >
+                <path
+                  d="M0 5q-5 13 4 38M-2 25q-8-3-7-10 6 2 7 10M-2 19q0-9 10-10-3 7-10 10"
+                  stroke="#477943"
+                  fill="#699b45"
+                  strokeWidth="1.6"
+                />
+                <path fill="#fffdf0" d="M-2-2q2-12 5 0 11-3 1 4 5 10-4 3-10 7-4-3-10-6 2-4" />
+                <circle cy="1" r="2.6" fill="#eca424" />
+              </g>
+            ))}
+          </g>
+        ) : (
+          <g className="field-bloom" fill="#cb791d" stroke="#a76821" strokeWidth="1">
+            {[13, 26, 34, 43, 58].map((x, i) => (
+              <g
+                key={x}
+                transform={`translate(${x} ${[24, 11, 34, 20, 30][i]}) rotate(${[8, 17, 0, -11, -25][i]})`}
+              >
+                <path d="M0 14V54M0 19q-6-3-5-8 5 2 5 8M0 14q-6-3-5-8 5 2 5 8M0 17q6-3 5-8-5 2-5 8M0 12q6-3 5-8-5 2-5 8M0 9q-4-5 0-9 4 5 0 9" />
+              </g>
+            ))}
+          </g>
+        )}
+      </svg>
+    </div>
+  )
+}
+
 /** Reuse the crop picker drawings in the basket, including the calendar-only crops. */
 function Fruit({ crop }: { crop: string }) {
   const drawing = fruit[crop as keyof typeof fruit]
