@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { ArrowRight } from 'lucide-react'
+import { useEffect, useRef, useState, type FocusEvent, type PointerEvent } from 'react'
+import { ArrowRight, ChevronRight } from 'lucide-react'
 import type { Forecast, Week } from './api'
 import {
   abbreviations,
@@ -127,6 +127,36 @@ function Orchard() {
   )
 }
 
+// Only a click navigates. A pointer preview takes precedence over a keyboard
+// preview until the mouse leaves. Keep the forecast and chosen date intact.
+type Preview = { month: number; monday?: string }
+function useSeasonPreview() {
+  const [pointer, point] = useState<Preview>()
+  const [keyboard, focus] = useState<Preview>()
+  const active = pointer ?? keyboard
+  function clear() {
+    point(undefined)
+    focus(undefined)
+  }
+  function bind(target: Preview) {
+    return {
+      onPointerEnter(event: PointerEvent<HTMLButtonElement>) {
+        if (event.pointerType === 'mouse') point(target)
+      },
+      onPointerLeave: () => point(undefined),
+      onFocus(event: FocusEvent<HTMLButtonElement>) {
+        if (event.currentTarget.matches(':focus-visible')) focus(target)
+      },
+      onBlur: () => focus(undefined),
+      onClickCapture: clear,
+    }
+  }
+  function matches(start: string) {
+    return active?.monday ? active.monday === start : active?.month === monthOf(start)
+  }
+  return { active, bind, clear, matches }
+}
+
 // Unlike the calendar grid, a season summary counts the week spanning two
 // months only once. Its Monday determines the group and the jump target.
 function SeasonChart({
@@ -134,7 +164,9 @@ function SeasonChart({
   coverage,
   date,
   jump,
+  preview,
 }: {
+  preview: ReturnType<typeof useSeasonPreview>
   weeks: Week[]
   coverage?: Interval
   date: string
@@ -188,6 +220,8 @@ function SeasonChart({
               <button
                 type="button"
                 key={month}
+                {...preview.bind({ month })}
+                data-match={preview.active?.month === month || undefined}
                 aria-label={abbreviations[month - 1] + summary}
                 aria-description={months[month - 1] + ' 2027'}
                 title={months[month - 1] + summary}
@@ -198,6 +232,7 @@ function SeasonChart({
                   {group.map((w) => (
                     <i
                       key={w.start}
+                      data-match={preview.active?.monday === w.start || undefined}
                       data-mark={withinSeason(w, coverage) ? w.level : 'outside'}
                       data-selected={(inPeriod && covers(w, date)) || undefined}
                     />
@@ -233,8 +268,11 @@ function SeasonChart({
         </span>
         {outside > 0 && (
           <span>
-            <b>{outside}</b> вне расчёта
-            <i data-mark="outside" />
+            <b>
+              <i data-mark="outside" />
+              {outside}
+            </b>{' '}
+            вне расчёта
           </span>
         )}
       </div>
@@ -255,6 +293,7 @@ export function SeasonOverview({
   compare: boolean
   jump: (date: string, details: boolean) => void
 }) {
+  const preview = useSeasonPreview()
   const [frequentOnly, setFrequentOnly] = useState(false)
   const historical = forecast.mode === 'historical'
   const support = historical ? forecast.coverage : undefined
@@ -271,6 +310,7 @@ export function SeasonOverview({
     <>
       {showChart && (
         <SeasonChart
+          preview={preview}
           weeks={forecast.weeks}
           coverage={support}
           date={date}
@@ -305,7 +345,10 @@ export function SeasonOverview({
               <input
                 type="checkbox"
                 checked={frequentOnly}
-                onChange={(e) => setFrequentOnly(e.target.checked)}
+                onChange={(e) => {
+                  preview.clear()
+                  setFrequentOnly(e.target.checked)
+                }}
               />
               Только частые сигналы
               <b>{frequentCount}</b>
@@ -317,16 +360,19 @@ export function SeasonOverview({
               .map(({ w, part }) => (
                 <button
                   key={w.start}
+                  {...preview.bind({ month: monthOf(w.start), monday: w.start })}
+                  data-match={preview.matches(w.start) || undefined}
                   data-level={w.level}
                   aria-pressed={covers(part, date)}
                   onClick={() => jump(part.start, true)}
                 >
-                  {periodLabel(part)}
+                  <span>{periodLabel(part)}</span>
                   <b>
                     {w.level === 'insufficient'
                       ? 'Без оценки'
                       : w.hits + ' из ' + w.valid + (historical ? ' сезонов' : '')}
                   </b>
+                  <ChevronRight size={15} aria-hidden />
                 </button>
               ))}
           </div>

@@ -229,6 +229,27 @@ if (process.env.PW_ENGINE === 'firefox') {
           const firstMonth = page.locator('.season-chart button').first()
           await expect(firstMonth).toBeFocused()
           await expectUncovered(firstMonth)
+          const overflow = await page
+            .locator('.season-chart button, .season-key > span')
+            .evaluateAll((items) =>
+              items
+                .filter((item) => {
+                  const text = document.createRange()
+                  text.selectNodeContents(item.lastChild!)
+                  const label = text.getBoundingClientRect()
+                  const box = item.getBoundingClientRect()
+                  const parent = item.parentElement!.getBoundingClientRect()
+                  return (
+                    label.left < box.left - 1 ||
+                    label.right > box.right + 1 ||
+                    box.left < parent.left - 1 ||
+                    box.right > parent.right + 1 ||
+                    item.scrollWidth > item.clientWidth + 1
+                  )
+                })
+                .map((item) => item.textContent),
+            )
+          expect(overflow, 'Подписи обзора сезона при ширине ' + viewport.width).toEqual([])
           const links = page.locator('.jump-list .links button')
           await links.last().focus()
           await links.last().evaluate((el) => el.scrollIntoView({ block: 'start' }))

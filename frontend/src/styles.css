@@ -1751,24 +1751,11 @@ figcaption {
   gap: 7px;
   margin: 14px 0;
 }
-.links button,
 .next {
-  background: #fff6da;
-  border: 1px solid #f2e3bd;
-  color: #774511;
   font-size: 13px;
   border-radius: 10px;
-  padding: 9px 12px;
-}
-.links button[aria-pressed='true'],
-.links button:hover {
-  border-color: #b4671b;
-}
-.next {
   margin-top: 10px;
-  background: transparent;
   color: var(--green);
-  border: 0;
   padding: 5px 0;
 }
 .expiry {
@@ -2200,10 +2187,6 @@ figcaption {
   }
   .links {
     margin: 10px 0;
-  }
-  .links button {
-    font-size: 12px;
-    padding: 7px 8px;
   }
   .modal-inner {
     padding: 0 19px 20px;
@@ -3005,15 +2988,6 @@ input::placeholder {
 .evening .details .observation {
   background: #174538;
 }
-.evening .links button {
-  background: #413729;
-  border-color: #63533d;
-  color: #ffe4b3;
-}
-.evening .links button[aria-pressed='true'],
-.evening .links button:hover {
-  border-color: #f7be60;
-}
 .evening .cta {
   background: var(--surface);
 }
@@ -3262,17 +3236,17 @@ input::placeholder {
   border-style: dashed;
 }
 .band.frequent,
-.jump-list .links button[data-level='frequent'] {
+.jump-list .links button[data-level='frequent'] b {
   background: linear-gradient(108deg, #ffdf92, #ffeebe);
   color: #6a3e00;
 }
 .band.recurring,
-.jump-list .links button[data-level='recurring'] {
+.jump-list .links button[data-level='recurring'] b {
   background: linear-gradient(110deg, #ffebbd, #fff4d6);
   color: #744709;
 }
 .band.rare,
-.jump-list .links button[data-level='rare'] {
+.jump-list .links button[data-level='rare'] b {
   background: linear-gradient(110deg, #fff1d7, #fdf7eb);
   color: #784906;
 }
@@ -3444,13 +3418,6 @@ input::placeholder {
 .interest-buttons button {
   font-size: 14px;
   font-weight: 580;
-}
-.jump-list .links button {
-  font-size: 14px;
-  font-weight: 520;
-}
-.links button b {
-  font-weight: 680;
 }
 @media (max-width: 1150px) {
   .layer span {
@@ -3743,9 +3710,6 @@ input::placeholder {
     width: 33px;
     height: 33px;
   }
-  .jump-list .links button {
-    font-size: 13px;
-  }
   .interest-buttons button {
     font-size: 13px;
   }
@@ -3826,19 +3790,19 @@ input::placeholder {
   border-color: #5087a7;
 }
 .evening .band.frequent,
-.evening .jump-list .links button[data-level='frequent'],
+.evening .jump-list .links button[data-level='frequent'] b,
 .evening .level.frequent {
   background: linear-gradient(103deg, #78481c, #664827);
   color: #ffe29e;
 }
 .evening .band.recurring,
-.evening .jump-list .links button[data-level='recurring'],
+.evening .jump-list .links button[data-level='recurring'] b,
 .evening .level.recurring {
   background: linear-gradient(103deg, #5b4424, #503e2e);
   color: #ffe19f;
 }
 .evening .band.rare,
-.evening .jump-list .links button[data-level='rare'],
+.evening .jump-list .links button[data-level='rare'] b,
 .evening .level.rare {
   background: #423d32;
   color: #ffdfb4;
@@ -4550,6 +4514,8 @@ input::placeholder {
 
 /* Season ribbon. Each group is a single target even on narrow screens. */
 .season-overview {
+  container: season / inline-size;
+  font-size: 13px;
   --blank: #94a99f;
   --hatch: #697c70;
   --signal: #ca720b;
@@ -4645,7 +4611,7 @@ input::placeholder {
     color 0.2s;
 }
 .season-chart button[aria-current],
-.season-chart button:hover {
+.season-chart button:focus-visible {
   color: var(--forest);
   background: var(--surface);
   box-shadow: 0 2px 7px #172d2220;
@@ -4708,6 +4674,8 @@ input::placeholder {
 }
 .season-key span {
   display: flex;
+  text-align: center;
+  flex-wrap: wrap;
   align-items: center;
   gap: 5px;
   padding: 6px 5px;
@@ -4752,34 +4720,77 @@ input::placeholder {
   height: 2px;
   background: var(--hatch);
 }
-.jump-list .links button[data-level='insufficient'] {
-  background: var(--tile);
-  color: var(--muted);
-  border: 1px dashed var(--muted);
-}
-.jump-list .links button[aria-pressed='true'] {
-  box-shadow: inset 0 0 0 1px currentColor;
+.season-key span i[data-mark='outside'] {
+  width: 13px;
+  background: repeating-linear-gradient(90deg, var(--hatch) 0 3px, transparent 3px 5px);
 }
 .jump-list {
   scroll-margin-top: 105px;
 }
+.jump-list .section-heading h3 {
+  font: 610 clamp(16px, 4.7vw, 21px) / 1.25 var(--serif);
+  letter-spacing: -0.035em;
+}
+.jump-list .section-heading h3 > svg {
+  background: color-mix(in srgb, var(--green) 10%, var(--surface));
+  color: var(--green);
+  width: 30px;
+  height: 30px;
+  padding: 5px;
+  flex: none;
+  border-radius: 10px;
+}
+.season-chart button[data-match] {
+  background: color-mix(in srgb, var(--green) 10%, var(--surface));
+  color: var(--forest);
+  box-shadow: inset 0 0 0 1px var(--green);
+}
+.season-marks i[data-match] {
+  outline: 2px solid var(--green);
+  outline-offset: 1px;
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--green) 14%, transparent);
+}
 .frequent-filter {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 8px;
   min-height: 44px;
   font-weight: 580;
   font-size: 14px;
   color: var(--forest);
-  margin-top: 6px;
+  margin-top: 7px;
   cursor: pointer;
 }
 .frequent-filter input {
-  width: 18px;
-  height: 18px;
+  flex: none;
   margin: 0;
   accent-color: var(--green);
   cursor: pointer;
+}
+@media (forced-colors: none) {
+  .frequent-filter input {
+    appearance: none;
+    width: 36px;
+    height: 21px;
+    border-radius: 16px;
+    background: var(--muted);
+    padding: 3px;
+  }
+  .frequent-filter input::before {
+    content: '';
+    display: block;
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    background: var(--surface);
+    box-shadow: 0 1px 3px #0e1b2440;
+  }
+  .frequent-filter input:checked {
+    background: var(--green);
+  }
+  .frequent-filter input:checked::before {
+    transform: translateX(15px);
+  }
 }
 .frequent-filter b {
   background: var(--tile);
@@ -4787,14 +4798,18 @@ input::placeholder {
   border-radius: 12px;
   font-size: 13px;
 }
+.frequent-filter:has(:checked) b {
+  background: var(--green);
+  color: var(--surface);
+}
 .frequent-filter + .links {
-  margin-top: 3px;
+  margin-top: 2px;
 }
 .season-note {
   font-size: 13px;
   color: var(--muted);
-  display: block;
   margin-top: 10px;
+  text-wrap: pretty;
 }
 .empty-season {
   font-weight: 590;
@@ -4804,36 +4819,103 @@ input::placeholder {
 .empty-season:focus-visible {
   outline-offset: 2px;
 }
+/* Scan dates and compare the number of seasons down a single column on phones. */
 .jump-list .links {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 125px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 285px), 1fr));
   align-items: stretch;
+  gap: 0 16px;
+  margin-bottom: 0;
+  border-top: 1px solid var(--line);
 }
 .jump-list .links button {
-  flex-direction: column;
-  padding: 9px 4px;
-  min-height: 50px;
-  gap: 2px;
-  justify-content: center;
-  line-height: 1.35;
+  min-height: 46px;
+  padding: 6px 6px 6px 11px;
+  gap: 6px;
+  text-align: left;
   text-wrap: balance;
+  line-height: 1.3;
+  font-size: 14px;
+  font-weight: 580;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid transparent;
+  border-bottom-color: var(--line);
 }
-.links button b {
-  font-size: 0.94em;
+.jump-list .links button > svg {
+  flex: none;
+  color: var(--green);
 }
-@media (max-width: 442px) {
-  .jump-list .links {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+.jump-list .links b {
+  margin-left: auto;
+  padding: 6px 9px;
+  min-width: min(45%, 110px);
+  font-size: 13px;
+  font-weight: 620;
+  text-align: center;
+  border-radius: 9px;
+  flex-shrink: 0;
+  max-width: 48%;
+}
+.jump-list .links [data-level='insufficient'] b {
+  background: var(--tile);
+  color: var(--muted);
+  outline: 1px dashed var(--muted);
+  outline-offset: -1px;
+}
+
+.jump-list .links button[data-match] {
+  border-bottom-color: color-mix(in srgb, var(--green) 45%, transparent);
+  background: color-mix(in srgb, var(--green) 7%, var(--surface));
+}
+.jump-list .links button[aria-pressed='true'] {
+  border-color: var(--green);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--green) 10%, var(--surface));
+  box-shadow: inset 3px 0 0 var(--green);
+  color: var(--forest);
+  font-weight: 690;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app:not(.paused) .frequent-filter input::before {
+    transition: transform 230ms var(--spring);
   }
-  .jump-list .links button:last-child:nth-child(odd) {
-    grid-column: 1/-1;
-    flex-direction: row;
-    gap: 10px;
+  .app:not(.paused) .jump-list .links button > svg {
+    transition: transform 220ms var(--spring);
+  }
+  .app:not(.paused) .jump-list .links button[data-match] > svg {
+    transform: translateX(2px);
+  }
+  .app:not(.paused) .jump-list .links button {
+    transition: background-color 160ms ease-out, border-color 160ms ease-out;
+  }
+  .app:not(.paused) .jump-list .links button:focus-visible {
+    transition: none;
+  }
+}
+@media (max-width: 365px) {
+  .jump-list .section-heading h3 {
+    font-size: 16px;
+    gap: 5px;
+  }
+  .jump-list .section-heading h3 > svg {
+    width: 24px;
+    height: 24px;
+    padding: 3px;
+  }
+  .jump-list .links button {
+    gap: 4px;
+    font-size: 13px;
+    padding-inline: 8px 4px;
+  }
+  .jump-list .links b {
+    padding-inline: 5px;
+    font-size: 12px;
   }
 }
 @media (max-width: 660px) {
   .season-key:has(> span:nth-child(4)) {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .season-key span {
     flex-direction: column;
@@ -4849,7 +4931,7 @@ input::placeholder {
   .season-key {
     font-size: 12px;
   }
-  .season-key span i[data-mark] {
+  .season-key span i[data-mark]:not([data-mark='outside']) {
     width: 7px;
   }
   .season-chart button {
@@ -4860,6 +4942,36 @@ input::placeholder {
   }
   .season-marks i[data-selected] {
     outline-width: 1.5px;
+  }
+}
+/* Use the actual width of characters so a browser minimum font size can
+   trigger two rows even when the viewport width stays the same. */
+@container season (width < 27ch) {
+  .season-chart {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    row-gap: 5px;
+  }
+  .season-chart button {
+    grid-column: span 2;
+    gap: 2px;
+  }
+  .season-chart button:nth-child(5) {
+    grid-column: 2 / span 2;
+  }
+  .season-marks {
+    height: 28px;
+  }
+  .season-key span,
+  .season-key:has(> span:nth-child(4)) span {
+    flex-direction: column;
+    gap: 2px;
+  }
+  .season-key:not(:has(> span:nth-child(4))) {
+    grid-template-columns: 1fr;
+  }
+  .season-key:not(:has(> span:nth-child(4))) span {
+    flex-direction: row;
+    gap: 6px;
   }
 }
 @media (forced-colors: active) {

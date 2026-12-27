@@ -596,6 +596,11 @@ if (process.env.DACHA_HISTORICAL === '1') {
     expect(await running()).toEqual([])
     await result(page)
     expect(await running()).toEqual([])
+    const mill = page.locator('.windmill')
+    await mill.scrollIntoViewIfNeeded()
+    await expect(page.locator('.season-panel')).toHaveAttribute('data-arrived', 'true')
+    await expect(mill).toHaveCSS('animation-name', 'none')
+    await expect(page.locator('.reference .guide-lens').first()).toHaveCSS('animation-name', 'none')
     await goMonth(page, 8)
     expect(await running()).toEqual([])
   })
@@ -940,6 +945,69 @@ if (process.env.DACHA_HISTORICAL === '1') {
     expect(
       log.bodies('events').filter((e) => ['care_open', 'week_open'].includes(String(e.name))),
     ).toHaveLength(0)
+  })
+
+  test('Обзор связывает карточку с понедельником, не меняя расчёт или выбранную дату', async ({
+    page,
+    browserName,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 980 })
+    const log = observe(page)
+    await start(page)
+    const forecast = await result(page)
+    const chosen = page.locator('.day[aria-pressed=true]')
+    const date = await chosen.getAttribute('data-date')
+    const chart = page.locator('.season-chart')
+    const june = chart.getByRole('button', { name: /^Июн\./ })
+    const july = chart.getByRole('button', { name: /^Июл\./ })
+    const matches = page.locator('.links [data-match]')
+    const following = page.locator('.links button').filter({ hasText: '5–11 июля' })
+    const crossing = page.locator('.links button').filter({ hasText: '28 июня – 4 июля' })
+    const juneWeeks = forecast.weeks.filter((w) => w.start.startsWith('2027-06') && w.level !== 'none')
+    await june.hover()
+    await expect(matches).toHaveCount(juneWeeks.length)
+    await expect(crossing).toHaveAttribute('data-match')
+    await july.hover()
+    await expect(matches).toHaveCount(4)
+    await expect(crossing).not.toHaveAttribute('data-match')
+    await page.mouse.move(0, 0)
+    const tab = browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab'
+    await following.press('Shift+' + tab)
+    await expect(crossing).toBeFocused()
+    await expect(june.locator('i[data-match]')).toHaveCount(1)
+    await expect(june.locator('i').last()).toHaveAttribute('data-match')
+    await july.hover()
+    await expect(matches).toHaveCount(4)
+    await page.mouse.move(0, 0)
+    await expect(june.locator('i').last()).toHaveAttribute('data-match')
+    await page.locator('.frequent-filter input').check()
+    await expect(chart.locator('i[data-match]')).toHaveCount(0)
+    await expect(chart.locator('i')).toHaveCount(forecast.weeks.length)
+    await expect(chosen).toHaveAttribute('data-date', date!)
+    expect(log.forPath('forecast')).toHaveLength(1)
+    expect(log.events()).not.toContain('week_open')
+  })
+
+  test('Панорама появляется над графиком, оставляет метки на месте и учитывает сокращение движения', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await page.setViewportSize({ width: 390, height: 844 })
+    await start(page)
+    await result(page)
+    const art = page.locator('.season-orchard')
+    await art.scrollIntoViewIfNeeded()
+    await expect(art).toHaveAttribute('aria-hidden', 'true')
+    const mill = art.locator('.windmill')
+    await expect(mill).toHaveCSS('animation-name', 'mill-breeze')
+    const first = page.locator('.season-marks i').first()
+    await expect(first).toHaveCSS('animation-name', 'none')
+    await expect(art.locator('.orchard-night')).toBeHidden()
+    await button(page, 'Вечерняя тема').click()
+    await expect(art.locator('.orchard-night')).toBeVisible()
+    await expect(page.locator('.season-marks i')).toHaveCount(30)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await expect(mill).toHaveCSS('animation-name', 'none')
   })
 
   for (const width of [360, 1280]) {

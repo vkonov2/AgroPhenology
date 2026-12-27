@@ -10,7 +10,7 @@ import {
   RefreshCw,
   ShoppingBasket,
   Sprout,
-  List,
+  ChartColumnIncreasing,
   CalendarDays,
 } from 'lucide-react'
 import {
@@ -906,7 +906,7 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
               <div className="section-heading">
                 <div>
                   <h3 ref={seasonTitle} tabIndex={-1}>
-                    <List size={19} />
+                    <ChartColumnIncreasing size={20} aria-hidden />
                     Недели сезона
                   </h3>
                   {small && forecast.mode === 'demo' && <DemoBadge />}
