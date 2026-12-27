@@ -1,5 +1,6 @@
 import { expect, firefox, test, type Locator, type Page } from '@playwright/test'
 import {
+  api,
   mobileViewport,
   band,
   button,
@@ -9,6 +10,7 @@ import {
   date,
   details,
   expectInlineResult,
+  observe,
   option,
   place,
   potatoResult,
@@ -57,6 +59,87 @@ test('A12 • отмена редактирования возвращает ф�
   await button(page, 'Отмена').press('Enter')
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(trigger).toBeFocused()
+})
+
+for (const editing of [false, true]) {
+  const source = editing ? 'культуры в окне изменения' : 'места на главной'
+  test('A12 • повтор после отправки из поля ' + source + ' доступен с клавиатуры', async ({
+    page,
+    browserName,
+  }) => {
+    if (editing) {
+      await start(page)
+      await button(page, 'Изменить').press('Enter')
+      await crop(page).fill('Яблоня')
+    } else {
+      await page.goto('/')
+      await choose(page, 'crop', 'Картофель')
+      await place(page).fill('Истра')
+    }
+    await page.keyboard.press('Enter')
+    await expect(editing ? crop(page) : place(page)).toBeFocused()
+    await expect(submit(page)).toBeEnabled()
+    const log = observe(page)
+    await page.route('**' + api + 'calendar?*', (r) => r.fulfill({ status: 503, json: {} }), { times: 1 })
+    await page.keyboard.press('Enter')
+    const retry = button(page, 'Повторить')
+    await expect(retry).toBeFocused()
+    await expectUncovered(retry)
+
+    // Пройти в обратную сторону до места и подтвердить прежний выбор.
+    const macWebKit = browserName === 'webkit' && process.platform === 'darwin'
+    const back = macWebKit ? 'Alt+Shift+Tab' : 'Shift+Tab'
+    const next = macWebKit ? 'Alt+Tab' : 'Tab'
+    const map = button(page, 'На карте')
+    for (const control of [submit(page), map, place(page)]) {
+      await page.keyboard.press(back)
+      await expect(control).toBeFocused()
+      await expect(retry).toBeVisible()
+    }
+    await page.keyboard.press('Enter')
+    await expect(place(page)).toHaveValue('Истра')
+    for (const control of [map, submit(page), retry]) {
+      await page.keyboard.press(next)
+      await expect(control).toBeFocused()
+    }
+    expect(log.forPath('calendar')).toHaveLength(1)
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('heading', { name: editing ? 'Яблоня' : 'Картофель' })).toBeVisible()
+    await expect(retry).toHaveCount(0)
+    const attempts = log.forPath('calendar').map((r) => r.url())
+    expect(attempts).toHaveLength(2)
+    expect(attempts[1]).toBe(attempts[0])
+  })
+}
+
+test('A12 • отмена карты сохраняет ошибку, смена места начинает новую попытку', async ({ page }) => {
+  const log = observe(page)
+  await page.route('https://tile.openstreetmap.org/**', (r) => r.abort())
+  await page.route('**' + api + 'calendar?*', (r) => r.fulfill({ status: 503, json: {} }), { times: 1 })
+  await page.goto('/')
+  await choose(page, 'crop', 'Картофель')
+  await choose(page, 'place', 'Истра')
+  await submit(page).press('Enter')
+  const retry = button(page, 'Повторить')
+  await expect(retry).toBeFocused()
+  const map = button(page, 'На карте')
+  await map.press('Enter')
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(map).toBeFocused()
+  await expect(retry).toBeVisible()
+  await place(page).press('ArrowDown')
+  await expect(retry).toBeVisible()
+  await page.keyboard.press('Enter')
+  await expect(place(page)).not.toHaveValue('Истра')
+  await expect(retry).toHaveCount(0)
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/\/calendar$/)
+  const flows = log.forPath('calendar').map((r) => new URL(r.url()).searchParams.get('flow_id'))
+  expect(flows).toHaveLength(2)
+  expect(flows[1]).not.toBe(flows[0])
+  const choices = log.bodies('events').filter((e) => e.name === 'location_selected')
+  expect(choices.map((e) => e.flow_id)).toEqual(flows)
 })
 
 for (const width of [360, 1440]) {

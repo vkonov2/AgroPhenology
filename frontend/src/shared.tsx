@@ -1,4 +1,13 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 import { createPortal } from 'react-dom'
 import {
   ArrowRight,
@@ -12,7 +21,7 @@ import {
   ShieldCheck,
   RotateCw,
 } from 'lucide-react'
-import { track, impression, newRequestId } from './analytics'
+import { track, impression, newRequestId, type Method } from './analytics'
 import { api, reason, errorCode, type Crop, type Place, type Pair, type Calendar, type Mode, type Week } from './api'
 import { GuideArt } from './GuideArt'
 import { Botanical } from './Botanical'
@@ -366,9 +375,12 @@ function Picker({
     setCursor(-1)
   }, [])
 
+  const trackOpen = useEffectEvent(() => {
+    track(place ? 'location_selector_open' : 'crop_selector_open', { flow_id })
+  })
   useEffect(() => {
-    if (open) track(place ? 'location_selector_open' : 'crop_selector_open', { flow_id })
-  }, [open, place, flow_id])
+    if (open) trackOpen()
+  }, [open])
   const empty = useRef(false)
   useEffect(() => {
     if (!open || place || choices.length || !search) {
@@ -430,8 +442,6 @@ function Picker({
   }
   function select(o: Option) {
     if (document.activeElement === menu.current) input.current?.focus()
-    if (place) track('location_selected', { flow_id, method: 'list' })
-    else track('crop_selected', { flow_id, crop_id: o.value })
     onChange(o.value)
     write(o.label)
     close()
@@ -834,6 +844,29 @@ export function PairForm({
   const [loading, load] = useState(false)
   const pending = useRef<AbortController | null>(null)
   useEffect(() => () => pending.current?.abort(), [])
+  useLayoutEffect(() => {
+    // WebKit иногда оставляет фокус в отключённом поле. Если за время
+    // запроса пользователь перешёл в справку или на «Отмена», не мешаем.
+    const active = document.activeElement
+    if (error && (active === document.body || form.current?.querySelector('.fields')?.contains(active)))
+      form.current?.querySelector<HTMLButtonElement>('.failure button')?.focus()
+  }, [error])
+
+  function selectionFlow(previous: string, next: string) {
+    // После потери ответа сервер уже мог связать попытку с этой парой.
+    // Повтор сохраняет её идентификатор до фактической правки.
+    if (!error || previous === next) return flow_id
+    const id = newRequestId()
+    newAttempt(id)
+    fail('')
+    return id
+  }
+  function changePlace(id: string, method: Method = 'list') {
+    const flow = selectionFlow(place, id)
+    choosePlace(id)
+    if (id) track('location_selected', { flow_id: flow, method })
+  }
+
   async function submit() {
     if (!crop || !place || pending.current) return
     const pair = { crop_id: crop, ...siteOf(place) }
@@ -878,17 +911,7 @@ export function PairForm({
       }}
     >
       {!initial && <GardenTrail steps={Number(!!crop) + Number(!!place)} />}
-      <div
-        className="fields"
-        onFocusCapture={(e) => {
-          // После потери ответа связь уже могла появиться на сервере. Повтор
-          // без правок использует исходный flow, новое редактирование — свой.
-          if (error && !pending.current && !e.target.matches('button[type=submit]')) {
-            newAttempt(newRequestId())
-            fail('')
-          }
-        }}
-      >
+      <div className="fields">
         <Picker
           flow_id={flow_id}
           label="Что выращиваете?"
@@ -901,8 +924,9 @@ export function PairForm({
           value={crop}
           disabled={loading}
           onChange={(id) => {
+            const flow = selectionFlow(crop, id)
             chooseCrop(id)
-            fail('')
+            if (id) track('crop_selected', { flow_id: flow, crop_id: id })
           }}
         />
         <Picker
@@ -928,10 +952,7 @@ export function PairForm({
           }
           value={place}
           disabled={loading}
-          onChange={(id) => {
-            choosePlace(id)
-            fail('')
-          }}
+          onChange={changePlace}
         />
         <button type="submit" className="primary go" disabled={!crop || !place || loading}>
           {loading ? (
@@ -963,9 +984,7 @@ export function PairForm({
             flow_id={flow_id}
             initial={siteOf(place)}
             onPick={(site, method) => {
-              track('location_selected', { flow_id, method })
-              choosePlace(siteKey(site))
-              fail('')
+              changePlace(siteKey(site), method)
               showMap(false)
             }}
           />
