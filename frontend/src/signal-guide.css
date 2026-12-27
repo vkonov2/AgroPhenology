@@ -1,3 +1,44 @@
+.week-evidence {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) min(29%, 128px);
+  gap: 2%;
+  align-items: center;
+}
+.week-summary .week-evidence .count {
+  font-size: clamp(18px, 6.25cqi, 22px);
+}
+.season-sprig {
+  --leaf-edge: #a45b0e;
+  --leaf-fill: #f5ad32;
+  width: 100%;
+  color: #788f80;
+}
+.evening .season-sprig {
+  --leaf-edge: #ffe2a5;
+  --leaf-fill: #d98b22;
+  color: #92aeac;
+}
+.season-leaf[data-state='hit'] {
+  color: var(--leaf-edge);
+}
+.season-leaf[data-state='hit'] .blade {
+  fill: var(--leaf-fill);
+}
+.season-leaf[data-state='missing'] .blade {
+  stroke-dasharray: 3 4;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app:not(.paused) .season-leaf {
+    animation: leaf-unfurl 340ms cubic-bezier(0.2, 0.8, 0.25, 1) backwards;
+  }
+  @keyframes leaf-unfurl {
+    from {
+      opacity: 0;
+      transform: rotate(28deg) scale(0.55);
+    }
+  }
+}
 .week-summary .inspection-hint {
   --accent: var(--green);
   display: grid;

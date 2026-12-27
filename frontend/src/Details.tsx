@@ -436,6 +436,44 @@ function InspectionHint({
   )
 }
 
+const seasons = [2022, 2023, 2024, 2025, 2026]
+
+function SeasonSprig({ w }: { w: Week }) {
+  // Follow the same seasonal order as the calendar. No risk marks below the data threshold.
+  return (
+    <svg
+      className="season-sprig"
+      viewBox="0 0 136 42"
+      aria-hidden
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M2 32Q65 42 129 28" />
+      {seasons.map((year, i) => {
+        const absent = w.missing_years.includes(year)
+        const hit = !absent && signal(w) && w.hit_years.includes(year)
+        const state = absent ? 'missing' : hit ? 'hit' : 'clear'
+        return (
+          <g key={year} transform={`translate(${6 + i * 25} ${[33, 35, 36, 35, 32][i]})`}>
+            <g className="season-leaf" data-state={state} style={{ animationDelay: i * 55 + 'ms' }}>
+              <path className="blade" d="M3-4C-1-18 10-24 24-27C23-11 17-1 3-4Z" />
+              {hit && <path fill="#fff" opacity=".32" stroke="none" d="M3-4C-1-18 10-24 24-27Q10-15 3-4Z" />}
+              {absent ? (
+                <path d="M6-15l6 7m-2-11 6 7m-1-10 4 5" />
+              ) : (
+                <path d="M0 0Q7-12 19-21M8-11l1-6m2 3 6-1" />
+              )}
+            </g>
+          </g>
+        )
+      })}
+    </svg>
+  )
+}
+
 function WeekSummary({ w, overview, children }: { w: Week; overview: ReactNode; children: ReactNode }) {
   const missing = w.level === 'insufficient'
   return (
@@ -447,20 +485,21 @@ function WeekSummary({ w, overview, children }: { w: Week; overview: ReactNode; 
         </div>
         {overview}
       </div>
-      {!missing && (
-        <h3 className="count">
-          {w.hits
-            ? `В эту неделю условия повторялись в ${w.hits}\u00a0из\u00a0${w.valid} прошлых сезонов`
-            : `Таких условий не было ни в одном из ${w.valid} прошлых сезонов`}
-        </h3>
-      )}
+      <div className="week-evidence">
+        {missing ? (
+          <p className="missing">Сезонов с данными — {w.valid} из 5. Для оценки нужны хотя бы три.</p>
+        ) : (
+          <h3 className="count">
+            {w.hits
+              ? `В эту неделю условия повторялись в ${w.hits}\u00a0из\u00a0${w.valid} прошлых сезонов`
+              : `Таких условий не было ни в одном из ${w.valid} прошлых сезонов`}
+          </h3>
+        )}
+        <SeasonSprig w={w} />
+      </div>
       {children}
-      {w.valid < 5 && (
-        <p className="missing">
-          {missing
-            ? `Сезонов с данными — ${w.valid} из 5. Для оценки нужны хотя бы три.`
-            : `В расчёт вошли ${w.valid} из 5 сезонов. По остальным данных недостаточно.`}
-        </p>
+      {!missing && w.valid < 5 && (
+        <p className="missing">В расчёт вошли {w.valid} из 5 сезонов. По остальным данных недостаточно.</p>
       )}
     </>
   )
@@ -468,7 +507,6 @@ function WeekSummary({ w, overview, children }: { w: Week; overview: ReactNode; 
 
 function DemoSeasonHistory({ w }: { w: Week }) {
   const [explain, open] = useState(false)
-  const seasons = [2022, 2023, 2024, 2025, 2026]
   const list = (years: number[]) => new Intl.ListFormat('ru').format(years.map(String))
   const known = seasons.filter((y) => !w.missing_years.includes(y))
   const count =
