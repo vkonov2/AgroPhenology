@@ -531,11 +531,20 @@ test('Поиск и смена культуры • полное названи�
   const checkSelected = async () => {
     await expect(field).toHaveValue(title)
     await expect(place(page)).toHaveValue(city)
-    for (const [width, height] of [[320, 568], [342, 640], [568, 320], [780, 360], [844, 390], [390, 844]]) {
+    for (const [width, height] of [
+      [320, 568],
+      [342, 640],
+      [568, 320],
+      [780, 360],
+      [844, 390],
+      [390, 844],
+    ]) {
       await page.setViewportSize({ width, height })
       await expect(submit(page)).toBeInViewport({ ratio: 0.99 })
       for (const input of [field, place(page)])
-        expect(await input.evaluate((el) => el.scrollWidth <= el.clientWidth), width + '×' + height).toBe(true)
+        expect(await input.evaluate((el) => el.scrollWidth <= el.clientWidth), width + '×' + height).toBe(
+          true,
+        )
     }
   }
   await checkSelected()
@@ -543,7 +552,9 @@ test('Поиск и смена культуры • полное названи�
   await button(page, 'Изменить').click()
   await checkSelected()
   await field.click()
-  const selected = page.getByRole('option', { selected: true })
+  const selected = page
+    .getByRole('listbox', { name: /Что выращиваете/ })
+    .getByRole('option', { selected: true })
   await expect(selected).toHaveText(title)
   await expect(selected.locator('small, > svg')).toHaveCount(0)
   await expect(selected).toBeInViewport({ ratio: 0.99 })
