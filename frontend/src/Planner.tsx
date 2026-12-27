@@ -379,7 +379,11 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
   function focusDetails() {
     // Only explicit keyboard activation leaves the grid. Arrow keys and
     // pointer clicks should let the visitor keep comparing dates.
+    const trigger = document.activeElement
     requestAnimationFrame(() => {
+      // A fast Tab or a second activation can beat the paint. Respect
+      // that later focus even if the previous selection just committed.
+      if (document.activeElement !== trigger && document.activeElement !== document.body) return
       const title = wrap.current?.querySelector<HTMLElement>('aside .period-title, aside .plan-title h3')
       if (!title || document.querySelector('dialog[open]')) return
       title.focus({ preventScroll: true })

@@ -1749,6 +1749,26 @@ if (process.env.DACHA_HISTORICAL === '1') {
     }
   })
 
+  test('Недельная карточка • быстрый переход к справке сохраняет новый фокус', async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 640 })
+    await start(page)
+    await result(page)
+    const day = page.locator('.day[aria-pressed=true]')
+    const info = details(page).locator('.material > .disclosure')
+    await expect(info).toBeVisible()
+    await day.evaluate(async (el: HTMLButtonElement) => {
+      // Activate the same selection and move focus before the next paint.
+      el.focus()
+      el.click()
+      await Promise.resolve()
+      document.querySelector<HTMLButtonElement>('.details .material > .disclosure')!.focus()
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    })
+    await expect(info).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(details(page).locator('.material-copy')).toBeVisible()
+  })
+
   test('Недельная карточка • при чтении справки дата и стрелки остаются доступны', async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 640 })
     await page.emulateMedia({ reducedMotion: 'reduce' })
