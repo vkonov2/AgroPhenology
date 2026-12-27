@@ -2561,20 +2561,29 @@ figcaption {
   background: #203e60;
   border-radius: 50%;
 }
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation: none;
-  mix-blend-mode: normal;
+::view-transition {
+  pointer-events: none;
 }
-::view-transition-new(root) {
+@property --reveal-radius {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+::view-transition-old(root) {
+  mix-blend-mode: normal;
+  mask-image: radial-gradient(
+    circle at var(--reveal-x) var(--reveal-y),
+    transparent var(--reveal-radius),
+    #000 var(--reveal-radius)
+  );
   animation: moonrise 0.65s cubic-bezier(0.45, 0.05, 0.18, 1) both;
 }
 @keyframes moonrise {
   from {
-    clip-path: circle(0 at var(--reveal-x) var(--reveal-y));
+    --reveal-radius: 0px;
   }
   to {
-    clip-path: circle(148vmax at var(--reveal-x) var(--reveal-y));
+    --reveal-radius: 148vmax;
   }
 }
 .butterfly .half {
@@ -2774,7 +2783,7 @@ input::placeholder {
   .sunlight {
     display: none;
   }
-  ::view-transition-new(root) {
+  ::view-transition-old(root) {
     animation: none;
   }
 }
@@ -5274,6 +5283,8 @@ input::placeholder {
 .app.paused :is(.planner, .hero, dialog) *,
 .app.paused :is(.planner, .hero, dialog) *::before,
 .app.paused :is(.planner, .hero, dialog) *::after,
+.app.paused header *,
+.app.paused .icon.motion,
 .app.paused header *::before,
 .app.paused header *::after {
   transition: none !important;

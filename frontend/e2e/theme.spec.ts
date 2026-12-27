@@ -54,8 +54,9 @@ async function checkTheme(page: Page, dark: boolean) {
   // В Chromium при круговой смене темы сохранить фокус можно до окончания анимации.
   await page.waitForFunction(
     () =>
-      !CSS.supports('selector(:active-view-transition)') ||
-      !document.documentElement.matches(':active-view-transition'),
+      !document.documentElement.style.viewTransitionName &&
+      (!CSS.supports('selector(:active-view-transition)') ||
+        !document.documentElement.matches(':active-view-transition')),
   )
 }
 
@@ -224,6 +225,7 @@ test('Вечерняя тема • WCAG формы, выбора места, к
 })
 
 test('Тема • медленная иллюстрация не блокирует переключатель и форму', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
   let release!: () => void
   const gate = new Promise<void>((resolve) => {
     release = resolve
@@ -247,6 +249,66 @@ test('Тема • медленная иллюстрация не блокиру
     release()
   }
   await expect(crop(page)).toHaveValue('Земляника садовая')
+})
+
+for (const action of ['пауза', 'повтор', 'календарь'] as const) {
+  test('Тема • во время подготовки иллюстрации — ' + action, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await page.goto('/')
+    await expect(crop(page)).toBeEnabled()
+    test.skip(!(await page.evaluate(() => 'startViewTransition' in document)))
+    if (action === 'календарь') {
+      await choose(page, 'crop', 'Картофель')
+      await choose(page, 'place', 'Истра')
+    }
+    // Hold the decode and the fallback timer independently of machine speed.
+    await page.evaluate(() => {
+      const decode = HTMLImageElement.prototype.decode
+      HTMLImageElement.prototype.decode = function () {
+        if (!this.src.endsWith('/garden-evening.webp')) return decode.call(this)
+        return new Promise<void>((resolve) => window.setTimeout(resolve, 250))
+      }
+      const start = document.startViewTransition.bind(document)
+      document.startViewTransition = (update) => {
+        document.documentElement.dataset.reveal = 'started'
+        return start(update)
+      }
+    })
+    const now = Date.now()
+    await page.clock.install({ time: now })
+    await page.clock.pauseAt(now + 1000)
+    await theme(page).press('Enter')
+    await expect(theme(page)).toHaveAttribute('aria-busy', 'true')
+    if (action === 'пауза') await button(page, 'Приостановить анимацию').click()
+    if (action === 'повтор') await theme(page).press('Enter')
+    if (action === 'календарь') await submit(page).click()
+    await page.clock.fastForward(300)
+    await page.clock.resume()
+    await checkTheme(page, action !== 'повтор')
+    await expect(theme(page)).toHaveAttribute('aria-busy', 'false')
+    await expect(page.locator('html')).not.toHaveAttribute('data-reveal')
+    if (action === 'пауза') await expect(button(page, 'Включить анимацию')).toBeVisible()
+    if (action === 'календарь')
+      await expect(page.getByRole('heading', { name: 'Картофель', level: 1 })).toBeFocused()
+  })
+}
+
+test('Тема • форма принимает первый клик и ввод во время кругового перехода', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.goto('/')
+  await expect(crop(page)).toBeEnabled()
+  test.skip(!(await page.evaluate(() => 'startViewTransition' in document)))
+  // Freeze the reveal so a Playwright retry cannot mask a click lost to a snapshot.
+  await page.addStyleTag({ content: '::view-transition-old(root) { animation-play-state: paused }' })
+  await theme(page).press('Enter')
+  await page.waitForFunction(() =>
+    document.getAnimations().some((a) => a instanceof CSSAnimation && a.animationName === 'moonrise'),
+  )
+  await crop(page).click({ timeout: 2000 })
+  await page.keyboard.type('Карто')
+  await expect(crop(page)).toHaveValue('Карто')
+  await expect(option(page, 'Картофель')).toBeVisible()
+  await checkTheme(page, true)
 })
 
 for (const mode of ['play', 'pause', 'reduce'] as const) {

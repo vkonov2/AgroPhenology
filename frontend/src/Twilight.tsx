@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 
 export function Twilight({
@@ -15,10 +15,14 @@ export function Twilight({
   const [pending, setPending] = useState(false)
   const ref = useRef<HTMLButtonElement>(null)
   const image = useRef<HTMLImageElement | undefined>(undefined)
+  const active = useRef<{ target: boolean; cancel: () => void; finish: () => void } | null>(null)
   const needsSky = garden && !evening
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!garden) image.current = undefined
-  }, [garden])
+    // Don't let a garden snapshot start or continue over a paused page or the calendar.
+    active.current?.finish()
+  }, [garden, paused])
+  useLayoutEffect(() => () => active.current?.cancel(), [])
   function prepare() {
     if (!image.current) {
       const sky = new Image()
@@ -35,10 +39,46 @@ export function Twilight({
   }, [evening])
 
   async function toggle() {
-    if (pending) return
+    // Another click can precede both decode() and the browser's update callback.
+    const target = !(active.current?.target ?? evening)
+    active.current?.cancel()
+    const motion = matchMedia('(prefers-reduced-motion: reduce)')
+    if (target === evening || paused || !document.startViewTransition || motion.matches) {
+      change(target)
+      return
+    }
+
+    const controller = new AbortController()
+    const { signal } = controller
+    const root = document.documentElement
+    let transition: ViewTransition | undefined
+    let timer: number | undefined
+    function cleanup() {
+      controller.abort()
+      root.style.removeProperty('view-transition-name')
+      active.current = null
+    }
+    function cancel() {
+      transition?.skipTransition()
+      window.clearTimeout(timer)
+      cleanup()
+      setPending(false)
+    }
+    function finish() {
+      cancel()
+      change(target)
+    }
+    active.current = { target, cancel, finish }
+    // A snapshot must yield immediately to the next interaction.
+    function interrupt(event: Event) {
+      if (!ref.current?.contains(event.target as Node)) finish()
+    }
+    for (const type of ['pointerdown', 'click', 'focusin', 'input', 'keydown'])
+      document.addEventListener(type, interrupt, { capture: true, signal })
+    motion.addEventListener('change', finish, { signal })
+
     if (needsSky) {
       setPending(true)
-      let timer: number | undefined
       try {
         // Give the illustration a short head start. A stalled image must
         // never block access to the evening palette or the calendar.
@@ -46,26 +86,31 @@ export function Twilight({
           prepare().decode(),
           new Promise<void>((ready) => {
             timer = window.setTimeout(ready, 160)
+            signal.addEventListener('abort', () => ready(), { once: true })
           }),
         ])
       } catch {
-        image.current = undefined
-      } finally {
-        window.clearTimeout(timer)
-        setPending(false)
+        if (!signal.aborted) image.current = undefined
       }
+      if (signal.aborted) return
+      window.clearTimeout(timer)
+      setPending(false)
     }
-    if (!ref.current) return
-    if (paused || !document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      change(!evening)
-      return
-    }
+    if (!ref.current) return cancel()
     const rect = ref.current.getBoundingClientRect()
-    const root = document.documentElement
     root.style.setProperty('--reveal-x', rect.left + rect.width / 2 + 'px')
     root.style.setProperty('--reveal-y', rect.top + rect.height / 2 + 'px')
-    // Swap once while the browser holds the first frame. No scrolling or focus changes.
-    document.startViewTransition(() => flushSync(() => change(!evening)))
+    // Only the old page is a snapshot. The new page must remain hit-testable.
+    try {
+      transition = document.startViewTransition(() => {
+        if (signal.aborted) return
+        root.style.viewTransitionName = 'none'
+        flushSync(() => change(target))
+      })
+      await transition.finished
+    } finally {
+      if (!signal.aborted) cleanup()
+    }
   }
   return (
     <button
