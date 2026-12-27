@@ -3,6 +3,7 @@ import { ArrowUpRight, BookOpen, ChevronDown, ShieldCheck } from 'lucide-react'
 import { api, calendarFields, errorCode, type Calendar, type Forecast } from './api'
 import { impression, track, type Material } from './analytics'
 import type { Availability, Issue, IssueDetails, Product, ReviewedAdvice } from './catalog'
+import { abbreviations, monthOf, monthSlice, type Interval } from './dates'
 import { useExposure } from './visibility'
 import { Busy, Failure, useExpandedPanel } from './shared'
 
@@ -167,6 +168,33 @@ function AdviceContent({ item, scope }: { item: ReviewedAdvice; scope: Material 
   )
 }
 
+// This illustration follows the same regional dates as the month plan.
+// It never uses the forecast week or adds precision to the visible text.
+function ObservationMonths({ period }: { period: Interval }) {
+  const start = monthOf(period.start)
+  const end = monthOf(period.end)
+  const first = Math.max(1, start - 1)
+  const last = Math.min(12, end + 1)
+  if (last - first > 3) return null
+  return (
+    <div className="observation-months" aria-hidden>
+      {Array.from({ length: last - first + 1 }, (_, index) => {
+        const month = first + index
+        const active = month >= start && month <= end
+        const slice = active && monthSlice(period, month)
+        return (
+          <span key={month} data-observe={active || undefined}>
+            {abbreviations[month - 1]}
+            <span style={slice ? { gridTemplateColumns: `repeat(${slice.length}, 1fr)` } : undefined}>
+              {slice && <i style={{ gridColumn: `${slice.start} / ${slice.end + 1}` }} />}
+            </span>
+          </span>
+        )
+      })}
+    </div>
+  )
+}
+
 type Props = {
   calendar: Calendar
   issue: Issue
@@ -186,6 +214,12 @@ export function Materials({ calendar, issue, availability, forecast, mark }: Pro
       : { ...fields, issue_id, context: 'reference' }
   const [info, setInfo] = useState<IssueDetails>()
   const panel = useExpandedPanel(!!info)
+  const period =
+    info?.summary && !availability.has_description
+      ? calendar.layers.find(
+          (row) => row.kind === 'observation' && row.year_offset === 0 && row.issue_id === issue_id,
+        )
+      : undefined
   const [advice, setAdvice] = useState<ReviewedAdvice>()
   const [pending, wait] = useState<'info' | 'advice'>()
   const [failed, fail] = useState<'info' | 'advice'>()
@@ -274,15 +308,16 @@ export function Materials({ calendar, issue, availability, forecast, mark }: Pro
         </button>
       )}
       {info && (
-        <div className="material-copy">
+        <div className="material-copy" data-timing={!!period || undefined}>
           <h4>{info.title}</h4>
+          {info.summary && <p>{info.summary}</p>}
+          {period && <ObservationMonths period={period} />}
           {forecast && !availability.has_description && (
             <p>
               Здесь указаны обычные сроки для средней полосы. В вашем районе подходящие условия могут
               возникнуть и в другие недели.
             </p>
           )}
-          {info.summary && <p>{info.summary}</p>}
           {!!info.symptoms?.length && (
             <>
               <strong>На что обратить внимание</strong>

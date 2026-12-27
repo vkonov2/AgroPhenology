@@ -20,6 +20,7 @@ import {
   dayOf,
   levelText,
   monthOf,
+  monthSlice,
   months,
   pretty,
   range,
@@ -263,9 +264,7 @@ function CareDetail({ row, illustrated }: { row: CalendarLayer; illustrated: boo
 // Only the portion intersecting the displayed month. The full label above the
 // strip keeps the original precision (month, decade, exact date, etc.).
 function MonthRange({ row, month }: { row: CalendarLayer; month: number }) {
-  const length = new Date(2027, month, 0, 12).getDate()
-  const start = monthOf(row.start) < month ? 1 : dayOf(row.start)
-  const end = monthOf(row.end) > month ? length : dayOf(row.end)
+  const { length, start, end } = monthSlice(row, month)
   return (
     <span className="month-range" data-days={length} aria-hidden>
       <span style={{ gridTemplateColumns: `repeat(${length}, 1fr)` }}>

@@ -35,6 +35,13 @@ export function rowsFor(month: number) {
   )
 }
 export type Interval = Pick<Week, 'start' | 'end'>
+// Grid lines are one-based. Only return the part inside this calendar month.
+export function monthSlice(row: Interval, month: number) {
+  const length = new Date(2027, month, 0, 12).getDate()
+  const start = monthOf(row.start) < month ? 1 : dayOf(row.start)
+  const end = monthOf(row.end) > month ? length : dayOf(row.end)
+  return { length, start, end }
+}
 export const covers = (period: Interval, iso: string) => period.start <= iso && iso <= period.end
 
 // Coverage limits which dates a weekly result describes. Keep the original

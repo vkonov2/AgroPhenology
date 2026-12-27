@@ -1502,6 +1502,15 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await expect(panel).toContainText('обычные сроки для средней полосы')
     await expect(panel).toContainText('и в другие недели')
     await expect(panel.getByRole('button', { name: /О проблеме/ })).toHaveCount(0)
+    const scale = panel.locator('.observation-months')
+    await expect(scale).toHaveAttribute('aria-hidden', 'true')
+    await expect(scale.locator('[data-observe]')).toHaveText(['Июл', 'Авг'])
+    // The selected week starts on July 12. The reference dates start on July 20.
+    const ranges = await scale.locator('i').evaluateAll((bars) =>
+      bars.map((bar) => [getComputedStyle(bar).gridColumnStart, getComputedStyle(bar).gridColumnEnd]),
+    )
+    expect(ranges).toEqual([['20', '32'], ['1', '16']])
+    await expect(panel).toContainText('20 июля – 15 августа')
     await checkPublicCopy(page)
   })
 
@@ -2179,6 +2188,28 @@ if (process.env.DACHA_HISTORICAL === '1') {
   })
 
   if (process.env.PW_ENGINE === 'firefox') {
+    test('Карточка ухода • состав полностью виден при минимальном шрифте 20 px', async ({ baseURL }) => {
+      const browser = await firefox.launch({
+        firefoxUserPrefs: { 'font.minimum-size.x-western': 20, 'font.minimum-size.x-cyrillic': 20 },
+      })
+      try {
+        const page = await browser.newPage({
+          baseURL, locale: 'ru-RU', reducedMotion: 'reduce', viewport: { width: 320, height: 568 },
+        })
+        await start(page)
+        await result(page)
+        await goMonth(page, 6)
+        await page.locator('[data-date="2027-06-03"]').press('Enter')
+        const care = page.locator('dialog .care-info')
+        await care.locator('.disclosure').press('Enter')
+        await expect(care.locator('.care-nutrient')).toHaveText(['азот', 'фосфор', 'калий'])
+        await expect(care.locator('dd')).toBeInViewport({ ratio: 1 })
+        await expect(care.locator('.disclosure')).toBeFocused()
+      } finally {
+        await browser.close()
+      }
+    })
+
     test('Выбор месяца • полная кнопка в фокусе и ответ под легендой при шрифте 20 px', async ({ baseURL }) => {
       const browser = await firefox.launch({
         firefoxUserPrefs: { 'font.minimum-size.x-western': 20, 'font.minimum-size.x-cyrillic': 20 },

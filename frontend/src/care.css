@@ -126,6 +126,23 @@
     border-radius: 95% 1px 95% 1px;
     background: linear-gradient(135deg, var(--leaf) 45%, transparent 46% 52%, var(--leaf) 53%);
   }
+  /* Keep the complete list visible with a large minimum font, even
+     when three names fit only without their decorative leaves. */
+  @container care-entry (width < 23ch) {
+    .care-nutrient {
+      padding: 2px 6px;
+    }
+    .care-nutrient::before {
+      display: none;
+    }
+    .care-detail {
+      gap: 5px;
+      padding: 7px 10px 9px;
+    }
+    .care-detail dl {
+      padding-top: 6px;
+    }
+  }
   @container care-entry (width < 240px) or (width < 20ch) {
     .care-heading {
       grid-template-columns: minmax(0, 1fr);

@@ -1656,3 +1656,71 @@ dialog:has(.month-index) {
 @keyframes unfold-note {
   from { transform: translateY(-5px); opacity: .7; }
 }
+
+/* Only the regional observation note uses this scale. The full period and
+   any conditions stay in the text, including when the scale is hidden. */
+.material > .material-copy[data-timing] {
+  --observation-ink: #a63354;
+  container: timing / inline-size;
+  background: linear-gradient(155deg, color-mix(in srgb, var(--observation-ink) 7%, var(--surface)), var(--surface));
+  border: 1px solid color-mix(in srgb, var(--observation-ink) 18%, var(--surface));
+  border-radius: 15px;
+  margin: 0;
+  padding: 11px 13px;
+  text-wrap: pretty;
+}
+.evening .material > .material-copy[data-timing] {
+  --observation-ink: #ffacc0;
+}
+.material-copy[data-timing] .source-list {
+  border-top: 1px dashed var(--line);
+  padding-top: 8px;
+  margin-top: 9px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.observation-months {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 4px;
+  margin: 9px 0 11px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 540;
+  color: var(--muted);
+}
+.observation-months [data-observe] {
+  color: var(--observation-ink);
+  font-weight: 690;
+}
+.observation-months > span > span {
+  display: grid;
+  background: color-mix(in srgb, var(--observation-ink) 12%, transparent);
+  margin-top: 4px;
+  height: 7px;
+  border-radius: 5px;
+}
+.observation-months i {
+  background: var(--observation-ink);
+  border-radius: inherit;
+  transform-origin: left;
+}
+@container timing (width < 17ch) {
+  .observation-months {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app:not(.paused) .observation-months i {
+    animation: draw-period 450ms 100ms ease-out backwards;
+  }
+  .app:not(.paused) .observation-months [data-observe] + [data-observe] i {
+    animation-delay: 320ms;
+  }
+}
+@media (forced-colors: active), print {
+  .observation-months {
+    display: none;
+  }
+}
