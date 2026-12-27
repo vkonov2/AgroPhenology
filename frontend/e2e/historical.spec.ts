@@ -556,6 +556,18 @@ if (process.env.DACHA_HISTORICAL === '1') {
     )
     expect(active).toEqual([])
     await expect.poll(frame).not.toEqual(frozen)
+    await page.setViewportSize({ width: 414, height: 736 })
+    await expect(page.locator('.sunbeams')).toBeVisible()
+    await page.setViewportSize({ width: 667, height: 375 })
+    await expect(page.locator('.sun')).toBeHidden()
+    await button(page, 'Приостановить анимацию').press('Enter')
+    await expect
+      .poll(() =>
+        page.locator('.paused .landscape').evaluate((scene) =>
+          scene.getAnimations({ subtree: true }).filter((item) => item.playState === 'running').length,
+        ),
+      )
+      .toBe(0)
   })
 
   test('Небо, выбор культуры и рисунки сезона учитывают настройки движения', async ({ page }) => {

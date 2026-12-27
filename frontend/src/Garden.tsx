@@ -185,6 +185,7 @@ export const Garden = memo(function Garden({ evening, paused }: { evening: boole
       )}
       <div className="sunlight" ref={light} />
       <div className="sun">
+        {!evening && <i className="sunbeams" />}
         <div />
       </div>
       <div className="flight" ref={flight}>

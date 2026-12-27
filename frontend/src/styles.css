@@ -2298,8 +2298,8 @@ figcaption {
     0 0 80px 38px #ffe48969;
   animation: breathe 7s ease-in-out infinite alternate;
 }
-.sun:before {
-  content: '';
+/* A real layer stops with the sun in WebKit after an orientation change. */
+.sunbeams {
   position: absolute;
   inset: -48%;
   background: repeating-conic-gradient(
@@ -2814,9 +2814,6 @@ input::placeholder {
   width: clamp(65px, 6.5vw, 110px);
   top: 25%;
   right: 9%;
-}
-.evening .sun:before {
-  content: none;
 }
 .evening .sun > div {
   box-shadow:

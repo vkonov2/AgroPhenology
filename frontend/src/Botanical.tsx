@@ -69,7 +69,12 @@ function settleHeader(previous: ReturnType<typeof headerPositions>) {
     const release = () => {
       if (move.playState === 'paused') move.play()
     }
-    item.addEventListener('pointerdown', () => move.pause(), { signal })
+    item.addEventListener('pointerdown', () => {
+      // pause() alone can advance one more frame beyond the hit test.
+      const time = move.currentTime
+      move.pause()
+      move.currentTime = time
+    }, { signal })
     window.addEventListener('pointerup', release, { capture: true, signal })
     window.addEventListener('pointercancel', release, { capture: true, signal })
     window.addEventListener('blur', release, { signal })
