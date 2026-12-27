@@ -1,0 +1,91 @@
+.month-index [data-month] {
+  --wash: #80c0e0;
+  background-image: radial-gradient(
+    ellipse at 50% 0,
+    color-mix(in srgb, var(--wash) 20%, transparent),
+    transparent 78%
+  );
+  padding-block: 9px;
+  gap: 5px;
+}
+.month-index [data-month]:nth-child(n + 3):nth-child(-n + 5) {
+  --wash: #98cb73;
+}
+.month-index [data-month]:nth-child(n + 6):nth-child(-n + 8) {
+  --wash: #ffc754;
+}
+.month-index [data-month]:nth-child(n + 9):nth-child(-n + 11) {
+  --wash: #fc9561;
+}
+.month-index button[data-month][aria-pressed='true'] {
+  background-image: linear-gradient(160deg, transparent, color-mix(in srgb, var(--green) 11%, transparent));
+  box-shadow:
+    inset 0 0 0 1px var(--green),
+    inset 0 -4px 0 var(--green);
+}
+.month-stamp {
+  height: clamp(24px, 4.3dvh, 38px);
+  width: 100%;
+  overflow: visible;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 2px #3822191a);
+}
+.evening .month-stamp {
+  filter: brightness(1.14);
+}
+@media (max-height: 720px), (max-width: 385px) {
+  .month-index [data-month] {
+    padding-block: 6px;
+    gap: 3px;
+  }
+  .month-stamp {
+    height: 23px;
+  }
+}
+@media (max-height: 830px) {
+  .modal-inner .month-index {
+    gap: 10px;
+  }
+  .month-index [data-month] {
+    gap: 3px;
+  }
+}
+@media (max-height: 675px) {
+  .modal-inner:has(.month-index) {
+    padding-bottom: 12px;
+  }
+  .modal-inner:has(.month-index) .modal-head {
+    padding-block: 8px;
+  }
+  .month-stamp {
+    height: 20px;
+  }
+}
+@media (max-height: 620px) {
+  .month-stamp {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app:not(.paused) .month-stamp {
+    animation: stamp-arrive 0.31s var(--spring) backwards;
+  }
+  .app:not(.paused) .stamp-art {
+    transform-origin: 50% 80%;
+    transition: transform 0.32s var(--spring);
+  }
+  .app:not(.paused) [data-month]:focus-visible .stamp-art {
+    transform: rotate(5deg) scale(1.05);
+  }
+  @media (hover: hover) {
+    .app:not(.paused) [data-month]:hover .stamp-art {
+      transform: rotate(-6deg) scale(1.06);
+    }
+  }
+}
+@keyframes stamp-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(3px) scale(0.8);
+  }
+}

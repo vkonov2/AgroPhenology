@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
 import { SeasonLandscape } from './SeasonLandscape'
+import { MonthStamp } from './MonthStamp'
 import {
   AlertCircle,
   Ban,
@@ -140,6 +141,7 @@ function MonthPicker({
                       move(num)
                     }}
                   >
+                    <MonthStamp month={num} />
                     <span className="sr">{label}</span>
                     <strong aria-hidden>{label}</strong>
                     {label.length > 6 && (
