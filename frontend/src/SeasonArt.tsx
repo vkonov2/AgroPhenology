@@ -676,3 +676,130 @@ export function WatchArt({ issue, crop }: { issue: Issue; crop: string }) {
     </svg>
   )
 }
+
+// This is a crop identifier, independent of the selected date and calendar phase.
+// The strawberry advice always concerns flowers. A new crop gets neutral foliage.
+function InspectionSprig({ crop }: { crop: string }) {
+  if (crop === 'onion')
+    return (
+      <>
+        <path d="M27 29Q23 12 6 6Q15 16 24 33M30 28Q24 8 34 1L35 25Q47 5 59 5L35 33" fill="#569642" />
+        <path d="M29 27Q25 9 34 1L32 27M34 28Q46 5 59 5Q44 13 37 31" fill="#c4dc59" />
+        <g transform="translate(30 34) scale(1.34)">
+          <Fruit crop={crop} />
+        </g>
+        <path d="M22 48l-4 3m9-2-2 4m7-4 1 4m3-5 3 3" stroke="#fddc8d" strokeWidth="1.5" />
+      </>
+    )
+  if (crop === 'potato')
+    return (
+      <>
+        <Blade pose="translate(29 30) scale(-.73 .73) rotate(5)" />
+        <Blade pose="translate(28 29) rotate(-39) scale(.67)" />
+        <Blade pose="translate(30 29) scale(.86)" />
+        <g transform="translate(39 31) rotate(10) scale(1.16)">
+          <Fruit crop={crop} />
+        </g>
+        <g transform="translate(19 40) rotate(-12)">
+          <Fruit crop={crop} />
+        </g>
+        <g transform="translate(16 19)">
+          {[0, 72, 144, 216, 288].map((angle) => (
+            <path key={angle} transform={`rotate(${angle})`} d="M0 1Q-6-4 0-11Q6-4 0 1" fill="#efdcff" />
+          ))}
+          <circle r="3.5" fill="#ffb928" />
+        </g>
+      </>
+    )
+  if (crop === 'cucumber')
+    return (
+      <>
+        <path d="M47 13C27-5 9 5 14 15C18 23 26 15 20 12" stroke="#d4e782" strokeWidth="2" />
+        <Blade pose="translate(37 14) scale(-.8 .8) rotate(71)" />
+        <g transform="translate(34 28) rotate(10) scale(1.21)">
+          <Fruit crop={crop} />
+        </g>
+        <path d="M17 44L7 40 12 46 5 51 15 50 19 54 21 48 28 45 21 43 19 36Z" fill="#ffdd4d" />
+        <circle cx="17" cy="46" r="3" fill="#ee9520" />
+      </>
+    )
+  if (crop === 'tomato' || crop === 'apple')
+    return (
+      <>
+        <Blade pose="translate(32 16) scale(-.77 .77) rotate(63)" />
+        <Blade pose="translate(31 18) rotate(15) scale(.78)" />
+        {crop === 'tomato' && (
+          <g transform="translate(42 22) scale(.86)">
+            <Fruit crop={crop} />
+          </g>
+        )}
+        <g transform={crop === 'apple' ? 'translate(28 31) scale(1.46)' : 'translate(23 35) scale(1.27)'}>
+          <Fruit crop={crop} />
+        </g>
+      </>
+    )
+  return (
+    <>
+      <path d="M22 42Q19 27 23 14M20 38Q25 23 38 18" stroke="#47713f" strokeWidth="2.8" />
+      <path d="M21 32Q4 32 2 12Q18 11 21 32" fill="#488453" />
+      <path d="M2 12Q19 11 21 32Q14 19 2 12" fill="#91bf53" />
+      <path d="M20 31 8 18M13 24l-5-1" stroke="#d7ed9f" strokeWidth="1.5" />
+      <path d="M23 26Q11 17 21 1Q35 12 23 26" fill="#a5cb5b" />
+      <path d="M23 26Q24 12 21 1Q35 12 23 26" fill="#568d3f" />
+      <path d="M21 43Q9 45 4 33Q17 30 21 43" fill="#80aa3e" />
+      <path d="M21 43Q10 46 4 33L21 43" fill="#538345" />
+      {crop === 'strawberry' ? (
+        <g transform="translate(39 21)">
+          {[0, 72, 144, 216, 288].map((angle) => (
+            <path
+              key={angle}
+              transform={`rotate(${angle})`}
+              d="M0 0C-17-10-5-21 0-17C8-22 14-9 0 0Z"
+              fill="#fffdf3"
+              stroke="#d6b580"
+              strokeWidth="1.1"
+            />
+          ))}
+          <circle r="7" fill="#dc9323" />
+          <circle cy="-1" r="5.6" fill="#ffce39" />
+          <path d="M-3-3h.1M2-4h.1M-1 0h.1M3 2h.1M-3 3h.1" stroke="#ffed89" strokeWidth="2" />
+        </g>
+      ) : (
+        <>
+          <path d="M25 35Q23 3 59 6Q56 38 25 35" fill="#2f7546" />
+          <path d="M25 35Q23 3 59 6Q38 17 25 35" fill="#7fae35" />
+          <path
+            d="M21 39Q38 16 53 10M32 26l1-9m-2 11 12-1m-2-10 1-5m-2 7 10-1"
+            stroke="#deed96"
+            strokeWidth="1.8"
+          />
+          <g className="inspection-dew">
+            <circle cx="43" cy="21" r="4.5" fill="#165549" />
+            <circle cx="43" cy="20" r="4" fill="#95decd" />
+            <circle cx="42" cy="19" r="1.7" fill="#fff" />
+          </g>
+        </>
+      )}
+    </>
+  )
+}
+
+export function InspectionPlant({ crop }: { crop: string }) {
+  return (
+    <svg
+      className="inspection-plant"
+      data-crop={crop}
+      viewBox="0 0 64 54"
+      aria-hidden
+      focusable="false"
+      fill="none"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M7 39Q-2 17 17 9T54 16T50 42Q17 56 7 39" fill="currentColor" opacity=".1" />
+      <g className="inspection-shoot">
+        <InspectionSprig crop={crop} />
+      </g>
+    </svg>
+  )
+}

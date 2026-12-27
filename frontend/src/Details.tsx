@@ -54,6 +54,7 @@ import {
 import { Busy, Dialog, Failure, openDialogFrom } from './shared'
 import type { Layers } from './session'
 import { track, impression, visitKey, type InterestContext } from './analytics'
+import { InspectionPlant } from './SeasonArt'
 import { Materials } from './Materials'
 import type { Availability } from './catalog'
 import { useExposure } from './visibility'
@@ -412,65 +413,6 @@ const inspectionGuide = {
   },
 }
 
-// The drawing shows what to inspect. The adjacent heading carries the advice.
-function InspectionPlant({ flowering }: { flowering: boolean }) {
-  return (
-    <svg
-      className="inspection-plant"
-      viewBox="0 0 64 54"
-      aria-hidden
-      focusable="false"
-      fill="none"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M7 39Q-2 17 17 9T54 16T50 42Q17 56 7 39" fill="currentColor" opacity=".1" />
-      <g className="inspection-shoot">
-        <path d="M22 42Q19 27 23 14M20 38Q25 23 38 18" stroke="#47713f" strokeWidth="2.8" />
-        <path d="M21 32Q4 32 2 12Q18 11 21 32" fill="#488453" />
-        <path d="M2 12Q19 11 21 32Q14 19 2 12" fill="#91bf53" />
-        <path d="M20 31 8 18M13 24l-5-1" stroke="#d7ed9f" strokeWidth="1.5" />
-        <path d="M23 26Q11 17 21 1Q35 12 23 26" fill="#a5cb5b" />
-        <path d="M23 26Q24 12 21 1Q35 12 23 26" fill="#568d3f" />
-        <path d="M21 43Q9 45 4 33Q17 30 21 43" fill="#80aa3e" />
-        <path d="M21 43Q10 46 4 33L21 43" fill="#538345" />
-        {flowering ? (
-          <g transform="translate(39 21)">
-            {[0, 72, 144, 216, 288].map((angle) => (
-              <path
-                key={angle}
-                transform={`rotate(${angle})`}
-                d="M0 0C-17-10-5-21 0-17C8-22 14-9 0 0Z"
-                fill="#fffdf3"
-                stroke="#d6b580"
-                strokeWidth="1.1"
-              />
-            ))}
-            <circle r="7" fill="#dc9323" />
-            <circle cy="-1" r="5.6" fill="#ffce39" />
-            <path d="M-3-3h.1M2-4h.1M-1 0h.1M3 2h.1M-3 3h.1" stroke="#ffed89" strokeWidth="2" />
-          </g>
-        ) : (
-          <>
-            <path d="M25 35Q23 3 59 6Q56 38 25 35" fill="#2f7546" />
-            <path d="M25 35Q23 3 59 6Q38 17 25 35" fill="#7fae35" />
-            <path
-              d="M21 39Q38 16 53 10M32 26l1-9m-2 11 12-1m-2-10 1-5m-2 7 10-1"
-              stroke="#deed96"
-              strokeWidth="1.8"
-            />
-            <g className="inspection-dew">
-              <circle cx="43" cy="21" r="4.5" fill="#165549" />
-              <circle cx="43" cy="20" r="4" fill="#95decd" />
-              <circle cx="42" cy="19" r="1.7" fill="#fff" />
-            </g>
-          </>
-        )}
-      </g>
-    </svg>
-  )
-}
-
 function InspectionSky() {
   return (
     <svg className="inspection-sky" viewBox="0 0 145 80" aria-hidden focusable="false" fill="none">
@@ -486,7 +428,12 @@ function InspectionSky() {
           strokeWidth="1.8"
         />
       </g>
-      <path d="M9 33q6-4 13-3c3-10 15-12 20-2q14-2 17 5Z" fill="#fffbe0" opacity=".7" />
+      <path
+        className="inspection-cloud"
+        d="M9 33q6-4 13-3c3-10 15-12 20-2q14-2 17 5Z"
+        fill="#fffbe0"
+        opacity=".7"
+      />
       <path
         className="inspection-sun"
         d="M7 10q5-1 7 3 2-4 7-3M25 18q3-1 5 2 2-3 5-2"
@@ -495,6 +442,13 @@ function InspectionSky() {
       />
       <path d="M0 65Q38 28 81 44T145 32V80H0Z" fill="#abcf76" />
       <path d="M0 54Q31 44 73 59Q109 39 145 48V80H0Z" fill="#79ac52" />
+      <g strokeLinejoin="round">
+        <path d="M29 55V44L36 38 43 44V55" fill="#ffefb9" />
+        <path d="M26 45L36 36 46 45" stroke="#ba5436" strokeWidth="3" />
+        <path d="M33 53V46H38V53" fill="#614831" />
+        <path d="M48 54L55 32 62 54M59 56L64 40 70 56" fill="#245e4b" />
+        <path d="M48 54L55 32 54 54M59 56L64 40 63 56" fill="#4a8f54" />
+      </g>
       <path d="M0 59Q69 43 138 80H0Z" fill="#497f45" />
       <path d="M0 80Q49 50 145 61V80Z" fill="#2c6548" />
       <path d="M36 80Q66 62 104 61M59 80Q82 65 108 62M81 80Q94 69 114 64" stroke="#8eb155" strokeWidth="3" />
@@ -543,7 +497,7 @@ function InspectionHint({
           </strong>
           <span className="inspection-emblem" aria-hidden>
             <InspectionSky />
-            <InspectionPlant flowering={flowering} />
+            <InspectionPlant crop={forecast.crop_id} />
             <guide.Icon size={18} aria-hidden />
           </span>
         </div>

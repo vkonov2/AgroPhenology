@@ -165,7 +165,9 @@
   border-radius: 18px 18px 0 0;
   overflow: hidden;
   color: #fffdf3;
-  background: linear-gradient(108deg, var(--canopy) 32%, var(--sky));
+  background:
+    radial-gradient(ellipse 32% 122% at 77% 85%, #ffe67a66, transparent 78%),
+    linear-gradient(108deg, var(--canopy) 40%, var(--sky));
 }
 .inspection-heading strong {
   padding: 10px 0 11px 14px;
@@ -183,7 +185,8 @@
   bottom: -1px;
   right: 0;
   margin: 0;
-  width: 110%;
+  width: 119%;
+  max-height: 78px;
   max-width: none;
   mask-image: linear-gradient(90deg, transparent, black 32%);
 }
@@ -195,21 +198,26 @@
   display: block;
 }
 .evening .inspection-sky {
-  filter: saturate(0.65);
+  filter: saturate(0.64);
+}
+.evening .inspection-heading {
+  background:
+    radial-gradient(ellipse 31% 94% at 76% 74%, #b2d8d343, transparent),
+    linear-gradient(108deg, var(--canopy) 40%, var(--sky));
 }
 .inspection-hint .inspection-plant {
   position: absolute;
-  right: 6%;
-  bottom: 1px;
-  width: min(57%, 76px);
+  right: 9%;
+  bottom: 6px;
+  width: min(62%, 70px);
   margin: 0;
   overflow: visible;
   filter: drop-shadow(0 3px 4px #0e261c59);
 }
 .inspection-hint .inspection-emblem .lucide {
   position: absolute;
-  right: 7%;
-  bottom: 9%;
+  right: 6%;
+  bottom: 8%;
   width: 24px;
   height: 24px;
   padding: 4px;
@@ -236,8 +244,11 @@
   }
 }
 @media (prefers-reduced-motion: no-preference) {
+  .app:not(.paused) .inspection-cloud {
+    animation: inspect-breeze 1200ms ease-out backwards;
+  }
   .app:not(.paused) .inspection-shoot {
-    transform-origin: 21px 43px;
+    transform-origin: 30px 48px;
     animation: inspect-grow 610ms 80ms var(--spring) backwards;
   }
   .app:not(.paused) .inspection-dew {
@@ -246,6 +257,12 @@
   }
   .app:not(.paused) .inspection-emblem .lucide {
     animation: inspect-badge 360ms 210ms var(--spring) backwards;
+  }
+}
+@keyframes inspect-breeze {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
   }
 }
 @keyframes inspect-grow {
