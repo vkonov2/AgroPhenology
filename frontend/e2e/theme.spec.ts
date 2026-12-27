@@ -311,6 +311,32 @@ test('Тема • форма принимает первый клик и вво
   await checkTheme(page, true)
 })
 
+test('Переключатель темы остаётся под пальцем при входе в календарь', async ({ page }) => {
+  await page.setViewportSize({ width: 1680, height: 930 })
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.addInitScript(() => {
+    const animate = Element.prototype.animate
+    Element.prototype.animate = function (frames, options) {
+      const motion = animate.call(this, frames, options)
+      if (this.matches('.header-actions')) motion.playbackRate = 0.05
+      return motion
+    }
+  })
+  await page.goto('/')
+  await choose(page, 'crop', 'Картофель')
+  await choose(page, 'place', 'Истра')
+  await submit(page).press('Enter')
+  await expect(page.locator('.planner')).toBeVisible()
+  const point = await theme(page).boundingBox()
+  await page.mouse.move(point!.x + point!.width / 2, point!.y + point!.height / 2)
+  await page.mouse.down()
+  await expect
+    .poll(() => page.locator('.header-actions').evaluate((item) => item.getAnimations()[0]?.playState))
+    .toBe('paused')
+  await page.mouse.up()
+  await expect(theme(page)).toHaveAttribute('aria-pressed', 'true')
+})
+
 for (const mode of ['play', 'pause', 'reduce'] as const) {
   test('Переход к календарю • фокус и движение растения, ' + mode, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: mode === 'reduce' ? 'reduce' : 'no-preference' })

@@ -250,6 +250,7 @@ dialog .fields:has(.choose-hint) .go {
   width: 100%;
   height: 100%;
   display: block;
+  clip-path: circle(46%);
 }
 
 .picker .picker-popup [role='option'] > .botanical {

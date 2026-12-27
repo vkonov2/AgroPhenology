@@ -63,6 +63,18 @@ function settleHeader(previous: ReturnType<typeof headerPositions>) {
       { duration: 275, easing: 'cubic-bezier(.21,.72,.26,1)' },
     )
     move.id = 'header-arrival'
+    // A press that begins during the slide must end over the same control.
+    const listener = new AbortController()
+    const { signal } = listener
+    const release = () => {
+      if (move.playState === 'paused') move.play()
+    }
+    item.addEventListener('pointerdown', () => move.pause(), { signal })
+    window.addEventListener('pointerup', release, { capture: true, signal })
+    window.addEventListener('pointercancel', release, { capture: true, signal })
+    window.addEventListener('blur', release, { signal })
+    const done = () => listener.abort()
+    void move.finished.then(done, done)
     motions.push(move)
   }
   return motions
