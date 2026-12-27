@@ -4036,7 +4036,7 @@ input::placeholder {
   .sheet .modal-inner {
     gap: 5px;
   }
-  .sheet .details :is([tabindex], button, a) {
+  .sheet :is(.details, .reference) :is([tabindex], button, a) {
     scroll-margin-top: 108px;
   }
 }
@@ -5114,7 +5114,7 @@ input::placeholder {
   .planner .context {
     position: relative;
   }
-  .sheet .details :is([tabindex], button, a),
+  .sheet :is(.details, .reference) :is([tabindex], button, a),
   .planner :is(button, input, select, a, [tabindex]),
   .grid-card .week {
     scroll-margin-top: 5px;

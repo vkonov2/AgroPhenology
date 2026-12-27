@@ -1872,6 +1872,33 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await expect(page.locator('.month-site')).toHaveText('Картофель · Истра')
     await expect(page.locator('.day[aria-pressed="true"]')).toBeInViewport({ ratio: 1 })
   })
+  test('Стадии роста • при возврате клавиатурой заголовок не закрывает фокус', async ({ page, browserName }) => {
+    await page.setViewportSize({ width: 360, height: 460 })
+    await page.goto('/')
+    await choose(page, 'crop', 'Яблоня')
+    await choose(page, 'place', 'Истра')
+    await submit(page).click()
+    await goMonth(page, 5)
+    await date(page, '05-05').press('Enter')
+    const sheet = page.locator('dialog.sheet')
+    const toggle = sheet.locator('.phase-header button')
+    await toggle.press('Enter')
+    const tab = browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab'
+    const rows = sheet.locator('.phase-sequence button')
+    await expect(rows).toHaveCount(5)
+    for (let i = 0; i < 5; i++) await page.keyboard.press(tab)
+    await expect(rows.last()).toBeFocused()
+    for (let i = 4; i >= 0; i--) {
+      await page.keyboard.press('Shift+' + tab)
+      const target = i ? rows.nth(i - 1) : toggle
+      await expect(target).toBeFocused()
+      await expect.poll(() => target.evaluate((button) => {
+        const head = button.closest('dialog')!.querySelector('.modal-head')!
+        return button.getBoundingClientRect().top >= head.getBoundingClientRect().bottom
+      })).toBe(true)
+    }
+  })
+
   for (const width of [360, 1280]) {
     test('Стадии роста • из дня в июнь, из плана месяца в сентябрь · ' + width, async ({ page }) => {
       const log = observe(page)
