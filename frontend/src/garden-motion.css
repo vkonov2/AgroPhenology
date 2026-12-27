@@ -1,0 +1,119 @@
+/* The small sky strip above the title is also used by the demo badge.
+   On compact screens the garden alone fills the horizon. */
+.flight {
+  display: none;
+  position: absolute;
+  opacity: 0.94;
+}
+.balloon {
+  display: block;
+  width: 100%;
+  transform-origin: 50% 33%;
+}
+.burner {
+  opacity: 0;
+}
+.evening .burner {
+  opacity: 0.85;
+}
+.evening .flight {
+  filter: drop-shadow(0 3px 13px #ffae5540);
+}
+@media (min-width: 960px) and (min-height: 606px) {
+  .flight {
+    display: block;
+    left: 5.4%;
+    top: 24svh;
+    width: clamp(44px, min(5.2vw, 8svh), 96px);
+  }
+  .landscape .flock {
+    left: 10%;
+    top: 19%;
+    width: min(6.6vw, 94px);
+    animation-name: glide-past;
+  }
+}
+@keyframes glide-past {
+  from {
+    transform: translate(4vw, 2vh);
+  }
+  to {
+    transform: translate(-2vw, -2vh) scale(0.76);
+  }
+}
+@media (min-width: 721px) and (max-width: 959px) and (min-height: 670px) {
+  .flight {
+    display: block;
+    left: 4.4%;
+    top: calc(var(--sky-line) + 52px);
+    width: 4.9vw;
+  }
+}
+@media (max-width: 720px) and (min-height: 640px) {
+  .home:not(:has(.hero > .badge)) .flight {
+    display: block;
+    left: 38%;
+    top: clamp(65px, var(--sky-line) - 7px, 88px);
+    width: clamp(26px, 5svh - 6px, 35px);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .home:not(.paused):not(:has(dialog[open])) .flight {
+    transition: transform 1.15s cubic-bezier(0.13, 0.56, 0.15, 1);
+  }
+  .balloon {
+    animation: sail 16s ease-in-out infinite;
+  }
+  .evening .burner {
+    animation: kindle 7s ease-in-out infinite;
+  }
+}
+@keyframes sail {
+  0%,
+  100% {
+    transform: translate(-9%, 0) rotate(-4deg);
+  }
+  29% {
+    transform: translate(16%, -8%) rotate(2deg);
+  }
+  55% {
+    transform: translate(29%, 1%) rotate(4deg);
+  }
+  78% {
+    transform: translate(7%, 6%) rotate(-1deg);
+  }
+}
+@keyframes kindle {
+  0%,
+  36%,
+  100% {
+    opacity: 0.4;
+  }
+  51%,
+  66% {
+    opacity: 1;
+  }
+  57% {
+    opacity: 0.78;
+  }
+}
+.home:not(.evening) .hero .choice {
+  background:
+    radial-gradient(ellipse at 2% 0%, #e6f5da99, transparent 47%), linear-gradient(125deg, #fff, #fffdf6f7);
+  box-shadow:
+    0 24px 54px -21px #1e462c4f,
+    0 4px 12px -4px #47511c12,
+    0 0 0 1px #23421d10;
+}
+.home:not(.evening) .go:disabled {
+  background: linear-gradient(110deg, #d2e8d9, #e0ead9);
+  color: #355441;
+}
+.home:not(.evening) .hero .input-wrap[data-picked]:not(:focus-within) {
+  border-color: #9dc7a8;
+  background: linear-gradient(123deg, #f1faec, #fcfff9);
+}
+.evening .hero .input-wrap[data-picked]:not(:focus-within) {
+  border-color: #579d87;
+  background: linear-gradient(123deg, #123f44, #0d2b37);
+}

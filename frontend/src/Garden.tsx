@@ -1,4 +1,5 @@
 import { memo, useEffect, useRef, type CSSProperties } from 'react'
+import { Balloon } from './Balloon'
 
 // Keep the glints in the open sky, clear of the headline and the form.
 const stars = [
@@ -108,9 +109,11 @@ function Butterfly({ blue = false }: { blue?: boolean }) {
 
 export const Garden = memo(function Garden({ evening, paused }: { evening: boolean; paused: boolean }) {
   const light = useRef<HTMLDivElement>(null)
+  const flight = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const glow = light.current
-    if (!glow || paused) return
+    const balloon = flight.current
+    if (!glow || !balloon || paused) return
     const motion = matchMedia('(prefers-reduced-motion: no-preference) and (any-pointer: fine)')
     let frame: number | undefined
     let point: PointerEvent
@@ -121,6 +124,10 @@ export const Garden = memo(function Garden({ evening, paused }: { evening: boole
       frame = requestAnimationFrame(() => {
         frame = undefined
         glow.style.transform = `translate3d(${point.pageX}px,${point.pageY}px,0)`
+        // Move only the small foreground layer. Its slow drift runs independently.
+        const x = (0.5 - point.clientX / innerWidth) * 18
+        const y = (0.5 - point.clientY / innerHeight) * 8
+        balloon.style.transform = `translate3d(${x}px,${y}px,0)`
       })
     }
     const stop = () => {
@@ -169,6 +176,9 @@ export const Garden = memo(function Garden({ evening, paused }: { evening: boole
       <div className="sunlight" ref={light} />
       <div className="sun">
         <div />
+      </div>
+      <div className="flight" ref={flight}>
+        <Balloon />
       </div>
       <div className="painting" />
       {!evening && (
