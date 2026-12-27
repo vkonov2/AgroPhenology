@@ -91,8 +91,22 @@
   margin-block: -5px;
   overflow: visible;
 }
+/* Рисунки на кнопках остаются в пределах прежних мест для значков. */
+.picker .open-map > svg {
+  width: 24px;
+  height: 24px;
+  margin: -4px -2px -4px -6px;
+  overflow: visible;
+}
+.go > svg:has(.guide-sprout) {
+  width: 28px;
+  height: 28px;
+  margin: -4px;
+  overflow: visible;
+}
 @media (prefers-reduced-motion: no-preference) {
-  .app:not(.paused) .guide-pin {
+  .app:not(.paused) .garden-guide .guide-pin,
+  .app:not(.paused) .open-map:is(:hover, :focus-visible) .guide-pin {
     animation: mark-plot 0.55s 0.12s var(--spring) both;
   }
   .app:not(.paused) .guide-sprout {

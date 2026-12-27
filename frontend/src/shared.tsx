@@ -8,7 +8,6 @@ import {
   Info,
   LoaderCircle,
   MapPin,
-  Map as MapIcon,
   X,
   ShieldCheck,
   RotateCw,
@@ -582,9 +581,6 @@ function Picker({
             onKeyDown={navigate}
             onMouseDown={(e) => e.preventDefault()}
           >
-            {mapButton && !raw && (
-              <div className="notice">Начните вводить название города или выберите место на карте.</div>
-            )}
             {!choices.length && (
               <div className="notice" role="status">
                 {place
@@ -875,7 +871,7 @@ export function PairForm({
                 openDialogFrom(showMap)(event)
               }}
             >
-              <MapIcon size={16} />
+              <GuideArt step={0} />
               На карте
             </button>
           }
@@ -895,7 +891,7 @@ export function PairForm({
           ) : (
             <>
               Показать календарь
-              <ArrowRight size={20} />
+              {crop && place ? <GuideArt step={1} /> : <ArrowRight size={20} />}
             </>
           )}
         </button>
