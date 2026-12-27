@@ -100,7 +100,7 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await simpleCopy(page)
   })
 
-  test('Заголовок не попадает под солнце и луну даже при ошибке формы', async ({ page }) => {
+  test('Рисунки в небе не перекрывают заголовок даже при ошибке формы', async ({ page }) => {
     await page.goto('/')
     await choose(page, 'crop', 'Земляника садовая')
     await choose(page, 'place', 'Истра')
@@ -115,7 +115,10 @@ if (process.env.DACHA_HISTORICAL === '1') {
         [360, 640],
         [390, 667],
         [390, 844],
+        [530, 920],
+        [721, 844],
         [768, 1024],
+        [959, 890],
         [940, 606],
         [1024, 768],
       ]) {
@@ -124,7 +127,7 @@ if (process.env.DACHA_HISTORICAL === '1') {
           await document.fonts.ready
           const text = new Range()
           text.selectNodeContents(title)
-          return Array.from(document.querySelectorAll('.sun, .flock'))
+          return Array.from(document.querySelectorAll('.sun, .flock, .flight'))
             .filter((item) => {
               const box = item.getBoundingClientRect()
               return (
@@ -267,9 +270,16 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await page.emulateMedia({ reducedMotion: 'no-preference' })
     await page.goto('/')
     await expect(page.locator('.clouds').first()).toHaveCSS('animation-name', 'breeze')
+    const balloon = page.locator('.balloon')
+    await expect(balloon).toBeVisible()
+    await expect(balloon).toHaveCSS('animation-name', 'sail')
     const theme = button(page, 'Вечерняя тема')
     await theme.click()
     await expect(page.locator('.northern-lights')).toHaveCSS('animation-name', 'shimmer')
+    await expect(balloon.locator('.burner')).toHaveCSS('animation-name', 'kindle')
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await expect(balloon).toHaveCSS('animation-name', 'none')
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
     await choose(page, 'crop', 'Смородина')
     await expect(page.locator('.input-wrap > .botanical')).toHaveCSS('animation-name', 'selected-plant')
     await choose(page, 'place', 'Истра')
@@ -282,6 +292,34 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await expect(shoot).toHaveCSS('animation-name', 'none')
     await expect(harvest).toHaveCSS('animation-name', 'none')
     await expect(page.locator('.season-sketch').last()).toBeVisible()
+  })
+
+  test('При смене месяца меняется сад, а места для года и стрелок хватает', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await start(page)
+    const view = page.locator('.context .season-landscape')
+    await expect(view).toBeVisible()
+    for (const [month, season] of [[4, 'spring'], [7, 'summer'], [11, 'autumn'], [1, 'winter']] as const) {
+      await goMonth(page, month)
+      await expect(view).toHaveAttribute('data-season', season)
+      await expect(view.locator('.sky-disc')).toHaveCSS('animation-name', 'garden-rise')
+    }
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await expect(view.locator('.sky-disc')).toHaveCSS('animation-name', 'none')
+    const scene = page.locator('.month-control .season-landscape')
+    for (const width of [390, 360, 320]) {
+      await page.setViewportSize({ width, height: 844 })
+      await goMonth(page, 5)
+      if (width === 390) await expect(scene).toBeVisible()
+      await goMonth(page, 9)
+      await expect(scene).toHaveAttribute('data-season', 'autumn')
+      await expect(scene).toBeHidden()
+      const year = await page.locator('.calendar-year').boundingBox()
+      const arrows = await page.locator('.month-control .arrows').boundingBox()
+      expect(year!.x + year!.width).toBeLessThan(arrows!.x)
+      expect(arrows!.x + arrows!.width).toBeLessThanOrEqual(width)
+    }
   })
 
   test('Пауза останавливает и декоративные эффекты кнопок и результата', async ({ page }) => {
@@ -537,6 +575,10 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await edge.click()
     await expect(page.locator('.season-marks [data-selected]')).toHaveCount(1)
     await expect(details(page)).toContainText('В расчёт вошли 4 из 5 сезонов')
+    const sprig = details(page).locator('.season-sprig')
+    await expect(sprig).toHaveAttribute('aria-hidden', 'true')
+    await expect(sprig.locator('[data-state=hit]')).toHaveCount(4)
+    await expect(sprig.locator('[data-state=missing]')).toHaveCount(1)
     await page.keyboard.press('Escape')
     await goMonth(page, 10)
     await expect(page.locator('.grid-card')).toContainText('Вне периода расчёта')
@@ -563,6 +605,8 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await first.click()
     await expect(page.locator('[data-date="2027-05-25"]')).toHaveAttribute('aria-pressed', 'true')
     await expect(details(page)).toContainText('Недостаточно данных')
+    await expect(details(page).locator('.season-leaf')).toHaveCount(5)
+    await expect(details(page).locator('.season-leaf[data-state=hit]')).toHaveCount(0)
     await expect(details(page)).not.toContainText('Вне периода расчёта')
     await expect(page.locator('.season-marks i[data-mark=outside]')).toHaveCount(13)
     await expect
