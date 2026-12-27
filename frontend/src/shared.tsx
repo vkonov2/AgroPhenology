@@ -259,6 +259,22 @@ const normalize = (text: string) =>
     .replaceAll('ё', 'е')
     .replace(/[\s‐‑‒–—-]+/g, '')
 
+// Подсвечиваем только буквальное совпадение. У синонима вроде «клубника»
+// нет соответствующего фрагмента в названии «Земляника садовая».
+function matchedTitle(title: string, query: string) {
+  if (!query) return title
+  const start = title.toLocaleLowerCase('ru').indexOf(query.toLocaleLowerCase('ru'))
+  if (start < 0) return title
+  const end = start + query.length
+  return (
+    <>
+      {title.slice(0, start)}
+      <mark>{title.slice(start, end)}</mark>
+      {title.slice(end)}
+    </>
+  )
+}
+
 function Picker({
   label,
   hint,
@@ -432,7 +448,8 @@ function Picker({
       const below = bottom - rect.bottom
       const up = below < (place ? 200 : 330) && above > below
       popup!.dataset.side = up ? 'above' : 'below'
-      popup!.style.maxHeight = Math.min(340, Math.max(0, (up ? above : below) - 18)) + 'px'
+      // Семь строк культур по 46 px, внутренние отступы и рамка.
+      popup!.style.maxHeight = Math.min(place ? 340 : 334, Math.max(0, (up ? above : below) - 18)) + 'px'
       if (!floating) {
         popup!.style.bottom = up ? 'calc(100% + ' + (rect.top - upperEdge + 7) + 'px)' : ''
         return
@@ -575,19 +592,25 @@ function Picker({
                   : 'Такой культуры пока нет. Измените запрос.'}
               </div>
             )}
-            <ul id={id + 'list'} role="listbox" aria-label={label}>
+            <ul
+              id={id + 'list'}
+              role="listbox"
+              aria-label={label}
+              className={place ? 'city-list' : 'crop-list'}
+            >
               {choices.map((item, i) => (
                 <li
                   key={item.value}
                   id={id + i}
                   role="option"
+                  aria-label={place ? undefined : item.label}
                   aria-selected={value === item.value}
                   className={cursor === i ? 'highlight' : ''}
                   onClick={() => select(item)}
                 >
                   {place ? <MapPin size={18} aria-hidden /> : <Botanical cropId={item.value} />}
                   <span>
-                    {item.label}
+                    {place ? item.label : matchedTitle(item.label, raw)}
                     {place && item.region && <small>{item.region}</small>}
                   </span>
                   {place && item.value === value && <Check size={18} aria-hidden />}

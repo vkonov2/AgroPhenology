@@ -3,6 +3,15 @@
   gap: 8px;
   padding-right: 5px;
 }
+dialog .picker:has(.crop-label) {
+  container-type: inline-size;
+}
+@container (max-width: 270px) {
+  dialog .picker:has(.crop-label) .input-wrap {
+    padding-inline: 7px 1px;
+    gap: 4px;
+  }
+}
 .picker label.crop-label {
   display: flex;
   justify-content: space-between;
@@ -86,7 +95,6 @@ dialog .fields:has(.choose-hint) .go {
   padding: 0;
   border-radius: 17px;
   border: 1px solid var(--line);
-  background-color: var(--surface, #fff);
   color: var(--ink);
   box-shadow:
     0 16px 45px #12391c21,
@@ -94,6 +102,16 @@ dialog .fields:has(.choose-hint) .go {
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--green) 40%, transparent) transparent;
+  /* Показываем край с тенью только там, где есть продолжение списка. */
+  --edge-shadow: color-mix(in srgb, var(--ink) 12%, transparent);
+  background:
+    linear-gradient(var(--surface) 30%, transparent) top / 100% 24px no-repeat local,
+    linear-gradient(transparent, var(--surface) 70%) bottom / 100% 24px no-repeat local,
+    radial-gradient(ellipse at top, var(--edge-shadow), transparent 70%) top / 100% 10px no-repeat scroll,
+    radial-gradient(ellipse at bottom, var(--edge-shadow), transparent 70%) bottom / 100% 10px no-repeat
+      scroll,
+    var(--surface);
   cursor: default;
   text-align: left;
   --entry-offset: -4px;
@@ -113,6 +131,7 @@ dialog .fields:has(.choose-hint) .go {
   margin: 0;
 }
 .picker-popup [role='option'] {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 11px;
@@ -150,12 +169,9 @@ dialog .fields:has(.choose-hint) .go {
   .picker-popup [role='option']:hover {
     background-color: var(--tile, #e9f4e4);
   }
-  .picker-popup [role='option']:hover .botanical {
-    transform: rotate(-6deg) scale(1.08);
-    transition: transform 0.2s var(--spring);
-  }
 }
 .evening .picker .picker-popup {
+  --edge-shadow: #001524a6;
   box-shadow: 0 14px 45px #0006;
 }
 .evening .picker .picker-action svg,
@@ -171,10 +187,18 @@ dialog .fields:has(.choose-hint) .go {
     transform: translateY(var(--entry-offset));
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .picker-popup [role='option']:hover .botanical {
-    transform: none;
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .app:not(.paused) .crop-list [role='option']:hover .botanical {
+    transform: rotate(-6deg) scale(1.08);
   }
+}
+.city-list [role='option'] > .lucide-map-pin {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  padding: 6px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--green) 8%, transparent);
 }
 .picker-popup [role='option'] small {
   display: block;
@@ -206,23 +230,35 @@ dialog .fields:has(.choose-hint) .go {
   border-radius: 50%;
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--green) 12%, transparent);
 }
-.picker-popup [role='option']:has(.botanical) {
-  position: relative;
+.crop-list [aria-selected='true'] .botanical::before {
+  box-shadow: inset 0 0 0 2px var(--green);
+}
+.crop-list mark {
+  color: inherit;
+  background: linear-gradient(transparent 62%, #f8c24380 62% 96%, transparent 96%);
+}
+.evening .crop-list mark {
+  background: linear-gradient(transparent 72%, #ffcd5e85 72% 95%, transparent 95%);
+}
+.crop-list [role='option'] {
+  --divider: 56px;
+  letter-spacing: -0.01em;
   padding-block: 6px;
   gap: 12px;
 }
-.picker-popup [role='option'] + [role='option']:has(.botanical)::before {
+.picker-popup [role='option'] + [role='option']::before {
   content: '';
   position: absolute;
-  inset: 0 11px auto 55px;
+  inset: 0 11px auto var(--divider, 51px);
   border-top: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
   pointer-events: none;
 }
-.picker-popup ul:has(.botanical) {
+.crop-list {
   container: crop-list / inline-size;
 }
 @container crop-list (width < 265px) {
-  .picker-popup [role='option']:has(.botanical) {
+  .crop-list [role='option'] {
+    --divider: 47px;
     padding-inline: 5px;
     gap: 8px;
   }
@@ -234,7 +270,7 @@ dialog .fields:has(.choose-hint) .go {
   .app:not(.paused) .picker-popup .highlight .botanical {
     transform: rotate(-6deg) scale(1.09);
   }
-  .app:not(.paused) .picker-popup .highlight > .lucide-map-pin {
+  .app:not(.paused) .city-list .highlight > .lucide-map-pin {
     animation: pin-drop 300ms var(--spring);
   }
 }
