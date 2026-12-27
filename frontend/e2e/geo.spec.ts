@@ -527,6 +527,48 @@ async function checkMapPin(page: Page, touch: boolean) {
 
 test('Карта • метка остаётся под курсором', async ({ page }) => checkMapPin(page, false))
 
+test('Карта • волна расходится от касания и не сдвигает метку между кадрами', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.goto('/')
+  await button(page, 'На карте').click()
+  const tiles = map(page).locator('.leaflet-container')
+  await expect(tiles.locator('.leaflet-tile-loaded').first()).toBeVisible()
+  await expect(tiles.locator('.leaflet-tile:not(.leaflet-tile-loaded)')).toHaveCount(0)
+  await page.addStyleTag({ content: '.plot-ripple { animation-play-state: paused !important }' })
+  const box = (await tiles.boundingBox())!
+  const x = Math.round(box.x + box.width / 2 + 28)
+  const y = Math.round(box.y + box.height / 2 + 21)
+  const ripple = tiles.locator('.plot-ripple')
+  await page.mouse.click(x, y)
+  await expect(ripple).toHaveCount(1)
+  const sizes: number[] = []
+  for (const ms of [0, 170, 490]) {
+    await ripple.evaluate((e, t) => {
+      e.getAnimations()[0].currentTime = t
+    }, ms)
+    await expectPinAt(page, x, y)
+    for (const layer of [ripple, tiles.locator('.plot-center')]) {
+      const b = (await layer.boundingBox())!
+      expect(Math.hypot(b.x + b.width / 2 - x, b.y + b.height / 2 - y)).toBeLessThanOrEqual(2)
+    }
+    sizes.push((await ripple.boundingBox())!.width)
+  }
+  expect(sizes[2]).toBeGreaterThan(sizes[0] * 2)
+  await page.mouse.click(x + 24, y - 16)
+  await expectPinAt(page, x + 24, y - 16)
+  await expect(ripple).toHaveCount(1)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await expect(ripple).toHaveCount(0)
+  await page.mouse.click(x, y)
+  await expectPinAt(page, x, y)
+  await expect(ripple).toHaveCount(0)
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await tiles.press('Enter')
+  await expectPinAt(page, box.x + box.width / 2, box.y + box.height / 2)
+  await expect(ripple).toHaveCount(0)
+})
+
 test('Карта • навигация стрелками показывает центр, Enter ставит метку без подтверждения выбора', async ({
   page,
 }) => {

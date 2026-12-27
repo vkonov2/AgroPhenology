@@ -133,8 +133,25 @@ export function makeMap(
         [Math.min(north, lat + 0.05), Math.min(east, lng + 0.075)],
       ]
       L.rectangle(box, { color: '#125d3f', weight: 2, fillOpacity: 0.15, interactive: false }).addTo(marker)
-      // Рамка обозначает район расчёта. Метка остаётся в выбранной точке.
-      L.circleMarker(pin ?? cell, {
+      // Only a new tap/click gets a ripple. Never animate the actual pin,
+      // recenter the map or add a second focus target to the keyboard crosshair.
+      const position = pin ?? cell
+      if (keepView && !el.hasAttribute('data-keyboard')) {
+        const ripple = L.circleMarker(position, {
+          className: 'plot-ripple',
+          radius: 11,
+          color: '#146548',
+          weight: 2,
+          fill: false,
+          interactive: false,
+        }).addTo(marker)
+        const effect = ripple.getElement()?.getAnimations()[0]
+        const clear = () => marker.removeLayer(ripple)
+        if (effect) void effect.finished.then(clear, clear)
+        else clear()
+      }
+      L.circleMarker(position, {
+        className: 'plot-pin',
         color: '#fff',
         weight: 3,
         fillColor: '#12643d',
@@ -142,7 +159,15 @@ export function makeMap(
         radius: 9,
         interactive: false,
       }).addTo(marker)
-      if (!keepView) map.setView(pin ?? cell, Math.max(map.getZoom(), 9), { animate: false })
+      L.circleMarker(position, {
+        className: 'plot-center',
+        stroke: false,
+        fillColor: '#fff',
+        fillOpacity: 1,
+        radius: 2.5,
+        interactive: false,
+      }).addTo(marker)
+      if (!keepView) map.setView(position, Math.max(map.getZoom(), 9), { animate: false })
     },
     close() {
       input.abort()

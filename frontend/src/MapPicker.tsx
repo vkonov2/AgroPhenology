@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { Check, LocateFixed, MapPin, RotateCw } from 'lucide-react'
+import { Check, LocateFixed, RotateCw } from 'lucide-react'
+import { GuideArt } from './GuideArt'
 import { center, parsePoint, siteForPoint, siteTitle, type Point, type Site } from './geo'
 import type { makeMap, MapStatus } from './PointMap'
 import { track, type Method } from './analytics'
@@ -234,8 +235,8 @@ export function MapPicker({
           ) : error ? (
             <span className="geo-error">{error}</span>
           ) : point ? (
-            <strong>
-              <MapPin size={17} />
+            <strong data-picked={selection.method === 'map' || undefined}>
+              <GuideArt key={site.cell_id} step={0} />
               {siteTitle(site)}
             </strong>
           ) : gpsProblem ? (
