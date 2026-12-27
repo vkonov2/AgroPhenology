@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useLayoutEffect,
   useRef,
   useState,
@@ -357,6 +358,9 @@ export function Grid({
   const touch = useRef<{ x: number; y: number } | null>(null)
   const calendar = useRef<HTMLElement>(null)
   const heading = useRef<HTMLDivElement>(null)
+  const actions = useRef<HTMLDivElement>(null)
+  const caption = useRef<HTMLDivElement>(null)
+  const visibleDay = useRef<Element | null>(null)
   const arrowTarget = useRef('')
   useLayoutEffect(() => {
     // A jump can also come from a planting date, a week, or a new result.
@@ -366,24 +370,75 @@ export function Grid({
     if (dates.current && previous !== month && canAnimate())
       dates.current.dataset.turn = month > previous ? 'next' : 'previous'
   }, [month])
-  useLayoutEffect(() => {
-    // The next key can arrive before the next animation frame. Focus the
-    // committed button immediately, including after a month boundary.
-    if (arrowTarget.current === date) focusSelectedDay(date)
-    arrowTarget.current = ''
-  }, [date])
-  useLayoutEffect(() => {
+  // The period and the crop name can wrap when either the week or the
+  // available width changes. Reserve the actual header rather than a preset.
+  const measureTools = useCallback(() => {
     const card = calendar.current
+    const title = heading.current
+    if (!card || !title) return
+    const month = title.offsetHeight
+    const full = month + (actions.current?.offsetHeight ?? 0) + (caption.current?.offsetHeight ?? 0)
+    const limit = innerHeight * (innerWidth >= 960 ? 0.34 : 0.42)
+    card.style.setProperty('--month-clearance', month + 7 + 'px')
+    card.style.setProperty('--tools-clearance', full + 7 + 'px')
+    card.toggleAttribute('data-compact-tools', !showLayers && full <= limit)
+  }, [showLayers])
+  useLayoutEffect(() => {
+    // The next key can arrive before the next resize callback. Focus the
+    // committed button immediately, including after a month boundary.
+    if (arrowTarget.current === date) {
+      measureTools()
+      focusSelectedDay(date)
+    }
+    arrowTarget.current = ''
+  }, [date, measureTools])
+  useLayoutEffect(() => {
     const control = heading.current
-    if (!card || !control) return
-    // The month and demo badge can wrap when the OS enlarges text.
-    // Leave room for the actual sticky title when a date receives focus.
-    const observer = new ResizeObserver(() => {
-      card.style.setProperty('--month-clearance', control.offsetHeight + 7 + 'px')
-    })
+    const tools = actions.current
+    const key = caption.current
+    if (!control || !key) return
+    measureTools()
+    const observer = new ResizeObserver(measureTools)
     observer.observe(control, { box: 'border-box' })
-    return () => observer.disconnect()
-  }, [])
+    if (tools) observer.observe(tools, { box: 'border-box' })
+    observer.observe(key, { box: 'border-box' })
+    window.addEventListener('resize', measureTools)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', measureTools)
+    }
+  }, [historical, available, measureTools])
+  useLayoutEffect(() => {
+    if (!showLayers) {
+      const day = visibleDay.current
+      visibleDay.current = null
+      if (day?.isConnected && day.matches('[aria-pressed=true]')) {
+        measureTools()
+        day.closest('.week')?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+      }
+      return
+    }
+    if (!actions.current || !heading.current) return
+    // Opening the filters releases the pinned controls in a long month.
+    if (actions.current.getBoundingClientRect().top < heading.current.getBoundingClientRect().bottom - 1)
+      calendar.current?.scrollIntoView({ block: 'start', behavior: 'instant' })
+  }, [showLayers, measureTools])
+  function toggleLayers() {
+    // Closing the filters should not lose a visible selection or pull a
+    // visitor back to a week they have already scrolled away from.
+    if (!showLayers && weekAction && caption.current) {
+      const day = dates.current?.querySelector('.day[aria-pressed=true]')
+      const rect = day?.closest('.week')?.getBoundingClientRect()
+      if (
+        day &&
+        rect &&
+        rect.top >= caption.current.getBoundingClientRect().bottom - 1 &&
+        rect.bottom <= innerHeight + 1
+      )
+        visibleDay.current = day
+    }
+    expand(!showLayers)
+  }
   const rows = rowsFor(month)
   const hasWeeks = weeks?.some((w) => {
     const part = withinSeason(w, coverage)
@@ -458,250 +513,254 @@ export function Grid({
       className={'grid-card card' + (referenceMode ? ' detailed-calendar' : '')}
       aria-label={historical ? 'Календарь осмотров' : 'Календарь работ'}
     >
-      <div className="month-control" ref={heading}>
-        <div className="month-name">
-          <div className="month-title">
-            <div className="pick-month">
-              {historical ? (
-                <MonthPicker
-                  month={month}
-                  year={year}
-                  move={chooseMonth}
-                  siteLabel={siteLabel}
-                  floweringOnly={floweringOnly}
-                />
-              ) : (
-                <>
-                  <h2>
-                    {months[month - 1]}
-                    <ChevronDown size={20} />
-                  </h2>
-                  <select value={month} aria-label="Месяц" onChange={(e) => move(Number(e.target.value))}>
-                    {months.map((m, i) => (
-                      <option key={m} value={i + 1}>
-                        {m}
-                      </option>
-                    ))}
-                  </select>
-                </>
-              )}
-            </div>
-            <time className="calendar-year" dateTime="2027">
-              2027
-            </time>
-          </div>
-          {markDemo && <DemoBadge />}
-          {siteLabel && <span className="month-site ym-hide-content">{siteLabel}</span>}
-        </div>
-        {historical && (
-          <div className="calendar-view" aria-hidden>
-            <SeasonLandscape month={month} />
-          </div>
-        )}
-        <div
-          className="year-rail"
-          role="group"
-          aria-label="Быстрый переход по году"
-          style={{ '--year-index': month - 1 } as CSSProperties}
-        >
-          {year.map(({ num, label, title, withWork, risk }, i) => {
-            return (
-              <button
-                key={label}
-                type="button"
-                title={title}
-                aria-description={title}
-                aria-pressed={month === num}
-                data-period={
-                  activeWork && monthOf(activeWork.start) <= num && num <= monthOf(activeWork.end)
-                    ? activeWork.kind
-                    : undefined
-                }
-                className={(withWork ? 'with-work ' : '') + (risk ? 'with-risk' : '')}
-                tabIndex={month === num ? 0 : -1}
-                onKeyDown={(e) => {
-                  const next = num + (e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0)
-                  if (next !== num) {
-                    e.preventDefault()
-                    move(next)
-                    const sibling =
-                      next > num ? e.currentTarget.nextElementSibling : e.currentTarget.previousElementSibling
-                    if (sibling instanceof HTMLButtonElement) sibling.focus()
-                  }
-                }}
-                onClick={() => move(num)}
-              >
-                {abbreviations[i]}
-                <i />
-              </button>
-            )
-          })}
-        </div>
-        <div className="arrows">
-          <button
-            className="icon"
-            aria-label="Назад"
-            aria-disabled={month === 1}
-            onClick={() => move(month - 1)}
-          >
-            <ChevronLeft />
-          </button>
-          <button
-            className="icon"
-            aria-label="Вперёд"
-            aria-disabled={month === 12}
-            onClick={() => move(month + 1)}
-          >
-            <ChevronRight />
-          </button>
-        </div>
-      </div>
-      {referenceMode ? (
-        <div className="layer-switch">
-          <div className="layers">
-            {weekAction}
-            {(!weekAction || monthKinds.length > 0) && (
-              <div className="month-key" aria-label="Метки этого месяца" role="group">
-                {visibleKinds.map((k) => (
-                  <span key={k}>
-                    <i aria-hidden className={k} />
-                    {groups[k].short}
-                  </span>
-                ))}
-                {!visibleKinds.length && (monthKinds.length ? 'Метки скрыты' : 'В этом месяце нет меток')}
+      <div className="calendar-tools">
+        <div className="month-control" ref={heading}>
+          <div className="month-name">
+            <div className="month-title">
+              <div className="pick-month">
+                {historical ? (
+                  <MonthPicker
+                    month={month}
+                    year={year}
+                    move={chooseMonth}
+                    siteLabel={siteLabel}
+                    floweringOnly={floweringOnly}
+                  />
+                ) : (
+                  <>
+                    <h2>
+                      {months[month - 1]}
+                      <ChevronDown size={20} />
+                    </h2>
+                    <select value={month} aria-label="Месяц" onChange={(e) => move(Number(e.target.value))}>
+                      {months.map((m, i) => (
+                        <option key={m} value={i + 1}>
+                          {m}
+                        </option>
+                      ))}
+                    </select>
+                  </>
+                )}
               </div>
-            )}
+              <time className="calendar-year" dateTime="2027">
+                2027
+              </time>
+            </div>
+            {markDemo && <DemoBadge />}
+            {siteLabel && <span className="month-site ym-hide-content">{siteLabel}</span>}
+          </div>
+          {historical && (
+            <div className="calendar-view" aria-hidden>
+              <SeasonLandscape month={month} />
+            </div>
+          )}
+          <div
+            className="year-rail"
+            role="group"
+            aria-label="Быстрый переход по году"
+            style={{ '--year-index': month - 1 } as CSSProperties}
+          >
+            {year.map(({ num, label, title, withWork, risk }, i) => {
+              return (
+                <button
+                  key={label}
+                  type="button"
+                  title={title}
+                  aria-description={title}
+                  aria-pressed={month === num}
+                  data-period={
+                    activeWork && monthOf(activeWork.start) <= num && num <= monthOf(activeWork.end)
+                      ? activeWork.kind
+                      : undefined
+                  }
+                  className={(withWork ? 'with-work ' : '') + (risk ? 'with-risk' : '')}
+                  tabIndex={month === num ? 0 : -1}
+                  onKeyDown={(e) => {
+                    const next = num + (e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0)
+                    if (next !== num) {
+                      e.preventDefault()
+                      move(next)
+                      const sibling =
+                        next > num ? e.currentTarget.nextElementSibling : e.currentTarget.previousElementSibling
+                      if (sibling instanceof HTMLButtonElement) sibling.focus()
+                    }
+                  }}
+                  onClick={() => move(num)}
+                >
+                  {abbreviations[i]}
+                  <i />
+                </button>
+              )
+            })}
+          </div>
+          <div className="arrows">
             <button
-              className="secondary layer-toggle"
-              type="button"
-              aria-expanded={showLayers}
-              aria-controls="calendar-markers"
-              onClick={() => expand(!showLayers)}
+              className="icon"
+              aria-label="Назад"
+              aria-disabled={month === 1}
+              onClick={() => move(month - 1)}
             >
-              <Layers3 size={17} />
-              Метки
-              <ChevronDown size={15} />
+              <ChevronLeft />
+            </button>
+            <button
+              className="icon"
+              aria-label="Вперёд"
+              aria-disabled={month === 12}
+              onClick={() => move(month + 1)}
+            >
+              <ChevronRight />
             </button>
           </div>
+        </div>
+        {referenceMode ? (
+          <div className="layer-switch" ref={actions}>
+            <div className="layers">
+              {weekAction}
+              {(!weekAction || monthKinds.length > 0) && (
+                <div className="month-key" aria-label="Метки этого месяца" role="group">
+                  {visibleKinds.map((k) => (
+                    <span key={k}>
+                      <i aria-hidden className={k} />
+                      {groups[k].short}
+                    </span>
+                  ))}
+                  {!visibleKinds.length && (monthKinds.length ? 'Метки скрыты' : 'В этом месяце нет меток')}
+                </div>
+              )}
+              <button
+                className="secondary layer-toggle"
+                type="button"
+                aria-expanded={showLayers}
+                aria-controls="calendar-markers"
+                onClick={toggleLayers}
+              >
+                <Layers3 size={17} />
+                Метки
+                <ChevronDown size={15} />
+              </button>
+            </div>
+            <div
+              id="calendar-markers"
+              className="layer-list"
+              data-open={showLayers}
+              role="group"
+              aria-label="Что показывать в календаре"
+            >
+              {groupOrder.map((k) => {
+                const { label } = groups[k]
+                return (
+                  <label
+                    key={k}
+                    className={'layer ' + k}
+                    onPointerEnter={(event) => {
+                      if (event.pointerType === 'mouse') pointAt(k)
+                    }}
+                    onPointerLeave={() => pointAt(undefined)}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={layers[k]}
+                      onChange={() => setLayer(k)}
+                      onFocus={(event) => {
+                        if (event.currentTarget.matches(':focus-visible')) {
+                          pointAt(undefined)
+                          focusOn(k)
+                        }
+                      }}
+                      onKeyDown={(event) => {
+                        // Space can switch a mouse-focused checkbox to keyboard
+                        // focus without a second focus event.
+                        if (event.key === ' ') {
+                          pointAt(undefined)
+                          focusOn(k)
+                        }
+                      }}
+                      onBlur={() => focusOn(undefined)}
+                    />
+                    <span>
+                      <i aria-hidden className={k} />
+                      {label}
+                      <Check size={14} />
+                    </span>
+                  </label>
+                )
+              })}
+              {weeks && (
+                <label className="layer risk">
+                  <input type="checkbox" checked={layers.risk} onChange={() => setLayer('risk')} />
+                  <span>
+                    <AlertCircle size={16} />
+                    Полосы риска
+                    <Check size={14} />
+                  </span>
+                </label>
+              )}
+              {events.some((e) => e.kind === 'prevention') && (
+                <label className="layer prevention">
+                  <input type="checkbox" checked={layers.prevention} onChange={() => setLayer('prevention')} />
+                  <span>
+                    <Eye size={16} />
+                    Осмотры
+                    <Check size={14} />
+                  </span>
+                </label>
+              )}
+            </div>
+          </div>
+        ) : (
           <div
-            id="calendar-markers"
-            className="layer-list"
-            data-open={showLayers}
+            className="layers"
             role="group"
-            aria-label="Что показывать в календаре"
+            aria-label={weekAction ? 'Выбранная неделя и риск' : 'Слои календаря'}
           >
-            {groupOrder.map((k) => {
-              const { label } = groups[k]
+            {weekAction}
+            {(Object.keys(kinds) as (keyof typeof kinds)[]).map((k) => {
+              const Icon = kinds[k]
+              const disabled =
+                k === 'risk' ? !weeks : k === 'prevention' && !events.some((e) => e.kind === 'prevention')
               return (
                 <label
                   key={k}
                   className={'layer ' + k}
-                  onPointerEnter={(event) => {
-                    if (event.pointerType === 'mouse') pointAt(k)
-                  }}
-                  onPointerLeave={() => pointAt(undefined)}
+                  title={
+                    disabled
+                      ? k === 'risk'
+                        ? 'Сначала рассчитайте риск'
+                        : 'Сначала откройте профилактику'
+                      : labels[k]
+                  }
                 >
                   <input
                     type="checkbox"
-                    checked={layers[k]}
+                    checked={!disabled && layers[k]}
+                    disabled={disabled}
                     onChange={() => setLayer(k)}
-                    onFocus={(event) => {
-                      if (event.currentTarget.matches(':focus-visible')) {
-                        pointAt(undefined)
-                        focusOn(k)
-                      }
-                    }}
-                    onKeyDown={(event) => {
-                      // Space can switch a mouse-focused checkbox to keyboard
-                      // focus without a second focus event.
-                      if (event.key === ' ') {
-                        pointAt(undefined)
-                        focusOn(k)
-                      }
-                    }}
-                    onBlur={() => focusOn(undefined)}
                   />
                   <span>
-                    <i aria-hidden className={k} />
-                    {label}
+                    <Icon size={16} />
+                    {labels[k]}
                     <Check size={14} />
                   </span>
                 </label>
               )
             })}
-            {weeks && (
-              <label className="layer risk">
-                <input type="checkbox" checked={layers.risk} onChange={() => setLayer('risk')} />
-                <span>
-                  <AlertCircle size={16} />
-                  Полосы риска
-                  <Check size={14} />
-                </span>
-              </label>
-            )}
-            {events.some((e) => e.kind === 'prevention') && (
-              <label className="layer prevention">
-                <input type="checkbox" checked={layers.prevention} onChange={() => setLayer('prevention')} />
-                <span>
-                  <Eye size={16} />
-                  Осмотры
-                  <Check size={14} />
-                </span>
-              </label>
-            )}
+          </div>
+        )}
+        <div className="calendar-caption" ref={caption}>
+          {floweringOnly && layers.risk && hasWeeks && (
+            <p className="flowering-note">Сигналы только во время цветения.</p>
+          )}
+          {historical && !floweringOnly && layers.risk && hasWeeks && (
+            <p className="weather-key">Сигналы по погоде прошлых сезонов</p>
+          )}
+          <div className="weekdays" aria-hidden style={{ '--weekday': weekday } as CSSProperties}>
+            {['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map((d, j) => (
+              <span key={d} data-current={weekday === j || undefined}>
+                {d}
+              </span>
+            ))}
           </div>
         </div>
-      ) : (
-        <div
-          className="layers"
-          role="group"
-          aria-label={weekAction ? 'Выбранная неделя и риск' : 'Слои календаря'}
-        >
-          {weekAction}
-          {(Object.keys(kinds) as (keyof typeof kinds)[]).map((k) => {
-            const Icon = kinds[k]
-            const disabled =
-              k === 'risk' ? !weeks : k === 'prevention' && !events.some((e) => e.kind === 'prevention')
-            return (
-              <label
-                key={k}
-                className={'layer ' + k}
-                title={
-                  disabled
-                    ? k === 'risk'
-                      ? 'Сначала рассчитайте риск'
-                      : 'Сначала откройте профилактику'
-                    : labels[k]
-                }
-              >
-                <input
-                  type="checkbox"
-                  checked={!disabled && layers[k]}
-                  disabled={disabled}
-                  onChange={() => setLayer(k)}
-                />
-                <span>
-                  <Icon size={16} />
-                  {labels[k]}
-                  <Check size={14} />
-                </span>
-              </label>
-            )
-          })}
-        </div>
-      )}
-      {floweringOnly && layers.risk && hasWeeks && (
-        <p className="flowering-note">Сигналы важны только во время цветения.</p>
-      )}
-      {historical && !floweringOnly && layers.risk && hasWeeks && (
-        <p className="weather-key">Сигналы по погоде прошлых сезонов</p>
-      )}
-      <div className="weekdays" aria-hidden style={{ '--weekday': weekday } as CSSProperties}>
-        {['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map((d, j) => (
-          <span key={d} data-current={weekday === j || undefined}>
-            {d}
-          </span>
-        ))}
       </div>
       <div
         key={month}
@@ -833,6 +892,14 @@ export function Grid({
                   data-week={week.start}
                   aria-pressed={selected}
                   className={'band ' + week.level}
+                  onFocus={({ currentTarget }) => {
+                    // Firefox can leave the top line behind the pinned weekdays.
+                    if (!currentTarget.matches(':focus-visible')) return
+                    requestAnimationFrame(() => {
+                      if (document.activeElement === currentTarget)
+                        currentTarget.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+                    })
+                  }}
                   onClick={(e) => {
                     select(inView, true)
                     if (e.detail === 0) keyboardDetails?.()

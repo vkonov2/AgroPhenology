@@ -176,6 +176,20 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
   const inFlight = useRef(new Set<string>())
   const context = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
+    const bar = context.current
+    const columns = wrap.current
+    if (small || !bar || !columns) return
+    // Long crop names and larger text can wrap onto a second line.
+    const size = () => columns.style.setProperty('--crop-height', bar.offsetHeight + 'px')
+    size()
+    const observer = new ResizeObserver(size)
+    observer.observe(bar, { box: 'border-box' })
+    return () => {
+      observer.disconnect()
+      columns.style.removeProperty('--crop-height')
+    }
+  }, [small])
+  useLayoutEffect(() => {
     if (!desktopDay) return
     const side = wrap.current?.querySelector('aside')
     if (side) side.scrollTop = 0

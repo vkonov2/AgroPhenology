@@ -3967,23 +3967,22 @@ input::placeholder {
     inset: 0 -18px;
     z-index: -1;
     border-radius: 0 0 19px 19px;
-    background: linear-gradient(90deg, #edf5e5ed, #f7f7eff2 58%, #fcf6e6ed);
-    backdrop-filter: blur(18px);
+    background: linear-gradient(90deg, #edf5e5, #f7f7ef 58%, #fcf6e6);
     box-shadow: 0 4px 14px #133a3510;
     opacity: 0;
     transition: opacity 0.15s;
   }
   .evening .planner .context:before {
-    background: #0c2a3bed;
+    background: #0c2a3b;
   }
   .planner .context.pinned:before {
     opacity: 1;
   }
   .columns {
-    scroll-margin-top: 100px;
+    scroll-margin-top: calc(var(--crop-height, 90px) + 10px);
   }
   .calendar-column {
-    top: 95px;
+    top: calc(var(--crop-height, 90px) + 5px);
   }
   .planner :is(button, input, select, a, [tabindex]) {
     scroll-margin-top: 105px;
@@ -4118,7 +4117,7 @@ input::placeholder {
 @media (min-width: 960px) {
   .grid-card,
   .grid-card .week {
-    scroll-margin-top: 106px;
+    scroll-margin-top: calc(var(--crop-height, 90px) + 16px);
   }
 }
 
@@ -4128,7 +4127,7 @@ input::placeholder {
 @media (max-width: 530px) {
   /* При первом переходе к дате под месяцем появится плашка демо.
      Оставляем место для её переноса до пересчёта высоты шапки. */
-  .context:not(.pinned) ~ .columns .week[data-active] {
+  .context:not(.pinned):has(.badge) ~ .columns .week[data-active] {
     scroll-margin-bottom: 3lh;
   }
 }
@@ -4571,11 +4570,11 @@ input::placeholder {
   }
   .columns > aside {
     position: sticky;
-    top: 96px;
+    top: calc(var(--crop-height, 90px) + 6px);
     margin: -4px -8px;
     padding: 4px 8px;
     overflow-y: auto;
-    max-height: calc(100dvh - 132px);
+    max-height: calc(100dvh - var(--crop-height, 90px) - 42px);
     scrollbar-width: thin;
     scrollbar-color: var(--line) transparent;
     scroll-padding-block: 12px;

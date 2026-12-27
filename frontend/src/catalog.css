@@ -613,8 +613,93 @@
   .calendar-column[data-results] .weather-key {
     padding: 2px 0 0;
   }
-  .calendar-column[data-results] .weather-key ~ .dates .band {
+  .calendar-column[data-results] .calendar-tools:has(.weather-key) ~ .dates .band {
     margin-block: 0;
+  }
+}
+/* Keep all the controls together, including while the last week leaves
+   the screen. On a short screen, pin just the month so dates still fit. */
+.calendar-tools {
+  display: contents;
+}
+@media (min-height: 520px) {
+  .calendar-column[data-results] .grid-card {
+    --toolbar-top: 0px;
+    --sticky-height: var(--month-clearance, 78px);
+    overflow: clip;
+  }
+  .calendar-column[data-results] .grid-card[data-compact-tools] {
+    --sticky-height: var(--tools-clearance);
+  }
+  .calendar-column[data-results] [data-compact-tools] .calendar-tools {
+    display: flow-root;
+    position: sticky;
+    top: var(--toolbar-top);
+    z-index: 3;
+    background: var(--surface);
+    box-shadow: 0 6px 8px -6px #17352c26;
+  }
+  .calendar-column[data-results] [data-compact-tools] .month-control {
+    margin-top: 0;
+    position: static;
+    box-shadow: none;
+  }
+  .calendar-column[data-results] .grid-card :is(.day, .week, .band) {
+    scroll-margin-top: calc(var(--toolbar-top) + var(--sticky-height));
+  }
+}
+@media (max-width: 959px) and (min-height: 520px) {
+  .calendar-column[data-results] [data-compact-tools] .calendar-tools {
+    margin-top: -8px;
+  }
+}
+@media (min-width: 960px) and (min-height: 520px) {
+  .calendar-column[data-results] .grid-card {
+    --toolbar-top: var(--crop-height, 90px);
+  }
+  .calendar-column[data-results] .grid-card:not([data-compact-tools]) .month-control {
+    position: sticky;
+    top: var(--toolbar-top);
+    z-index: 3;
+    background: var(--surface);
+    box-shadow: 0 -5px var(--surface);
+  }
+  .calendar-column[data-results] .grid-card :is(.layer, .layer input) {
+    scroll-margin-top: calc(var(--toolbar-top) + var(--month-clearance, 52px));
+  }
+}
+@media (max-width: 360px) {
+  .open-week,
+  .calendar-column[data-results] .flowering-note {
+    font-size: 13px;
+  }
+  .layers:has(.open-week) .layer-toggle {
+    padding-inline: 8px;
+    gap: 3px;
+  }
+  .layers:has(.open-week) .layer-toggle svg:first-child {
+    display: none;
+  }
+}
+@media (min-width: 960px) and (max-height: 760px) {
+  .calendar-column[data-results] .grid-card {
+    padding-block: 10px;
+  }
+  .calendar-column[data-results] .layers {
+    padding-block: 8px;
+    row-gap: 5px;
+  }
+  .calendar-column[data-results] .weekdays {
+    padding-block: 5px 2px;
+  }
+  .calendar-column[data-results] .week {
+    padding-block: 1px;
+  }
+  .calendar-column[data-results] .day {
+    height: 39px;
+  }
+  .calendar-column[data-results] .week .band {
+    margin-block: 1px;
   }
 }
 @media (max-width: 640px) {

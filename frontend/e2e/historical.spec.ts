@@ -946,6 +946,44 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await expect(day).toBeFocused()
     await expect(day).toBeInViewport({ ratio: 1 })
   })
+  test('Шестая строка мая • шапка, метки и возврат на выбранную неделю', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 })
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await start(page, 'Яблоня')
+    await result(page)
+    await goMonth(page, 5)
+    const selected = page.locator('.day[aria-pressed=true]')
+    await selected.press('End')
+    await expect(selected).toHaveAttribute('data-date', '2027-05-31')
+    const markers = button(page, 'Метки')
+    await expect(markers).toBeInViewport({ ratio: 1 })
+    await markers.click()
+    await expect(page.locator('.layer-list')).toBeInViewport()
+    await markers.click()
+    await expect(page.locator('.week[data-active] .band')).toBeInViewport({ ratio: 1 })
+    await expect(selected).toBeInViewport({ ratio: 1 })
+    await selected.press('Home')
+    await expect(selected).toHaveAttribute('data-date', '2027-05-01')
+    await expect.poll(() => selected.evaluate((el) => {
+      const rect = el.getBoundingClientRect()
+      return el.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + 2))
+    })).toBe(true)
+    // Follow the toolbar past the final row. Separate sticky rows would
+    // overlap here, even though each button still intersects the viewport.
+    const overlapping = await page.locator('.grid-card').evaluate(async (grid) => {
+      const bottom = grid.getBoundingClientRect().bottom + scrollY
+      for (const remaining of [200, 130, 90]) {
+        scrollTo({ top: bottom - remaining, behavior: 'instant' })
+        await new Promise((resolve) => requestAnimationFrame(resolve))
+        const [title, actions, note] = ['.month-control', '.layer-switch', '.calendar-caption'].map(
+          (selector) => grid.querySelector(selector)!.getBoundingClientRect(),
+        )
+        if (title.bottom > actions.top + 1 || actions.bottom > note.top + 1) return true
+      }
+      return false
+    })
+    expect(overlapping).toBe(false)
+  })
   test('Метки месяца соответствуют датам и фильтрам после смены месяца и перезагрузки', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 640 })
     await start(page)
