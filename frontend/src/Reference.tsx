@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useState } from 'react'
+import { Fragment, useId, useLayoutEffect, useState } from 'react'
 import { createPortal, flushSync } from 'react-dom'
 import {
   CalendarDays,
@@ -31,7 +31,7 @@ import type { Layers } from './session'
 import { Materials } from './Materials'
 import { GuideArt } from './GuideArt'
 import { MonthStamp } from './MonthStamp'
-import { FieldEdge, SeasonArt } from './SeasonArt'
+import { CareArt, FieldEdge, SeasonArt } from './SeasonArt'
 import { useExpandedPanel } from './shared'
 import './care.css'
 import './substance-guide.css'
@@ -221,7 +221,19 @@ function PeriodLabel({ row: l, standalone = false }: { row: CalendarLayer; stand
   )
 }
 
-function CareDetail({ row }: { row: CalendarLayer }) {
+function CareHeading({ row }: { row: CalendarLayer }) {
+  const kind = row.phase_id === 'feeding' || row.phase_id === 'skip' ? row.phase_id : 'care'
+  return (
+    <span className="care-heading" data-kind={kind}>
+      <span>
+        <PeriodLabel row={row} />
+      </span>
+      <CareArt kind={kind} />
+    </span>
+  )
+}
+
+function CareDetail({ row, illustrated }: { row: CalendarLayer; illustrated: boolean }) {
   const nutrients = row.phase_id === 'skip' ? undefined : row.nutrients
   if (!row.guidance && !nutrients?.length) return null
   return (
@@ -230,7 +242,18 @@ function CareDetail({ row }: { row: CalendarLayer }) {
       {!!nutrients?.length && (
         <dl>
           <dt>Элементы питания</dt>
-          <dd>{nutrients.join(', ')}</dd>
+          <dd>
+            {illustrated
+              ? nutrients.map((element, index) => (
+                  <Fragment key={element}>
+                    {index > 0 && <span className="sr">, </span>}
+                    <span className="care-nutrient" data-element={element}>
+                      {element}
+                    </span>
+                  </Fragment>
+                ))
+              : nutrients.join(', ')}
+          </dd>
         </dl>
       )}
     </div>
@@ -282,42 +305,47 @@ function PeriodRows({
   }, [pointAtWork, focusWork])
   return (
     <ul className="period-list">
-      {rows.map((l, i) => (
-        <li key={i} data-selected={(selected && covers(l, selected)) || undefined}>
-          {jump ? (
-            <button
-              className="period-jump"
-              type="button"
-              onPointerEnter={(event) => {
-                if (event.pointerType === 'mouse') pointAtWork?.(l)
-              }}
-              onPointerLeave={() => pointAtWork?.()}
-              onFocus={(event) => {
-                if (event.currentTarget.matches(':focus-visible')) focusWork?.(l)
-              }}
-              onBlur={() => focusWork?.()}
-              onClick={() => {
-                pointAtWork?.()
-                focusWork?.()
-                jump.move(l.start)
-              }}
-              aria-description="Показать срок в календаре"
-            >
-              <span>
-                <PeriodLabel row={l} />
-                {month && <MonthRange month={month} row={l} />}
-              </span>
-              <ArrowUpRight size={17} />
-            </button>
-          ) : (
-            <PeriodLabel row={l} />
-          )}
-          {l.kind === 'care' && <CareDetail row={l} />}
-          {calendar && l.issue_id && l.issue_id !== sharedIssue && (
-            <IssueMaterial calendar={calendar} id={l.issue_id} />
-          )}
-        </li>
-      ))}
+      {rows.map((l, i) => {
+        // Print uses the original plain labels and a comma-separated nutrient list.
+        const illustrated = !!month && l.kind === 'care' && !!(l.guidance || l.nutrients?.length)
+        const label = illustrated ? <CareHeading row={l} /> : <PeriodLabel row={l} />
+        return (
+          <li key={i} data-selected={(selected && covers(l, selected)) || undefined}>
+            {jump ? (
+              <button
+                className="period-jump"
+                type="button"
+                onPointerEnter={(event) => {
+                  if (event.pointerType === 'mouse') pointAtWork?.(l)
+                }}
+                onPointerLeave={() => pointAtWork?.()}
+                onFocus={(event) => {
+                  if (event.currentTarget.matches(':focus-visible')) focusWork?.(l)
+                }}
+                onBlur={() => focusWork?.()}
+                onClick={() => {
+                  pointAtWork?.()
+                  focusWork?.()
+                  jump.move(l.start)
+                }}
+                aria-description="Показать срок в календаре"
+              >
+                <span>
+                  {label}
+                  {month && <MonthRange month={month} row={l} />}
+                </span>
+                <ArrowUpRight size={17} />
+              </button>
+            ) : (
+              label
+            )}
+            {l.kind === 'care' && <CareDetail row={l} illustrated={illustrated} />}
+            {calendar && l.issue_id && l.issue_id !== sharedIssue && (
+              <IssueMaterial calendar={calendar} id={l.issue_id} />
+            )}
+          </li>
+        )
+      })}
     </ul>
   )
 }

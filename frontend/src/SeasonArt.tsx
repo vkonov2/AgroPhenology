@@ -219,3 +219,69 @@ export function SeasonArt({
     </svg>
   )
 }
+
+export function CareArt({ kind }: { kind: 'feeding' | 'care' | 'skip' }) {
+  const feeding = kind === 'feeding'
+  return (
+    <svg
+      className="care-art"
+      viewBox="0 0 84 60"
+      aria-hidden
+      focusable="false"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <ellipse cx="42" cy="54" rx="33" ry="3" fill="#573e2b" opacity=".14" />
+      <path d="M4 39Q9 33 24 34Q38 27 57 34Q73 32 80 39L73 50Q47 61 11 50Z" fill="#855035" />
+      <path d="M4 39Q9 33 24 34Q38 27 57 34Q73 32 80 39Q71 46 58 42T30 43Q14 46 4 39" fill="#bd7746" />
+      <path d="M7 37Q16 32 23 35Q37 28 54 34Q36 32 23 39Q13 36 7 37" fill="#e0a55c" />
+      <path d="M13 46h2m5-7h1m1 10h3m28 0 3-1m9-10h3m-2 9h1" fill="none" stroke="#df9e64" strokeWidth="2" />
+      {feeding && (
+        <path
+          d="M35 35Q38 42 39 52M37 41Q31 41 28 46M32 43l-1 6M38 45l7-5 5 1M38 47l8 4"
+          fill="none"
+          stroke="#ffe5ae"
+          strokeWidth="1.8"
+        />
+      )}
+      <g className="care-art-plant">
+        <path d="M35 35Q35 20 24 16M33 26Q36 17 42 14" stroke="#33653b" strokeWidth="3.3" fill="none" />
+        <path d="M30 22Q10 27 5 7Q28 4 30 22" fill="#378052" />
+        <path d="M5 7Q28 4 30 22Q21 12 5 7" fill="#94c944" />
+        <path d="M35 21Q34 2 56 2Q54 22 35 21" fill="#46974c" />
+        <path d="M35 21Q34 2 56 2Q43 10 35 21" fill="#b5d951" />
+        <path d="M29 22 12 11M20 16l-5 1m21 3L50 7m-8 8 6-1" stroke="#dff394" strokeWidth="1.4" fill="none" />
+      </g>
+      <g className="care-art-detail">
+        {feeding ? (
+          <g fill="#ffca42" stroke="#a76219" strokeWidth="1.1">
+            <circle cx="23" cy="31" r="3.4" />
+            <circle cx="46" cy="31" r="2.6" />
+            <circle cx="57" cy="39" r="3.8" />
+            <circle cx="66" cy="27" r="2.8" />
+            <path d="M60 10Q61 17 67 18Q61 19 60 25Q59 19 53 18Q59 17 60 10" fill="#ffde6e" />
+            <path d="M22 30h.1m34 8h.1m9-12h.1" stroke="#fff4af" strokeWidth="2.3" />
+          </g>
+        ) : kind === 'care' ? (
+          <g transform="translate(59 28) rotate(29)">
+            <path d="M0-12V5" stroke="#79502e" strokeWidth="5" />
+            <path d="M-1-12V5" stroke="#eec28a" strokeWidth="1.6" />
+            <path d="M-7-21H7Q7-11 0-11T-7-21Z" stroke="#9d5a19" strokeWidth="6" fill="none" />
+            <path d="M-7-21H7Q7-11 0-11T-7-21Z" stroke="#ffc941" strokeWidth="3.5" fill="none" />
+            <path d="M-9 0Q0-3 9 0Q10 13 0 17Q-10 13-9 0" fill="#f3a322" stroke="#9d5a19" strokeWidth="1.4" />
+            <path d="M-7 1L0 0V15Q-7 10-7 1" fill="#ffdc68" />
+            <path d="M0 0V9" stroke="#bd751b" strokeWidth="2" />
+          </g>
+        ) : (
+          <>
+            <path d="M67 5A12 12 0 1 0 78 22Q61 23 67 5Z" fill="#ffdc78" stroke="#d59835" strokeWidth="1.4" />
+            <path
+              d="M74 6l1.5 4 4 1.5-4 1.5-1.5 4-1.5-4-4-1.5 4-1.5ZM48 22l1 3 3 1-3 1-1 3-1-3-3-1 3-1Z"
+              fill="#efac37"
+            />
+          </>
+        )}
+      </g>
+    </svg>
+  )
+}

@@ -30,19 +30,55 @@
   .care-sketch .care-drop {
     opacity: 0;
   }
-  .care-info .period-list > li:has(.care-detail):not(:has(.period-jump)) {
-    border-radius: 14px;
-    padding: 10px 12px 12px;
-    background: linear-gradient(125deg, color-mix(in srgb, var(--care) 6%, var(--surface)), var(--surface));
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--care) 18%, transparent);
+  .care-info .period-list > li:has(.care-detail) {
+    --tone: var(--care);
+    container: care-entry / inline-size;
+    border-radius: 17px;
+    background: linear-gradient(160deg, color-mix(in srgb, var(--tone) 6%, var(--surface)), var(--surface));
+    box-shadow:
+      inset 0 0 0 1px color-mix(in srgb, var(--tone) 21%, transparent),
+      0 4px 9px #163c3808;
+    overflow-wrap: anywhere;
   }
-  .care-info .period-jump + .care-detail {
-    margin: 8px 10px 0;
+  .care-info .period-list > li:has([data-kind='skip']) {
+    --tone: var(--grow);
+  }
+  .care-info .period-list > li:has([data-kind='care']) {
+    --tone: var(--plant);
+  }
+  .care-heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(52px, 21cqi, 76px);
+    gap: 8px;
+    align-items: center;
+  }
+  .care-info li > .care-heading,
+  .care-info .period-list .period-jump:has(.care-heading) {
+    padding: 10px 13px;
+    border-radius: 17px 17px 0 0;
+    background:
+      radial-gradient(ellipse at 86% 60%, color-mix(in srgb, var(--tone) 10%, transparent), transparent 68%),
+      color-mix(in srgb, var(--tone) var(--blend, 5%), transparent);
+  }
+  .care-info .care-heading strong {
+    font: 610 17px/1.28 var(--serif);
+    letter-spacing: -0.02em;
+    text-wrap: pretty;
+  }
+  .care-info .care-heading small {
+    margin-top: 3px;
+  }
+  .care-heading .care-art {
+    display: block;
+    width: 100%;
+    pointer-events: none;
+    filter: drop-shadow(0 2px 3px #1c412520);
   }
   .care-detail {
     display: grid;
-    gap: 8px;
-    margin-top: 6px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 9px;
+    padding: 10px 13px 12px;
     font-size: 15px;
     line-height: 1.45;
     text-wrap: pretty;
@@ -50,14 +86,53 @@
   .care-detail p {
     color: var(--ink);
     line-height: inherit;
+    margin: 0;
   }
   .care-detail dl {
-    padding-top: 7px;
-    border-top: 1px dashed color-mix(in srgb, var(--green) 30%, transparent);
+    align-items: center;
+    gap: 6px 10px;
+    padding-top: 9px;
+    border-top: 1px dashed color-mix(in srgb, var(--green) 26%, transparent);
     font-size: 14px;
   }
   .care-detail dd {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .care-nutrient {
+    --leaf: var(--plant);
+    font-weight: 580;
     color: var(--ink);
+    padding: 3px 9px;
+    border-radius: 7px;
+    background: color-mix(in srgb, var(--leaf) 11%, transparent);
+  }
+  .care-nutrient[data-element='фосфор'] {
+    --leaf: var(--grow);
+  }
+  .care-nutrient[data-element='калий'] {
+    --leaf: var(--pick);
+  }
+  .care-nutrient:is([data-element='кальций'], [data-element='бор']) {
+    --leaf: var(--care);
+  }
+  .care-nutrient::before {
+    content: '';
+    display: inline-block;
+    height: 0.72em;
+    width: 0.64em;
+    margin-right: 5px;
+    border-radius: 95% 1px 95% 1px;
+    background: linear-gradient(135deg, var(--leaf) 45%, transparent 46% 52%, var(--leaf) 53%);
+  }
+  @container care-entry (width < 240px) or (width < 20ch) {
+    .care-heading {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .care-heading .care-art {
+      display: none;
+    }
   }
 }
 @media screen and (prefers-reduced-motion: no-preference) {
@@ -72,8 +147,23 @@
     transform-origin: 14px 54px;
     animation: care-shoot 520ms 360ms var(--spring) backwards;
   }
+  .app:not(.paused) .care-art-plant {
+    animation: care-root 580ms var(--spring) backwards;
+    transform-origin: 35px 35px;
+  }
+  .app:not(.paused) .care-art-detail {
+    animation: care-note 350ms 150ms ease-out backwards;
+  }
   .app:not(.paused) .care-info .care-detail {
     animation: care-note 250ms ease-out;
+  }
+}
+@keyframes care-root {
+  from {
+    transform: scale(0.7, 0.4) rotate(-8deg);
+  }
+  65% {
+    transform: scale(1.02, 1.04) rotate(3deg);
   }
 }
 @keyframes water-seedling {
