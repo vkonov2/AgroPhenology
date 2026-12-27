@@ -284,11 +284,8 @@ export function SeasonOverview({
         </span>
         {outside > 0 && (
           <span>
-            <b>
-              <i data-mark="outside" />
-              {outside}
-            </b>{' '}
-            вне расчёта
+            <b>{outside}</b> вне расчёта
+            <i data-mark="outside" />
           </span>
         )}
       </div>
@@ -348,7 +345,9 @@ export function Grid({
 }: Props) {
   const month = monthOf(date)
   const [showLayers, expand] = useState(false)
-  const [preview, previewLayer] = useState<LayerKind>()
+  const [pointedLayer, pointAt] = useState<LayerKind>()
+  const [focusedLayer, focusOn] = useState<LayerKind>()
+  const preview = pointedLayer ?? focusedLayer
   const previousMonth = useRef(month)
   const dates = useRef<HTMLDivElement>(null)
   const touch = useRef<{ x: number; y: number } | null>(null)
@@ -577,18 +576,21 @@ export function Grid({
                   key={k}
                   className={'layer ' + k}
                   onPointerEnter={(event) => {
-                    if (event.pointerType === 'mouse') previewLayer(k)
+                    if (event.pointerType === 'mouse') pointAt(k)
                   }}
-                  onPointerLeave={() => previewLayer(undefined)}
+                  onPointerLeave={() => pointAt(undefined)}
                 >
                   <input
                     type="checkbox"
                     checked={layers[k]}
                     onChange={() => setLayer(k)}
                     onFocus={(event) => {
-                      if (event.currentTarget.matches(':focus-visible')) previewLayer(k)
+                      if (event.currentTarget.matches(':focus-visible')) {
+                        pointAt(undefined)
+                        focusOn(k)
+                      }
                     }}
-                    onBlur={() => previewLayer(undefined)}
+                    onBlur={() => focusOn(undefined)}
                   />
                   <span>
                     <i aria-hidden className={k} />
