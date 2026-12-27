@@ -1511,8 +1511,22 @@ aside {
   background: linear-gradient(135deg, #fffdf4, #fff);
 }
 .garden-strip {
-  height: 148px;
+  height: clamp(0px, 100svh - 720px, 148px);
   background: var(--garden) center bottom/cover;
+}
+@media (min-width: 960px) and (max-height: 799px) {
+  .columns .garden-strip {
+    display: none;
+  }
+  .columns .get-risk .cta {
+    padding: 16px 20px;
+  }
+  .columns .cta .primary {
+    margin-top: 12px;
+  }
+  .columns .get-risk h2 {
+    margin-block: 5px 7px;
+  }
 }
 .cta,
 .details,
