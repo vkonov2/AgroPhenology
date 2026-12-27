@@ -12,8 +12,6 @@ import {
   X,
   ShieldCheck,
   RotateCw,
-  CalendarDays,
-  CloudSun,
 } from 'lucide-react'
 import { track, impression, newRequestId } from './analytics'
 import { api, reason, errorCode, type Crop, type Place, type Pair, type Calendar, type Mode } from './api'
@@ -251,7 +249,7 @@ export function Failure({ message, retry }: { message: string; retry: () => void
   )
 }
 
-type Option = { value: string; label: string; aliases?: string[]; description?: string; forecast?: boolean }
+type Option = { value: string; label: string; aliases?: string[]; region?: string }
 
 const normalize = (text: string) =>
   text
@@ -300,7 +298,7 @@ function Picker({
         if (!search) return false
         const title = normalize(item.label)
         if (place)
-          return title.startsWith(search) && (!region || normalize(item.description ?? '').includes(region))
+          return title.startsWith(search) && (!region || normalize(item.region ?? '').includes(region))
         return title.includes(search) || item.aliases?.some((alias) => normalize(alias).includes(search))
       })
   const active = open && cursor >= 0 ? choices[cursor] : undefined
@@ -590,15 +588,9 @@ function Picker({
                   {place ? <MapPin size={18} aria-hidden /> : <Botanical cropId={item.value} />}
                   <span>
                     {item.label}
-                    {item.description && (
-                      <small data-forecast={item.forecast}>
-                        {item.forecast === true && <CloudSun aria-hidden />}
-                        {item.forecast === false && <CalendarDays aria-hidden />}
-                        {item.description}
-                      </small>
-                    )}
+                    {place && item.region && <small>{item.region}</small>}
                   </span>
-                  {item.value === value && <Check size={18} />}
+                  {place && item.value === value && <Check size={18} aria-hidden />}
                 </li>
               ))}
             </ul>
@@ -761,10 +753,10 @@ export function PairForm({
     }
   }, [crop, place, initial])
   const [mapping, showMap] = useState(false)
-  const options: Option[] = places.map((p) => ({ value: p.cell_id, label: p.title, description: p.region }))
+  const options: Option[] = places.map((p) => ({ value: p.cell_id, label: p.title, region: p.region }))
   for (const city of cities) {
     if (!places.some((p) => p.cell_id === city.value))
-      options.push({ value: city.value, label: city.label, description: city.region })
+      options.push({ value: city.value, label: city.label, region: city.region })
   }
   if (place && !options.some((i) => i.value === place))
     options.unshift({ value: place, label: siteTitle(siteOf(place)) })
@@ -834,8 +826,6 @@ export function PairForm({
           items={crops.map((c) => ({
             value: c.crop_id,
             label: c.title,
-            forecast: c.forecast_available,
-            description: c.forecast_available ? 'Календарь и расчёт по погоде' : 'Календарь',
             aliases: c.aliases,
           }))}
           value={crop}

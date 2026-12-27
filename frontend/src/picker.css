@@ -192,22 +192,6 @@ dialog .fields:has(.choose-hint) .go {
   display: block;
 }
 
-/* The same two pictograms always accompany the full text, also in search results. */
-.picker-popup [role='option'] small[data-forecast] {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  min-height: 17px;
-}
-.picker-popup [role='option'] small[data-forecast='true'] {
-  color: var(--green);
-}
-.picker .picker-popup small[data-forecast] > svg {
-  color: inherit;
-  margin: 0;
-  width: 14px;
-  height: 14px;
-}
 .picker .picker-popup [role='option'] > .botanical {
   position: relative;
   isolation: isolate;
@@ -238,9 +222,6 @@ dialog .fields:has(.choose-hint) .go {
   container: crop-list / inline-size;
 }
 @container crop-list (width < 265px) {
-  .picker .picker-popup small[data-forecast] > svg {
-    display: none;
-  }
   .picker-popup [role='option']:has(.botanical) {
     padding-inline: 5px;
     gap: 8px;
