@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, type CSSProperties } from 'react'
+import { memo, useLayoutEffect, useRef, type CSSProperties } from 'react'
 import { Balloon } from './Balloon'
 import { GardenCat } from './GardenCat'
 
@@ -111,10 +111,19 @@ function Butterfly({ blue = false }: { blue?: boolean }) {
 export const Garden = memo(function Garden({ evening, paused }: { evening: boolean; paused: boolean }) {
   const light = useRef<HTMLDivElement>(null)
   const flight = useRef<HTMLDivElement>(null)
-  useEffect(() => {
+  useLayoutEffect(() => {
     const glow = light.current
     const balloon = flight.current
-    if (!glow || !balloon || paused) return
+    if (!glow || !balloon) return
+    // Keep the current frame of a pointer glide when pause is pressed.
+    // CSS animation-play-state only affects keyframes, not transitions.
+    for (const layer of [glow, balloon]) {
+      for (const slide of layer.getAnimations()) {
+        if (paused) slide.pause()
+        else if (slide.playState === 'paused') slide.play()
+      }
+    }
+    if (paused) return
     const motion = matchMedia('(prefers-reduced-motion: no-preference) and (any-pointer: fine)')
     let frame: number | undefined
     let point: PointerEvent

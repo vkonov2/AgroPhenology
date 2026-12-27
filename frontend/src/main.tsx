@@ -64,6 +64,15 @@ function App() {
     history.state?.paused === true ? 'paused' : 'intro',
   )
   const paused = motion === 'paused'
+  useLayoutEffect(() => {
+    if (motion !== 'playing') return
+    // Removing the pause class recreates finite CSS effects on earlier choices.
+    // Leave already-open flowers and the selected crop on their final frames.
+    for (const action of document.querySelector('.hero')?.getAnimations({ subtree: true }) ?? []) {
+      if (action instanceof CSSAnimation && Number.isFinite(action.effect?.getComputedTiming().endTime))
+        action.finish()
+    }
+  }, [motion])
   const [evening, changeTime] = useState(() => history.state?.evening === true)
   const interest = useVisitInterest()
   async function boot() {

@@ -497,6 +497,40 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await expect(pending).toHaveCount(0)
   })
 
+  test('Форма читаема сразу, пауза сохраняет кадр сада и не повторяет выбор', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await page.goto('/')
+    const form = page.locator('.hero .choice')
+    await expect(form).toHaveCSS('animation-name', 'none')
+    await expect(form).toHaveCSS('opacity', '1')
+    await choose(page, 'crop', 'Картофель')
+    await choose(page, 'place', 'Истра')
+    const marker = page.locator('.ladybird')
+    await expect(marker).toHaveCSS('transition-property', 'transform')
+    await page.mouse.move(150, 140)
+    await button(page, 'Приостановить анимацию').press('Enter')
+    await page.locator('.paused .landscape').evaluate(async (scene) => {
+      await Promise.all(scene.getAnimations({ subtree: true }).map((action) => action.ready))
+    })
+    const frame = () =>
+      page
+        .locator('.sunlight, .flight, .kitten-face, .amber')
+        .evaluateAll((layers) => layers.map((layer) => getComputedStyle(layer).transform))
+    const frozen = await frame()
+    await page.mouse.move(620, 640)
+    await page.waitForTimeout(130)
+    expect(await frame()).toEqual(frozen)
+    await button(page, 'Включить анимацию').press('Enter')
+    const active = await form.evaluate((element) =>
+      element
+        .getAnimations({ subtree: true })
+        .filter((a) => a instanceof CSSAnimation && a.playState === 'running')
+        .map((a) => (a as CSSAnimation).animationName),
+    )
+    expect(active).toEqual([])
+    await expect.poll(frame).not.toEqual(frozen)
+  })
+
   test('Небо, выбор культуры и рисунки сезона учитывают настройки движения', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 667 })
     await page.emulateMedia({ reducedMotion: 'no-preference' })

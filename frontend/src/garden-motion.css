@@ -58,7 +58,7 @@
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .home:not(.paused):not(:has(dialog[open])) .flight {
+  .home .flight {
     transition: transform 1.15s cubic-bezier(0.13, 0.56, 0.15, 1);
   }
   .balloon {
@@ -135,6 +135,7 @@
    intercepts the listbox, and moves only after a choice has been confirmed. */
 .garden-trail {
   --portion: 0;
+  container-type: inline-size;
   position: absolute;
   top: -1px;
   inset-inline: clamp(24px, 8%, 54px);
@@ -159,10 +160,10 @@
 }
 .ladybird {
   position: absolute;
-  left: calc(100% * var(--portion));
+  left: 0;
   width: 31px;
   top: 0;
-  transform: translate(-50%, -84%);
+  transform: translate(calc(100cqi * var(--portion) - 50%), -84%);
   filter: drop-shadow(0 2px 2px #38271726);
 }
 .ladybird svg {
@@ -195,9 +196,7 @@
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .home:not(.paused) .garden-trail .ladybird {
-    transition: left 0.72s cubic-bezier(0.36, 0.03, 0.19, 1);
-  }
+  .home:not(.paused) .garden-trail .ladybird,
   .home:not(.paused) .garden-trail .vine {
     transition: transform 0.72s cubic-bezier(0.36, 0.03, 0.19, 1);
   }
@@ -382,6 +381,9 @@
   }
 }
 @media (prefers-reduced-motion: no-preference) {
+  .garden-friend {
+    animation: peek-over 750ms 190ms var(--spring) backwards;
+  }
   .garden-friend .amber {
     animation: flutter-past var(--chase);
   }
@@ -414,6 +416,16 @@
   }
   .paused .garden-friend * {
     animation-play-state: paused;
+  }
+}
+@keyframes peek-over {
+  from {
+    opacity: 0;
+    transform: translateY(44%) rotate(-5deg);
+  }
+  65% {
+    opacity: 1;
+    transform: translateY(-2%) rotate(1deg);
   }
 }
 @keyframes flutter-past {

@@ -651,21 +651,6 @@ input::placeholder {
   }
 }
 
-.hero > .badge,
-.hero h1,
-.hero .sub,
-.hero > .choice {
-  animation: enter 0.55s cubic-bezier(0.22, 0.78, 0.2, 1) backwards;
-}
-.hero h1 {
-  animation-delay: 0.065s;
-}
-.hero .sub {
-  animation-delay: 0.14s;
-}
-.hero > .choice {
-  animation-delay: 0.21s;
-}
 .landscape {
   position: absolute;
   inset: 0;
@@ -861,11 +846,8 @@ input::placeholder {
 }
 /* The one-time entrance must finish on pause, even on the first paint after
    restoring history. Resume only the repeating motion in the landscape. */
-.home.settled :is(.painting, .sun, .hero > .badge, .hero h1, .hero h1 svg, .hero .sub, .hero > .choice) {
+.home.settled :is(.painting, .garden-friend, .sun, .hero h1 svg) {
   animation: none;
-}
-.paused .sunlight {
-  transition: none;
 }
 @keyframes light {
   to {
