@@ -47,6 +47,7 @@ import { Dialog, DemoBadge, PairForm, Failure, Busy, LiveMessage, canAnimate, op
 import { Details, Interest, WeekControls, type VisitInterest } from './Details'
 import { Grid, focusDay, SeasonOverview } from './Grid'
 import { MonthSheet, SeasonDates, ReferencePlan } from './Reference'
+import type { CalendarLayer } from './catalog'
 import { SeasonArt } from './SeasonArt'
 import { RecentCalendars } from './RecentCalendars'
 import { Botanical } from './Botanical'
@@ -80,6 +81,7 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
   // Two towns can share a weather cell. The town index only controls the local label.
   const pair = { ...view.pair, town: s.town }
   const [calendar, setCalendar] = useState(view.calendar)
+  const [workPreview, previewWork] = useState<CalendarLayer>()
   const fields = calendarFields(calendar)
   const historical = calendar.mode === 'historical'
   const crop = catalog.crops.find((c) => c.crop_id === pair.crop_id)!
@@ -668,7 +670,13 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
     setDayPlan(false)
     jump(date, false)
   }
-  const planProps = { calendar, date: s.date, layers: s.layers, showWork: historical ? showWork : undefined }
+  const planProps = {
+    calendar,
+    date: s.date,
+    layers: s.layers,
+    showWork: historical ? showWork : undefined,
+    previewWork: small ? undefined : previewWork,
+  }
   const weekInfo =
     forecast?.mode === 'historical' && inPeriod && week
       ? forecast.availability?.find((a) => a.issue_id === forecast.disease_id && a.week_start === week.start)
@@ -858,6 +866,7 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
             historical={historical}
             siteLabel={historical ? [crop.title, place].filter(Boolean).join(' · ') : undefined}
             reference={calendar.layers}
+            workPreview={workPreview}
             available={available}
             weekAction={historical && weekAction}
             markDemo={small && calendar.mode === 'demo'}

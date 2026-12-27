@@ -303,6 +303,7 @@ type Props = {
   layers: Layers
   events: Period[]
   reference: CalendarLayer[]
+  workPreview?: CalendarLayer
   available: boolean
   weeks?: Week[]
   coverage?: Interval
@@ -332,6 +333,7 @@ export function Grid({
   events,
   available,
   reference,
+  workPreview,
   weeks,
   coverage,
   floweringOnly,
@@ -349,7 +351,7 @@ export function Grid({
   const weekday = weekdayOf(date)
   const [pointedLayer, pointAt] = useState<LayerKind>()
   const [focusedLayer, focusOn] = useState<LayerKind>()
-  const preview = pointedLayer ?? focusedLayer
+  const preview = pointedLayer ?? workPreview?.kind ?? focusedLayer
   const previousMonth = useRef(month)
   const dates = useRef<HTMLDivElement>(null)
   const touch = useRef<{ x: number; y: number } | null>(null)
@@ -723,6 +725,10 @@ export function Grid({
                   const scheduled = events.filter((e) => covers(e, day))
                   const tasks = scheduled.filter((e) => layers[e.kind])
                   const referenceDay = markers.filter((e) => e.start <= day && day <= e.end && layers[e.kind])
+                  // A plan entry highlights its own dates, even if other jobs share its colour.
+                  const highlighted = workPreview && !pointedLayer
+                    ? referenceDay.includes(workPreview)
+                    : preview && referenceDay.some((entry) => entry.kind === preview)
                   const names = [
                     pretty(day) + ' 2027 года',
                     weekdays[j],
@@ -739,6 +745,7 @@ export function Grid({
                       className="day"
                       style={{ '--column': j } as CSSProperties}
                       data-date={day}
+                      data-period={highlighted ? preview : undefined}
                       data-outside={outside || undefined}
                       aria-label={names.join(', ')}
                       aria-pressed={date === day}
@@ -777,12 +784,7 @@ export function Grid({
                             ))}
                         </span>
                       )}
-                      <span
-                        className="day-label"
-                        data-preview={
-                          preview && referenceDay.some((row) => row.kind === preview) ? preview : undefined
-                        }
-                      >
+                      <span className="day-label" data-preview={highlighted ? preview : undefined}>
                         <span>{dayOf(day)}</span>
                         {historical && date === day && (
                           <svg className="date-sprout" aria-hidden focusable="false" viewBox="0 0 24 20">

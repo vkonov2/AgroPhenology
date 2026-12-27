@@ -111,3 +111,34 @@
     display: none;
   }
 }
+
+/* Join consecutive dates within each calendar row. The line stops at a blank
+   cell or a hidden layer. Markers stay in their own lane below the numbers. */
+.detailed-calendar .day[data-period]::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  inset-inline: 50%;
+  top: calc(50% - 14px);
+  height: 19px;
+  background: color-mix(in srgb, var(--shade) 12%, transparent);
+}
+.detailed-calendar .day[data-period] + .day[data-period]::before {
+  left: 0;
+}
+.detailed-calendar .day[data-period]:has(+ .day[data-period])::before {
+  right: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app:not(.paused) .day[data-period]::before {
+    animation: period-ink 220ms ease-out calc(var(--column) * 13ms) backwards;
+    transform-origin: left;
+  }
+}
+@keyframes period-ink {
+  from {
+    transform: scaleX(0.1);
+    opacity: 0;
+  }
+}

@@ -251,6 +251,9 @@ function MonthRange({ row, month }: { row: CalendarLayer; month: number }) {
   )
 }
 
+type WorkPreview = (row?: CalendarLayer) => void
+type PlanJump = { move: Jump; preview?: WorkPreview }
+
 function PeriodRows({
   rows,
   month,
@@ -264,8 +267,12 @@ function PeriodRows({
   selected?: string
   calendar?: Calendar
   sharedIssue?: string
-  jump?: Jump
+  jump?: PlanJump
 }) {
+  // Closing the care panel or switching months may unmount a focused button
+  // before the browser dispatches blur or pointerleave.
+  const preview = jump?.preview
+  useLayoutEffect(() => () => preview?.(), [preview])
   return (
     <ul className="period-list">
       {rows.map((l, i) => (
@@ -274,7 +281,18 @@ function PeriodRows({
             <button
               className="period-jump"
               type="button"
-              onClick={() => jump(l.start)}
+              onPointerEnter={(event) => {
+                if (event.pointerType === 'mouse') preview?.(l)
+              }}
+              onPointerLeave={() => preview?.()}
+              onFocus={(event) => {
+                if (event.currentTarget.matches(':focus-visible')) preview?.(l)
+              }}
+              onBlur={() => preview?.()}
+              onClick={() => {
+                preview?.()
+                jump.move(l.start)
+              }}
               aria-description="Показать срок в календаре"
             >
               <span>
@@ -328,7 +346,7 @@ function Care({
   rows: CalendarLayer[]
   calendar: Calendar
   selected?: string
-  jump?: Jump
+  jump?: PlanJump
 }) {
   const [open, setOpen] = useState(false)
   const section = useExpandedPanel(open)
@@ -745,6 +763,7 @@ export function ReferencePlan({
   sharedIssue,
   showMonth,
   showWork,
+  previewWork,
 }: {
   calendar: Calendar
   date: string
@@ -754,6 +773,7 @@ export function ReferencePlan({
   sharedIssue?: string
   showMonth?: () => void
   showWork?: ShowWork
+  previewWork?: WorkPreview
 }) {
   const month = monthOf(date)
   const rows = rowsForMonth(calendar, month).filter((l) => !dayOnly || covers(l, date))
@@ -765,7 +785,10 @@ export function ReferencePlan({
     : sharedIssue
   const jump =
     !dayOnly && showWork
-      ? (start: string) => showWork(monthOf(start) < month ? stamp(month) : start)
+      ? {
+          move: (start: string) => showWork(monthOf(start) < month ? stamp(month) : start),
+          preview: previewWork,
+        }
       : undefined
   return (
     <section className="card reference" key={dayOnly ? date : month} aria-label="Справочный календарь">
