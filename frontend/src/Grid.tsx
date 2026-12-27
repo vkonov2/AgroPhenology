@@ -26,7 +26,7 @@ import type { Week, Period } from './api'
 import type { CalendarLayer, LayerKind } from './catalog'
 import { dayMarkerLabel, groups, groupOrder } from './Reference'
 import type { Layers } from './session'
-import { DemoBadge, canAnimate, Dialog, openDialogFrom } from './shared'
+import { DemoBadge, canAnimate, Dialog, openDialogFrom, SeasonLeaves } from './shared'
 import {
   covers,
   dayOf,
@@ -846,20 +846,7 @@ export function Grid({
                   {!isMissing && (
                     <span className="band-count">
                       <span className="band-years" aria-hidden>
-                        {[2022, 2023, 2024, 2025, 2026]
-                          .filter((y) => !historical || !week.missing_years.includes(y))
-                          .map((y) => (
-                            <i
-                              key={y}
-                              className={
-                                week.hit_years.includes(y)
-                                  ? 'yes'
-                                  : week.missing_years.includes(y)
-                                    ? 'absent'
-                                    : ''
-                              }
-                            />
-                          ))}
+                        <SeasonLeaves week={week} historical={historical} />
                       </span>
                       <b>
                         {week.hits} из {week.valid}

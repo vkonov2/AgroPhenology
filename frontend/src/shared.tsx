@@ -13,12 +13,20 @@ import {
   RotateCw,
 } from 'lucide-react'
 import { track, impression, newRequestId } from './analytics'
-import { api, reason, errorCode, type Crop, type Place, type Pair, type Calendar, type Mode } from './api'
+import { api, reason, errorCode, type Crop, type Place, type Pair, type Calendar, type Mode, type Week } from './api'
 import { GuideArt } from './GuideArt'
 import { Botanical } from './Botanical'
 import { center, cities, siteKey, siteOf, siteTitle } from './geo'
 import { MapPicker } from './MapPicker'
 import './picker.css'
+
+export function SeasonLeaves({ week, historical }: { week: Week; historical: boolean }) {
+  return [2022, 2023, 2024, 2025, 2026]
+    .filter((y) => !historical || !week.missing_years.includes(y))
+    .map((y) => (
+      <i key={y} className={week.hit_years.includes(y) ? 'yes' : week.missing_years.includes(y) ? 'absent' : ''} />
+    ))
+}
 
 export const canAnimate = () =>
   !matchMedia('(prefers-reduced-motion: reduce)').matches && !document.querySelector('.app.paused')

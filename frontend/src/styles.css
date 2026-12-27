@@ -4913,6 +4913,8 @@ input::placeholder {
   padding: 2px 7px;
   border-radius: 12px;
   font-size: 13px;
+  margin-left: 4px;
+  text-align: center;
 }
 .frequent-filter:has(:checked) b {
   background: var(--green);
@@ -4992,7 +4994,95 @@ input::placeholder {
   color: var(--forest);
   font-weight: 690;
 }
+.jump-list .monthly-weeks {
+  border-top: 0;
+  align-items: start;
+  gap: 12px 16px;
+}
+@media (max-width: 959px) {
+  .frequent-filter b {
+    margin-left: auto;
+  }
+}
+.week-group {
+  --wash: #84be76;
+  container: week-group / inline-size;
+  min-width: 0;
+}
+.week-group:is([data-for-month='6'], [data-for-month='7']) {
+  --wash: #75bfac;
+}
+.week-group[data-for-month='8'] {
+  --wash: #edbe48;
+}
+.week-group:is([data-for-month='9'], [data-for-month='10']) {
+  --wash: #ed9264;
+}
+.week-group h4 {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 0 0 2px;
+  padding: 4px 10px;
+  border-radius: 12px;
+  font: 610 17px/1.28 var(--serif);
+  color: var(--forest);
+  letter-spacing: -0.02em;
+  background: linear-gradient(110deg, color-mix(in srgb, var(--wash) 24%, var(--surface)), var(--surface));
+}
+.week-group h4::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  margin-left: 6px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--wash) 64%, transparent), transparent);
+}
+.week-group button {
+  width: 100%;
+}
+.jump-list .week-group button:last-child:not([aria-pressed=true], [data-match]) {
+  border-bottom-color: transparent;
+}
+.week-leaves {
+  display: inline-flex;
+  gap: 2px;
+  flex: none;
+  margin-left: auto;
+  margin-right: 3px;
+}
+.week-leaves i {
+  width: 8px;
+  height: 11px;
+  transform: rotate(12deg);
+  border-radius: 94% 0 94% 0;
+  border: 1px solid color-mix(in srgb, var(--muted) 69%, transparent);
+}
+.week-leaves .yes {
+  background: #ffbc45;
+  border-color: #9e5e14;
+}
+.evening .week-leaves .yes {
+  border-color: #ffe2ae;
+}
+@container week-group (width >= 33ch) and (width >= 310px) {
+  .jump-list .links .week-leaves + b {
+    margin-left: 0;
+  }
+}
+@container week-group (width < 33ch) or (width < 310px) {
+  .week-leaves {
+    display: none;
+  }
+}
 @media (prefers-reduced-motion: no-preference) {
+  .app:not(.paused) .week-group:has([data-match]) .stamp-art {
+    transform-origin: 26px 35px;
+    animation: stamp-nod 470ms ease-out;
+  }
+  @keyframes stamp-nod {
+    36% { transform: rotate(-12deg); }
+    72% { transform: rotate(5deg); }
+  }
   .app:not(.paused) .frequent-filter input::before {
     transition: transform 230ms var(--spring);
   }
@@ -5029,7 +5119,7 @@ input::placeholder {
     font-size: 12px;
   }
 }
-@media (max-width: 660px) {
+@container season (width < 565px) or (width < 62ch) {
   .season-key:has(> span:nth-child(4)) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

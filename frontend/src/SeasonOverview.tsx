@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type FocusEvent, type PointerEvent } from 'react'
 import { ArrowRight, ChevronRight } from 'lucide-react'
 import type { Forecast, Week } from './api'
+import { MonthStamp } from './MonthStamp'
+import { SeasonLeaves } from './shared'
 import {
   abbreviations,
   covers,
@@ -186,8 +188,23 @@ function OrchardBee({ position }: { position: number }) {
   )
 }
 
-// Unlike the calendar grid, a season summary counts the week spanning two
-// months only once. Its Monday determines the group and the jump target.
+// Both views use the original Monday, even for a week clipped by coverage.
+function byMonday<T>(rows: T[], monday: (row: T) => string) {
+  const grouped = new Map<number, T[]>()
+  for (const row of rows) {
+    const key = monthOf(monday(row))
+    if (!grouped.has(key)) grouped.set(key, [])
+    grouped.get(key)!.push(row)
+  }
+  return grouped
+}
+
+const weekForm = new Intl.PluralRules('ru')
+function numberOfWeeks(count: number) {
+  const form = weekForm.select(count)
+  return count + ' ' + (form === 'one' ? 'неделя' : form === 'few' ? 'недели' : 'недель')
+}
+
 function SeasonChart({
   weeks,
   coverage,
@@ -214,12 +231,7 @@ function SeasonChart({
     return () => observer.disconnect()
   }, [])
   if (!weeks.length) return null
-  const byMonth = new Map<number, Week[]>()
-  for (const week of weeks) {
-    const key = monthOf(week.start)
-    if (!byMonth.has(key)) byMonth.set(key, [])
-    byMonth.get(key)!.push(week)
-  }
+  const byMonth = byMonday(weeks, (w) => w.start)
   const included = weeks.filter((w) => withinSeason(w, coverage))
   const outside = weeks.length - included.length
   const hits = included.filter(signal).length
@@ -346,6 +358,32 @@ export function SeasonOverview({
   })
   const frequentCount = listedWeeks.filter(({ w }) => w.level === 'frequent').length
   const canFilter = historical && frequentCount > 0 && frequentCount < listedWeeks.length
+  const shown = canFilter && frequentOnly ? listedWeeks.filter(({ w }) => w.level === 'frequent') : listedWeeks
+  function weekLink({ w, part }: (typeof listedWeeks)[number]) {
+    return (
+      <button
+        key={w.start}
+        {...preview.bind({ month: monthOf(w.start), monday: w.start })}
+        data-match={preview.matches(w.start) || undefined}
+        data-level={w.level}
+        aria-pressed={covers(part, date)}
+        onClick={() => jump(part.start, true)}
+      >
+        <span>{periodLabel(part)}</span>
+        {historical && signal(w) && (
+          <span className="week-leaves" aria-hidden>
+            <SeasonLeaves week={w} historical />
+          </span>
+        )}
+        <b>
+          {w.level === 'insufficient'
+            ? 'Без оценки'
+            : w.hits + ' из ' + w.valid + (historical ? ' сезонов' : '')}
+        </b>
+        <ChevronRight size={15} aria-hidden />
+      </button>
+    )
+  }
 
   return (
     <>
@@ -390,31 +428,24 @@ export function SeasonOverview({
                 }}
               />
               Только частые сигналы
-              <b>{frequentCount}</b>
+              <b>{numberOfWeeks(frequentCount)}</b>
             </label>
           )}
-          <div className="links">
-            {listedWeeks
-              .filter(({ w }) => !canFilter || !frequentOnly || w.level === 'frequent')
-              .map(({ w, part }) => (
-                <button
-                  key={w.start}
-                  {...preview.bind({ month: monthOf(w.start), monday: w.start })}
-                  data-match={preview.matches(w.start) || undefined}
-                  data-level={w.level}
-                  aria-pressed={covers(part, date)}
-                  onClick={() => jump(part.start, true)}
-                >
-                  <span>{periodLabel(part)}</span>
-                  <b>
-                    {w.level === 'insufficient'
-                      ? 'Без оценки'
-                      : w.hits + ' из ' + w.valid + (historical ? ' сезонов' : '')}
-                  </b>
-                  <ChevronRight size={15} aria-hidden />
-                </button>
+          {historical ? (
+            <div className="links monthly-weeks">
+              {[...byMonday(shown, ({ w }) => w.start)].map(([month, rows]) => (
+                <div key={month} className="week-group" data-for-month={month}>
+                  <h4>
+                    <MonthStamp month={month} inPlan />
+                    {months[month - 1]}
+                  </h4>
+                  {rows.map(weekLink)}
+                </div>
               ))}
-          </div>
+            </div>
+          ) : (
+            <div className="links">{shown.map(weekLink)}</div>
+          )}
         </>
       ) : (
         <p className="empty-season" tabIndex={-1}>
