@@ -4,7 +4,7 @@ from uuid import UUID, uuid4
 
 import sqlalchemy as sa
 
-from . import catalog, db
+from . import catalog, db, substance_guide
 from .providers import SourceUnavailable
 
 
@@ -92,8 +92,13 @@ def open_calendar(
                 forecast_available=bool(disease_id),
             )
         )
+    periods = legacy_periods(conn, crop_id, region, year, bool(disease_id))
+    if periods["mode"] == "historical":
+        guide = substance_guide.for_crop(conn, content["content_version"], crop_id, content["issues"])
+        if guide:
+            content["substance_guide"] = guide
     return dict(
-        **legacy_periods(conn, crop_id, region, year, bool(disease_id)),
+        **periods,
         **content,
         calendar_id=calendar_id,
         flow_id=flow_id,

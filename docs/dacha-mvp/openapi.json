@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Цифровая дача",
-    "version": "0.5.6",
+    "version": "0.5.7",
     "description": "Один origin. Сервер устанавливает cookie visit при первом обращении к справочникам. Персональные результаты доступны только в своём визите."
   },
   "servers": [
@@ -1094,6 +1094,39 @@
           "end"
         ]
       },
+      "SubstanceEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "substance",
+              "organism"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "issue_ids": {
+            "items": {
+              "pattern": "^[a-z][a-z0-9_]{0,62}$",
+              "type": "string"
+            },
+            "title": "Issue Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "issue_ids"
+        ],
+        "title": "SubstanceEntry",
+        "type": "object"
+      },
       "Calendar": {
         "additionalProperties": false,
         "properties": {
@@ -1170,6 +1203,13 @@
             },
             "title": "Availability",
             "type": "array"
+          },
+          "substance_guide": {
+            "type": "array",
+            "description": "Алфавитный справочник культуры по листу ДВ. Связи с проблемами отражают только прямые упоминания в источнике. Данные не назначают обработку.",
+            "items": {
+              "$ref": "#/components/schemas/SubstanceEntry"
+            }
           }
         },
         "required": [

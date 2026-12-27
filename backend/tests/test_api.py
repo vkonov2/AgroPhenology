@@ -535,6 +535,50 @@ def test_calendar_is_reference_only_and_never_calls_weather(client, monkeypatch)
             assert not conn.scalar(sa.select(sa.func.count()).select_from(table))
 
 
+def test_dv_guide_is_separate_from_advice_and_scoped_to_the_crop(client, monkeypatch):
+    from app.substance_guide import NAMES, ORGANISMS, TOPICS
+
+    client.get("crops")
+    assert "substance_guide" not in check(open_calendar(client), "Calendar")
+    monkeypatch.setattr(settings, "MODE", "historical")
+    monkeypatch.setattr(service, "get_provider", lambda *_: pytest.fail("Weather requested"))
+    expected = {
+        "apple": 10, "strawberry": 7, "potato": 11, "cucumber": 5, "tomato": 7,
+        "onion": 8, "winter_garlic": 5, "zucchini": 3, "pumpkin": 7, "pepper": 5,
+        "gooseberry": 9, "currant": 7, "plum": 9, "pear": 9,
+    }
+    guides = {}
+    for crop, size in expected.items():
+        payload = check(open_calendar(client, crop), "Calendar")
+        rows = payload["substance_guide"]
+        names = {row["name"]: row["issue_ids"] for row in rows}
+        guides[crop] = names
+        assert len(names) == len(rows) == size
+        assert not any(a["can_open_advice"] for a in payload["availability"])
+        ids = {i["issue_id"] for i in payload["issues"]}
+        for item in rows:
+            assert set(item) == {"name", "kind", "issue_ids"}
+            assert set(item["issue_ids"]) <= ids
+            assert (item["kind"] == "organism") == (item["name"] in ORGANISMS)
+            assert not re.search(r"[0-9+%/]|эпин|брексил|маг-бор|фитоспорин", item["name"], re.I)
+        assert {
+            key: {name for name, links in names.items() if key in links}
+            for key in ids if any(key in links for links in names.values())
+        } == {key: set(items) for key, items in TOPICS.get(crop, {}).items()}
+    assert len(set(NAMES)) == 25
+    assert set().union(*guides.values()) == set(NAMES)
+    assert "Trichoderma viride" in guides["cucumber"]
+    assert "Азоксистробин" not in guides["cucumber"]
+    assert "Малатион" in guides["strawberry"] and "Малатион" not in guides["apple"]
+    assert not any(guides["tomato"].values())
+    assert not guides["winter_garlic"]["Trichoderma viride"]
+    assert guides["winter_garlic"]["Аверсектин С"] == ["onion_fly"]
+    assert not guides["pepper"]["Trichoderma harzianum"]
+    assert not guides["potato"]["Цимоксанил"]
+    assert guides["potato"]["Мандипропамид"] == ["potato_blight"]
+    assert set(guides["pear"]["Дифеноконазол"]) == {"pear_scab", "rust"}
+
+
 def test_calendar_bound_to_visit_crop_and_location(client):
     cal = check(open_calendar(client), "Calendar")
     key = cal["calendar_id"]

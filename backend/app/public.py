@@ -57,6 +57,12 @@ class Issue(Record):
     condition: str | None = None
 
 
+class SubstanceEntry(Record):
+    name: Text
+    kind: Literal["substance", "organism"]
+    issue_ids: list[Slug]
+
+
 class PublicCalendar(Record):
     calendar_id: UUID
     flow_id: UUID
@@ -70,6 +76,7 @@ class PublicCalendar(Record):
     layers: list[CalendarLayer]
     issues: list[Issue]
     availability: list[Availability]
+    substance_guide: list[SubstanceEntry] | None = None
 
 
 class Product(Record):

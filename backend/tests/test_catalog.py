@@ -928,3 +928,45 @@ def test_dv_release_switch_and_private_queue(database):
     with pytest.raises(ValueError, match="Неожиданный активный выпуск"):
         activate(database)
     assert catalog.active_version(database) == "other"
+
+
+def test_dv_guide_fails_closed_on_rollback_or_changed_source(database):
+    from app import catalog, catalog_db, substance_guide
+    from app.season_2027 import activate
+
+    def guide(crop):
+        cal = catalog.calendar(database, crop)
+        return substance_guide.for_crop(database, cal["content_version"], crop, cal["issues"])
+
+    assert not guide("potato")
+    activate(database)
+    assert guide("potato")
+    activate(database, rollback=True)
+    assert not guide("potato")
+    version = activate(database)
+    source = catalog_db.sources
+    update = source.update().where(
+        source.c.version == version, source.c.source_ref == DV + "!E4"
+    )
+    database.execute(update.values(status="rejected"))
+    assert not guide("potato") and guide("apple")
+    database.execute(update.values(status="needs_review", parsed={"fragments": []}))
+    assert not guide("potato")
+    database.execute(catalog_db.releases.update().where(
+        catalog_db.releases.c.active
+    ).values(digest="unverified"))
+    assert not guide("apple")
+
+
+def test_dv_week_does_not_expose_trade_names_even_with_an_editorial_record(database):
+    from app import catalog, materials
+    from app.season_2027 import activate
+
+    version = activate(database)
+    batch = example().model_copy(update={"version": version})
+    assert materials.apply_decisions(database, batch) == 18
+    data = snapshot()
+    advice = catalog.advice(database, data, data["weeks"][0]["start"])
+    assert advice["status"] == "reviewed" and advice["active_substances"]
+    assert advice["products"] == []
+    assert "Образец" not in json.dumps(advice, ensure_ascii=False)

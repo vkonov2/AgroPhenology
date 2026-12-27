@@ -300,10 +300,16 @@ def unavailable(reason):
 
 
 def advice(conn, result, week_start):
+    from .season_2027 import VERSION as DV_VERSION
+
     version, crop, key = active_version(conn), result["crop_id"], result["disease_id"]
     week = next((w for w in result["weeks"] if w["start"] == week_start), None)
     info = _issues(conn, version, crop).get(key)
     if not info or not week:
         return unavailable("unavailable")
     reason, detail = _material(_published(conn, version), crop, info, forecast=result, week=week)
+    if detail and version == DV_VERSION:
+        # Даже если в эту редакцию добавят проверку применения, она не должна
+        # автоматически включить выдачу торговых марок в карточке недели.
+        return {**detail, "products": []}
     return detail or unavailable(reason)
