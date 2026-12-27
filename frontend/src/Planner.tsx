@@ -81,7 +81,8 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
   // Two towns can share a weather cell. The town index only controls the local label.
   const pair = { ...view.pair, town: s.town }
   const [calendar, setCalendar] = useState(view.calendar)
-  const [workPreview, previewWork] = useState<CalendarLayer>()
+  const [pointedWork, pointAtWork] = useState<CalendarLayer>()
+  const [focusedWork, focusWork] = useState<CalendarLayer>()
   const fields = calendarFields(calendar)
   const historical = calendar.mode === 'historical'
   const crop = catalog.crops.find((c) => c.crop_id === pair.crop_id)!
@@ -675,7 +676,7 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
     date: s.date,
     layers: s.layers,
     showWork: historical ? showWork : undefined,
-    previewWork: small ? undefined : previewWork,
+    previewWork: small ? undefined : { pointAtWork, focusWork },
   }
   const weekInfo =
     forecast?.mode === 'historical' && inPeriod && week
@@ -866,7 +867,7 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
             historical={historical}
             siteLabel={historical ? [crop.title, place].filter(Boolean).join(' · ') : undefined}
             reference={calendar.layers}
-            workPreview={workPreview}
+            workPreview={pointedWork ?? focusedWork}
             available={available}
             weekAction={historical && weekAction}
             markDemo={small && calendar.mode === 'demo'}

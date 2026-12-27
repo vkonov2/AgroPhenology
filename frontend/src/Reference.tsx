@@ -251,7 +251,10 @@ function MonthRange({ row, month }: { row: CalendarLayer; month: number }) {
   )
 }
 
-type WorkPreview = (row?: CalendarLayer) => void
+type WorkPreview = {
+  pointAtWork: (row?: CalendarLayer) => void
+  focusWork: (row?: CalendarLayer) => void
+}
 type PlanJump = { move: Jump; preview?: WorkPreview }
 
 function PeriodRows({
@@ -271,8 +274,11 @@ function PeriodRows({
 }) {
   // Closing the care panel or switching months may unmount a focused button
   // before the browser dispatches blur or pointerleave.
-  const preview = jump?.preview
-  useLayoutEffect(() => () => preview?.(), [preview])
+  const { pointAtWork, focusWork } = jump?.preview ?? {}
+  useLayoutEffect(() => () => {
+    pointAtWork?.()
+    focusWork?.()
+  }, [pointAtWork, focusWork])
   return (
     <ul className="period-list">
       {rows.map((l, i) => (
@@ -282,15 +288,16 @@ function PeriodRows({
               className="period-jump"
               type="button"
               onPointerEnter={(event) => {
-                if (event.pointerType === 'mouse') preview?.(l)
+                if (event.pointerType === 'mouse') pointAtWork?.(l)
               }}
-              onPointerLeave={() => preview?.()}
+              onPointerLeave={() => pointAtWork?.()}
               onFocus={(event) => {
-                if (event.currentTarget.matches(':focus-visible')) preview?.(l)
+                if (event.currentTarget.matches(':focus-visible')) focusWork?.(l)
               }}
-              onBlur={() => preview?.()}
+              onBlur={() => focusWork?.()}
               onClick={() => {
-                preview?.()
+                pointAtWork?.()
+                focusWork?.()
                 jump.move(l.start)
               }}
               aria-description="Показать срок в календаре"
