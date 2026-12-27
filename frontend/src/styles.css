@@ -4595,6 +4595,24 @@ input::placeholder {
   border-radius: 17px;
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--green) 8%, transparent);
 }
+.orchard-scene {
+  position: relative;
+}
+.orchard-bee {
+  position: absolute;
+  pointer-events: none;
+  width: clamp(29px, 8cqi, 45px);
+  bottom: 3%;
+  transform: translateX(-50%);
+  filter: drop-shadow(0 1px 1px #fffbd9) drop-shadow(0 3px 3px #44270c30);
+}
+.orchard-bee svg {
+  display: block;
+  width: 100%;
+}
+.bee-wings {
+  transform-origin: 28px 21px;
+}
 .season-orchard {
   width: 100%;
   height: auto;
@@ -4626,6 +4644,18 @@ input::placeholder {
   transform-origin: 0 0;
 }
 @media (prefers-reduced-motion: no-preference) {
+  .app:not(.paused) .orchard-bee {
+    transition: left 430ms cubic-bezier(0.2, 0.8, 0.25, 1);
+  }
+  .app:not(.paused) .season-panel[data-arrived] .orchard-bee svg {
+    animation: bee-land 780ms var(--spring) both;
+  }
+  .app:not(.paused) .season-panel[data-arrived] .bee-wings {
+    animation: bee-wing 85ms ease-in-out 10 alternate;
+  }
+  .app:not(.paused) .season-panel:has([data-match]) .bee-wings {
+    animation-name: bee-flap;
+  }
   .app:not(.paused) .season-panel[data-arrived] .windmill {
     animation: mill-breeze 5.2s cubic-bezier(0.21, 0.52, 0.48, 1);
   }
@@ -4635,6 +4665,16 @@ input::placeholder {
   .app:not(.paused) .season-panel[data-arrived] .orchard-cloud {
     animation: orchard-drift 6s ease-out;
   }
+}
+@keyframes bee-land {
+  from { opacity: 0; transform: translate(-12px, -11px) rotate(-12deg); }
+  60% { transform: translateY(2px) rotate(5deg); }
+}
+@keyframes bee-wing {
+  to { transform: scaleY(0.43) skewX(15deg); }
+}
+@keyframes bee-flap {
+  to { transform: scaleY(0.4) rotate(-15deg); }
 }
 @keyframes mill-breeze {
   to { transform: rotate(540deg); }
@@ -4647,7 +4687,7 @@ input::placeholder {
   from { transform: translate(-25px, 2px); }
 }
 @media (max-height: 480px), (forced-colors: active), print {
-  .season-orchard { display: none; }
+  .orchard-scene { display: none; }
 }
 .season-chart {
   display: grid;
@@ -4667,6 +4707,8 @@ input::placeholder {
   font-size: 13px;
   font-weight: 520;
   color: var(--muted);
+  background: color-mix(in srgb, var(--surface) 36%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--line) 56%, transparent);
   border-radius: 11px;
   gap: 6px;
   transition:
@@ -4678,7 +4720,7 @@ input::placeholder {
 .season-chart button:focus-visible {
   color: var(--forest);
   background: var(--surface);
-  box-shadow: 0 2px 7px #172d2220;
+  box-shadow: 0 2px 7px #172d2220, inset 0 0 0 1.5px var(--green);
   font-weight: 680;
 }
 .season-chart button:focus-visible {
@@ -4689,27 +4731,18 @@ input::placeholder {
   align-items: end;
   width: 100%;
   max-width: 74px;
-  height: 36px;
+  height: 46px;
   gap: clamp(2px, 0.21vw, 4px);
+  background: linear-gradient(90deg, var(--line) 50%, transparent 50%) 0 50% / 6px 1px repeat-x;
 }
 .season-marks i {
   flex: 1;
-  height: 22%;
+  height: 5px;
   min-width: 0;
   border-radius: 5px;
   background: var(--blank);
 }
-.season-marks i[data-mark='frequent'],
 .season-key [data-mark='frequent'] {
-  height: 100%;
-  background: var(--signal);
-}
-.season-marks i[data-mark='recurring'] {
-  height: 72%;
-  background: var(--signal);
-}
-.season-marks i[data-mark='rare'] {
-  height: 47%;
   background: var(--signal);
 }
 .season-marks i[data-mark='insufficient'],
@@ -4719,11 +4752,30 @@ input::placeholder {
   height: 100%;
 }
 .season-marks i:is([data-mark='frequent'], [data-mark='recurring'], [data-mark='rare']) {
-  background-image: linear-gradient(180deg, #ffdb704d, transparent 90%);
+  border-radius: 6px 6px 3px 3px;
+  background: linear-gradient(180deg, #ffce4d 0%, #ffa92e 38%, var(--signal));
+  box-shadow: inset 0 0 0 1px #a4661454;
+}
+.evening .season-marks i:is([data-mark='frequent'], [data-mark='recurring'], [data-mark='rare']) {
+  background: linear-gradient(180deg, #ffe592, var(--signal) 55%, #ee9c2b);
 }
 .season-marks i[data-selected] {
   outline: 2px solid var(--ink);
   outline-offset: 1px;
+}
+.season-total {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  color: var(--muted);
+  font-weight: 570;
+  margin-top: 12px;
+}
+.season-total::before,
+.season-total::after {
+  content: '';
+  flex: 1;
+  border-bottom: 1px solid var(--line);
 }
 .season-key {
   display: grid;
@@ -5011,6 +5063,9 @@ input::placeholder {
 /* Use the actual width of characters so a browser minimum font size can
    trigger two rows even when the viewport width stays the same. */
 @container season (width < 27ch) {
+  .orchard-bee {
+    display: none;
+  }
   .season-chart {
     grid-template-columns: repeat(8, minmax(0, 1fr));
     row-gap: 5px;

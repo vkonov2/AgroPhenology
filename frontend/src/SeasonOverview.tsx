@@ -127,8 +127,7 @@ function Orchard() {
   )
 }
 
-// Only a click navigates. A pointer preview takes precedence over a keyboard
-// preview until the mouse leaves. Keep the forecast and chosen date intact.
+// Only a click navigates. A stationary mouse must not hide keyboard navigation.
 type Preview = { month: number; monday?: string }
 function useSeasonPreview() {
   const [pointer, point] = useState<Preview>()
@@ -143,9 +142,15 @@ function useSeasonPreview() {
       onPointerEnter(event: PointerEvent<HTMLButtonElement>) {
         if (event.pointerType === 'mouse') point(target)
       },
+      onPointerMove(event: PointerEvent<HTMLButtonElement>) {
+        if (event.pointerType === 'mouse' && !pointer) point(target)
+      },
       onPointerLeave: () => point(undefined),
       onFocus(event: FocusEvent<HTMLButtonElement>) {
-        if (event.currentTarget.matches(':focus-visible')) focus(target)
+        if (event.currentTarget.matches(':focus-visible')) {
+          point(undefined)
+          focus(target)
+        }
       },
       onBlur: () => focus(undefined),
       onClickCapture: clear,
@@ -155,6 +160,30 @@ function useSeasonPreview() {
     return active?.monday ? active.monday === start : active?.month === monthOf(start)
   }
   return { active, bind, clear, matches }
+}
+
+// Decorative marker above the month, kept outside the bar scale.
+function OrchardBee({ position }: { position: number }) {
+  return (
+    <span className="orchard-bee" aria-hidden style={{ left: position + '%' }}>
+      <svg viewBox="0 0 52 42" fill="none" focusable="false" strokeLinecap="round">
+        <g transform="rotate(-12 26 23)">
+          <path d="M17 25L9 22l6 7" fill="#4a332a" />
+          <g className="bee-wings" stroke="#548477" strokeWidth="1.25">
+            <path d="M29 22C13 13 22-4 30 5Q37 12 29 22" fill="#bfe7ef" />
+            <path d="M29 22C16 26 3 12 12 7Q23 3 29 22Z" fill="#f3ffff" />
+            <path d="M15 12Q18 12 21 16" stroke="#94d5e0" />
+          </g>
+          <ellipse cx="25" cy="27" rx="13" ry="9" fill="#ffc334" stroke="#482d24" strokeWidth="1.6" />
+          <path d="M18 20Q13 27 18 34L22 36Q18 27 23 18M27 18Q22 27 26 36L31 35Q27 27 32 19" fill="#523729" />
+          <path d="M35 21q-4-10-7-8m10 7q2-9 6-7" stroke="#472c20" strokeWidth="1.8" />
+          <circle cx="37" cy="25" r="8" fill="#482e25" />
+          <circle cx="40" cy="23" r="1.6" fill="white" />
+          <path d="M35 27h2" stroke="#fc9177" strokeWidth="2" />
+        </g>
+      </svg>
+    </span>
+  )
 }
 
 // Unlike the calendar grid, a season summary counts the week spanning two
@@ -197,10 +226,16 @@ function SeasonChart({
   const missing = included.filter((w) => w.level === 'insufficient').length
   const none = included.length - hits - missing
   const inPeriod = !coverage || covers(coverage, date)
+  const selected = inPeriod && included.find((w) => covers(w, date))
+  const marker = preview.active?.month ?? (selected ? monthOf(selected.start) : undefined)
+  const markerIndex = marker === undefined ? -1 : [...byMonth.keys()].indexOf(marker)
   return (
     <div className="season-overview" role="group" aria-label="Обзор по понедельникам">
       <div ref={chart} className="season-panel">
-        <Orchard />
+        <div className="orchard-scene">
+          <Orchard />
+          {markerIndex >= 0 && <OrchardBee position={((markerIndex + 0.5) / byMonth.size) * 100} />}
+        </div>
         <div className="season-chart">
           {[...byMonth].map(([month, group]) => {
             const visible = group.filter((w) => withinSeason(w, coverage))
@@ -229,14 +264,19 @@ function SeasonChart({
                 onClick={() => jump(go)}
               >
                 <span className="season-marks" aria-hidden>
-                  {group.map((w) => (
-                    <i
-                      key={w.start}
-                      data-match={preview.active?.monday === w.start || undefined}
-                      data-mark={withinSeason(w, coverage) ? w.level : 'outside'}
-                      data-selected={(inPeriod && covers(w, date)) || undefined}
-                    />
-                  ))}
+                  {group.map((w) => {
+                    const mark = withinSeason(w, coverage) ? w.level : 'outside'
+                    const measured = mark !== 'outside' && signal(w) && w.valid > 0
+                    return (
+                      <i
+                        key={w.start}
+                        data-match={preview.active?.monday === w.start || undefined}
+                        data-mark={mark}
+                        style={measured ? { height: (w.hits / w.valid) * 100 + '%' } : undefined}
+                        data-selected={w === selected || undefined}
+                      />
+                    )
+                  })}
                 </span>
                 {abbreviations[month - 1]}
               </button>
@@ -244,6 +284,7 @@ function SeasonChart({
           })}
         </div>
       </div>
+      <div className="season-total">Всего недель — {weeks.length}</div>
       <div className="season-key">
         <span>
           <b>
@@ -319,10 +360,8 @@ export function SeasonOverview({
       )}
       {showChart && forecast.weeks.length > 0 && (
         <p className="season-note">
-          Недели сгруппированы по понедельникам. Чем выше оранжевый столбик, тем чаще возникали условия для
-          болезни в прошлые сезоны.{' '}
-          {forecast.weeks.some((w) => w.level === 'insufficient' && withinSeason(w, support)) &&
-            'Штриховка — недостаточно данных.'}
+          Чем выше оранжевый столбик, тем чаще возникали условия для болезни в прошлые сезоны.{' '}
+          Нажмите на месяц, чтобы открыть календарь.
         </p>
       )}
       {historical && forecast.crop_id === 'strawberry' && (

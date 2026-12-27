@@ -1075,6 +1075,16 @@ if (process.env.DACHA_HISTORICAL === '1') {
     const chosen = page.locator('.day[aria-pressed=true]')
     const date = await chosen.getAttribute('data-date')
     const chart = page.locator('.season-chart')
+    await expect(page.locator('.season-total')).toHaveText('Всего недель — ' + forecast.weeks.length)
+    const heights = await chart.locator('.season-marks i').evaluateAll((bars) =>
+      bars.map((bar) => bar.getBoundingClientRect().height / bar.parentElement!.getBoundingClientRect().height),
+    )
+    expect(heights).toHaveLength(forecast.weeks.length)
+    forecast.weeks.forEach((week, n) => {
+      if (week.level !== 'insufficient' && week.hits > 0) {
+        expect(heights[n]).toBeCloseTo(week.hits / week.valid, 2)
+      }
+    })
     const june = chart.getByRole('button', { name: /^Июн\./ })
     const july = chart.getByRole('button', { name: /^Июл\./ })
     const matches = page.locator('.links [data-match]')
@@ -1089,6 +1099,12 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await expect(crossing).not.toHaveAttribute('data-match')
     await page.mouse.move(0, 0)
     const tab = browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab'
+    await june.focus()
+    await chart.getByRole('button', { name: /^Май\./ }).hover()
+    await june.press(tab)
+    await expect(july).toBeFocused()
+    await expect(matches).toHaveCount(4)
+    await page.mouse.move(0, 0)
     await following.press('Shift+' + tab)
     await expect(crossing).toBeFocused()
     await expect(june.locator('i[data-match]')).toHaveCount(1)
@@ -1117,6 +1133,8 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await expect(art).toHaveAttribute('aria-hidden', 'true')
     const mill = art.locator('.windmill')
     await expect(mill).toHaveCSS('animation-name', 'mill-breeze')
+    const wings = page.locator('.bee-wings')
+    await expect(wings).toHaveCSS('animation-name', /^bee-(wing|flap)$/)
     const first = page.locator('.season-marks i').first()
     await expect(first).toHaveCSS('animation-name', 'none')
     await expect(art.locator('.orchard-night')).toBeHidden()
@@ -1125,6 +1143,7 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await expect(page.locator('.season-marks i')).toHaveCount(30)
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await expect(mill).toHaveCSS('animation-name', 'none')
+    await expect(wings).toHaveCSS('animation-name', 'none')
   })
 
   for (const width of [360, 1280]) {
