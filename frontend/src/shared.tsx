@@ -12,14 +12,12 @@ import {
   X,
   ShieldCheck,
   RotateCw,
-  BookOpen,
   CalendarDays,
   CloudSun,
-  Sprout,
-  Search,
 } from 'lucide-react'
 import { track, impression, newRequestId } from './analytics'
 import { api, reason, errorCode, type Crop, type Place, type Pair, type Calendar, type Mode } from './api'
+import { GuideArt } from './GuideArt'
 import { Botanical } from './Botanical'
 import { center, cities, siteKey, siteOf, siteTitle } from './geo'
 import { MapPicker } from './MapPicker'
@@ -190,57 +188,50 @@ export function DemoBadge() {
 export function Help({ close, historical = false }: { close: () => void; historical?: boolean }) {
   return (
     <Dialog title="Как это работает" onClose={close}>
-      <div className="steps">
+      <ol className="steps garden-guide" role="list">
         {(historical
           ? [
+              ['Выберите культуру и место', 'Начните вводить название города или отметьте участок на карте.'],
               [
-                <Sprout />,
-                'Выберите культуру и место',
-                'Начните вводить название города или отметьте участок на карте.',
-              ],
-              [
-                <CalendarDays />,
                 'Откройте календарь',
                 'Нажмите на месяц, чтобы увидеть весь год. Выберите день, чтобы посмотреть работы и стадии роста, например цветение.',
               ],
               [
-                <Search />,
                 'Запланируйте осмотр',
-                'Если есть кнопка «Рассчитать риск», нажмите её. «3 из 5» означает, что условия для болезни повторялись в трёх из пяти сезонов. Это повод осмотреть растения.',
+                <>
+                  Если есть кнопка «Рассчитать риск», нажмите её. <span>«3 из 5»</span> означает, что условия
+                  для болезни повторялись в трёх из пяти сезонов. Это повод осмотреть растения.
+                </>,
               ],
             ]
           : [
               [
-                <Sprout />,
                 'Выберите культуру и место',
                 'Начните вводить город или выберите участок на карте средней полосы России. Для календаря достаточно района размером около 10 км.',
               ],
               [
-                <CalendarDays />,
                 'Посмотрите сроки работ',
                 'В календаре можно перейти к посадке или сбору урожая одним нажатием.',
               ],
               [
-                <Search />,
                 'Рассчитайте риск',
                 'Недельные полосы покажут, как часто условия повторялись за пять сезонов. Это ориентир для наблюдения.',
               ],
               [
-                <BookOpen />,
                 'Откройте неделю',
                 'Выберите дату, чтобы посмотреть признаки болезни. Для недель с сигналом можно добавить осмотр в календарь.',
               ],
             ]
-        ).map(([icon, title, copy], i) => (
-          <div key={i}>
-            {icon}
+        ).map(([title, copy], i) => (
+          <li key={i}>
+            <GuideArt step={i} />
             <div>
               <strong>{title}</strong>
               <p>{copy}</p>
             </div>
-          </div>
+          </li>
         ))}
-      </div>
+      </ol>
       <button className="primary" onClick={close}>
         Понятно
       </button>
