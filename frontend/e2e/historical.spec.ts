@@ -720,10 +720,14 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await expect(summary.locator('.inspection-plant')).toHaveAttribute('data-crop', 'potato')
     await expect(summary.locator('.inspection-cloud')).toHaveCSS('animation-name', 'none')
     await expect(summary.locator('.inspection-shoot')).toHaveCSS('animation-name', 'none')
+    await expect(summary.locator('.inspection-lens')).toHaveCSS('animation-name', 'none')
+    await expect(summary.locator('.lens-sample')).toHaveCSS('animation-name', 'none')
     await expect(summary.locator('.inspection-light')).toHaveCSS('animation-name', 'none')
     await expect(summary.locator('.inspection-heading h3')).toBeVisible()
     await page.emulateMedia({ reducedMotion: 'no-preference' })
     await expect(summary.locator('.inspection-shoot')).toHaveCSS('animation-name', 'inspect-grow')
+    await expect(summary.locator('.inspection-lens')).toHaveCSS('animation-name', 'inspect-lens')
+    await expect(summary.locator('.lens-sample')).toHaveCSS('animation-name', 'inspect-slide')
     await expect(summary.locator('.inspection-light')).toHaveCSS('animation-name', 'inspection-rise')
     await expect(summary.locator('.inspection-cloud')).toHaveCSS('animation-name', 'inspect-breeze')
   })
@@ -748,6 +752,7 @@ if (process.env.DACHA_HISTORICAL === '1') {
     expect(await running()).toEqual([])
     await expect(details(page).locator('.inspection-light')).toHaveCSS('animation-name', 'none')
     await expect(details(page).locator('.inspection-cloud')).toHaveCSS('animation-name', 'none')
+    await expect(details(page).locator('.inspection-lens')).toHaveCSS('animation-name', 'none')
     const mill = page.locator('.windmill')
     await mill.scrollIntoViewIfNeeded()
     await expect(page.locator('.season-panel')).toHaveAttribute('data-arrived', 'true')
@@ -801,6 +806,13 @@ if (process.env.DACHA_HISTORICAL === '1') {
       await page.locator('.open-week').press('Enter')
       await expect(details(page)).toContainText(disease)
       await expect(details(page).locator('.inspection-plant')).toHaveAttribute('data-crop', crop)
+      const sample = details(page).locator('.lens-sample use')
+      await expect(sample).toBeVisible()
+      expect(await sample.evaluate((node) => {
+        const id = node.getAttribute('href')?.slice(1)
+        const source = id && document.getElementById(id)
+        return !!source && source.closest('.inspection-plant') === node.closest('.inspection-plant')
+      })).toBe(true)
       await expect(details(page)).toContainText('прошлых сезонов')
       await page.keyboard.press('Escape')
       await simpleCopy(page)
@@ -1772,6 +1784,7 @@ if (process.env.DACHA_HISTORICAL === '1') {
           state: leaf.getAttribute('data-state'),
         })),
         scene: section.querySelector('.inspection-sky'),
+        lens: section.querySelector('.inspection-lens'),
       }))
       await next.press('Enter')
       await expect(page.locator('dialog.sheet .journal-date')).toHaveText(period)
@@ -1781,6 +1794,7 @@ if (process.env.DACHA_HISTORICAL === '1') {
         return (
           old.stem === section.querySelector('.season-sprig') &&
           (!scene || !old.scene || old.scene === scene) &&
+          (!scene || !old.scene || (old.lens !== null && old.lens === section.querySelector('.inspection-lens'))) &&
           leaves.length === 5 &&
           leaves.every((leaf, i) => {
             const changed = old.leaves[i].state !== leaf.getAttribute('data-state')

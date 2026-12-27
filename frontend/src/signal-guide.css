@@ -317,18 +317,9 @@
   overflow: visible;
   filter: drop-shadow(0 3px 4px #0e261c59);
 }
-.inspection-hint .inspection-emblem .lucide {
-  position: absolute;
-  right: 6%;
-  bottom: 8%;
-  width: 24px;
-  height: 24px;
-  padding: 4px;
-  margin: 0;
-  border-radius: 50%;
-  color: #17513a;
-  background: #fffdf2;
-  box-shadow: 0 2px 4px #0e242133;
+.inspection-hint .inspection-action .lucide {
+  margin: 2px 0 0;
+  color: var(--accent);
 }
 @container inspection (width < 255px) or (width < 21ch) {
   .inspection-heading {
@@ -341,9 +332,6 @@
   .inspection-hint .inspection-plant {
     width: 54px;
     bottom: calc(50% - 23px);
-  }
-  .inspection-hint .inspection-emblem .lucide {
-    bottom: calc(50% - 24px);
   }
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -358,8 +346,23 @@
     transform-origin: 43px 20px;
     animation: dew-settle 460ms 310ms var(--spring) backwards;
   }
-  .app:not(.paused) .inspection-emblem .lucide {
+  .app:not(.paused) .inspection-action .lucide {
     animation: inspect-badge 360ms 210ms var(--spring) backwards;
+  }
+  .app:not(.paused) .inspection-lens,
+  .app:not(.paused) .lens-sample {
+    animation: inspect-lens 480ms 275ms cubic-bezier(.18,.73,.28,1) backwards;
+  }
+  .app:not(.paused) .lens-sample {
+    animation-name: inspect-slide;
+  }
+  @keyframes inspect-lens {
+    from { transform: translate(14px, 10px); opacity: 0; }
+    40% { opacity: 1; }
+  }
+  /* The specimen stays registered with the plant as the lens slides. */
+  @keyframes inspect-slide {
+    from { transform: translate(-14px, -10px); }
   }
 }
 @keyframes inspect-breeze {
@@ -401,10 +404,12 @@
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
 }
+.week-summary .inspection-hint :is(.inspection-action, .inspection-phase) {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: 7px;
+}
 .week-summary .inspection-hint .inspection-phase {
-  display: flex;
-  gap: 6px;
-  align-items: baseline;
   padding: 7px 0 10px;
   border-top: 1px dashed color-mix(in srgb, var(--accent) 25%, transparent);
   margin: 0 14px;
@@ -412,7 +417,7 @@
   font-size: 14px;
 }
 .inspection-phase svg {
-  align-self: flex-start;
+  justify-self: center;
   margin-top: 3px;
 }
 @media (prefers-reduced-motion: no-preference) {

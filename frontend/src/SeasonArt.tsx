@@ -784,7 +784,21 @@ function InspectionSprig({ crop }: { crop: string }) {
   )
 }
 
+// Coordinates in the sprig drawing. The advice for strawberries concerns
+// the blossom. The other five illustrations point to foliage.
+const focalPoint: Record<string, [number, number]> = {
+  potato: [45, 12],
+  apple: [47, 11],
+  tomato: [49, 11],
+  cucumber: [22, 21],
+  onion: [42, 16],
+  strawberry: [39, 21],
+}
+
 export function InspectionPlant({ crop }: { crop: string }) {
+  const sprig = useId()
+  const glass = useId()
+  const [x, y] = focalPoint[crop] ?? [43, 21]
   return (
     <svg
       className="inspection-plant"
@@ -798,7 +812,35 @@ export function InspectionPlant({ crop }: { crop: string }) {
     >
       <path d="M7 39Q-2 17 17 9T54 16T50 42Q17 56 7 39" fill="currentColor" opacity=".1" />
       <g className="inspection-shoot">
-        <InspectionSprig crop={crop} />
+        <g id={sprig}>
+          <InspectionSprig crop={crop} />
+        </g>
+        <g transform={`translate(${x} ${y})`}>
+          <clipPath id={glass}>
+            <circle r="11.5" />
+          </clipPath>
+          <g className="inspection-lens">
+            <g transform={crop === 'cucumber' ? 'scale(-1 1)' : undefined}>
+              <path d="M7 9 17 21" stroke="#173c36" strokeWidth="7" />
+              <path d="M7 9 17 21" stroke="#ffcb66" strokeWidth="4" />
+              <path d="M11 13 17 21" stroke="#a95c32" strokeWidth="4" />
+              <path d="M12 13 17 19" stroke="#ffc47d" strokeWidth="1.5" />
+            </g>
+            <circle r="13" fill="#204839" stroke="#123b32" strokeWidth="2" />
+            <circle r="12" stroke="#ffe0a2" strokeWidth="2.4" />
+            <g clipPath={`url(#${glass})`}>
+              <circle r="11.5" fill="#73b890" />
+              <g transform={crop === 'strawberry' ? 'scale(1.32)' : 'scale(1.65)'}>
+                <g className="lens-sample">
+                  <use href={'#' + sprig} x={-x} y={-y} />
+                </g>
+              </g>
+              <path d="M-11 0Q-9-10 4-10L-7 9Z" fill="#fff" opacity=".17" />
+              <path d="M-8-3Q-7-7-3-8" stroke="#fff" strokeWidth="2" />
+              <path d="M6 6 8 3" stroke="#fff" strokeWidth="1.3" opacity=".74" />
+            </g>
+          </g>
+        </g>
       </g>
     </svg>
   )

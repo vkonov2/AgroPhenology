@@ -505,10 +505,12 @@ function InspectionHint({
           <span className="inspection-emblem" aria-hidden>
             <InspectionSky />
             <InspectionPlant crop={forecast.crop_id} />
-            <guide.Icon size={18} aria-hidden />
           </span>
         </div>
-        <p key={w.level}>{action}</p>
+        <p className="inspection-action" key={w.level}>
+          <guide.Icon size={18} aria-hidden />
+          <span>{action}</span>
+        </p>
         {!flowering && positive && layers.development && phases.length > 0 && (
           <p className="inspection-phase">
             <Leaf size={15} aria-hidden />
