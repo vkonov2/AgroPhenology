@@ -525,12 +525,22 @@ test('Поиск и смена культуры • полное названи�
   await expect(choices.locator('mark')).toHaveText('репку')
   await field.press('Enter')
   await expect(field).toHaveValue(title)
-  await choose(page, 'place', 'Истра')
+  const city = 'Переславль-Залесский'
+  await choose(page, 'place', city)
+  await page.evaluate(() => document.fonts.ready)
+  const checkSelected = async () => {
+    await expect(field).toHaveValue(title)
+    await expect(place(page)).toHaveValue(city)
+    for (const [width, height] of [[320, 568], [342, 640], [568, 320], [780, 360], [844, 390], [390, 844]]) {
+      await page.setViewportSize({ width, height })
+      for (const input of [field, place(page)])
+        expect(await input.evaluate((el) => el.scrollWidth <= el.clientWidth), width + '×' + height).toBe(true)
+    }
+  }
+  await checkSelected()
   await submit(page).click()
   await button(page, 'Изменить').click()
-  await page.evaluate(() => document.fonts.ready)
-  await expect(field).toHaveValue(title)
-  expect(await field.evaluate((input) => input.scrollWidth <= input.clientWidth)).toBe(true)
+  await checkSelected()
   await field.click()
   const selected = page.getByRole('option', { selected: true })
   await expect(selected).toHaveText(title)

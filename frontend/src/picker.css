@@ -6,12 +6,6 @@
 dialog .picker:has(.crop-label) {
   container-type: inline-size;
 }
-@container (max-width: 270px) {
-  dialog .picker:has(.crop-label) .input-wrap {
-    padding-inline: 7px 1px;
-    gap: 4px;
-  }
-}
 .picker label.crop-label {
   display: flex;
   justify-content: space-between;
@@ -78,6 +72,34 @@ dialog .fields:has(.choose-hint) .go {
   height: 38px;
   flex: none;
   border-radius: 11px;
+}
+/* Сохраняем кегль названий даже при трёх полях в ряд на повёрнутом телефоне. */
+@container (max-width: 280px) {
+  .picker .input-wrap[data-picked] {
+    padding-inline: 6px 0;
+    gap: 0;
+  }
+  .picker .input-wrap[data-picked] > .botanical {
+    width: 28px;
+    height: 28px;
+    margin-inline: 0 4px;
+  }
+  .picker .input-wrap[data-picked] > .lucide-map-pin {
+    width: 17px;
+    margin-right: 4px;
+  }
+}
+@container (max-width: 249px) {
+  .picker .input-wrap[data-picked] .picker-action {
+    width: 30px;
+  }
+  .picker .input-wrap[data-picked] > .botanical {
+    width: 24px;
+    height: 24px;
+  }
+  .picker .input-wrap[data-picked] > .lucide-map-pin {
+    display: none;
+  }
 }
 .picker .picker-action svg {
   width: 18px;
