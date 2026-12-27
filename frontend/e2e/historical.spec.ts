@@ -768,6 +768,81 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await expect(care.locator('dd')).toHaveCount(0)
   })
 
+  test('Действующие вещества • справочник по культуре и фильтр без назначения обработки', async ({ page }) => {
+    const log = observe(page)
+    await start(page)
+    const guide = page.locator('.reference .substance-guide')
+    const toggle = guide.getByRole('button', { name: 'Действующие вещества' })
+    const body = guide.locator('.substance-guide-body')
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await toggle.click()
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    for (const name of [/мандипропамид/i, /тиаметоксам/i, /Bacillus subtilis/i])
+      await expect(body.getByRole('listitem').filter({ hasText: name })).toBeVisible()
+    await expect(body).not.toContainText(
+      /фитоспорин|актара|ревус|эпин|брексил|маг-бор|\d+\s*(?:%|м?г|м?л|дн)|опрыскайте|обработайте/i,
+    )
+    const blight = body.getByRole('button', { name: /фитофтороз/i })
+    await blight.click()
+    await expect(blight).toHaveAttribute('aria-pressed', 'true')
+    await expect(body.getByRole('listitem')).toHaveText([/^мандипропамид$/i, /^Bacillus subtilis$/i])
+    // У перца тоже встречается фитофтороз, но набор веществ и выбор фильтра должны обновиться.
+    await anotherReference(page, 'Перец')
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await toggle.click()
+    await expect(body.getByRole('button', { name: 'Все', exact: true })).toHaveAttribute('aria-pressed', 'true')
+    await expect(body).toContainText(/имидаклоприд/i)
+    await expect(body).not.toContainText(/мандипропамид|тиаметоксам|брексил/i)
+    expect(log.forPath('forecast')).toHaveLength(0)
+    expect(log.forPath('recommendations')).toHaveLength(0)
+    expect(log.requests.some((r) => new URL(r.url()).searchParams.get('advice') === 'true')).toBe(false)
+    expect(log.events()).not.toContain('advice_open')
+  })
+
+  test('Действующие вещества • доступ с клавиатуры в карточке дня на телефоне', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 })
+    const log = observe(page)
+    await start(page)
+    await result(page)
+    await goMonth(page, 7)
+    const date = page.locator('[data-date="2027-07-19"]')
+    await date.press('Enter')
+    const sheet = page.locator('dialog.sheet')
+    const guide = sheet.locator('.substance-guide')
+    const toggle = guide.getByRole('button', { name: 'Действующие вещества' })
+    await toggle.focus()
+    await toggle.press('Enter')
+    await expect(toggle).toBeFocused()
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    const blight = guide.getByRole('button', { name: /фитофтороз/i })
+    await expect(blight).toBeInViewport({ ratio: 1 })
+    await blight.press('Space')
+    await expect(blight).toHaveAttribute('aria-pressed', 'true')
+    await expect(guide).toContainText(/мандипропамид/i)
+    await expect(guide).not.toContainText(/тиаметоксам/i)
+    expect(await guide.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
+    await page.keyboard.press('Escape')
+    await expect(date).toBeFocused()
+    await expect(page.locator('.reference .substance-guide button[aria-expanded]')).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    )
+    expect(log.forPath('forecast')).toHaveLength(1)
+    expect(log.forPath('recommendations')).toHaveLength(0)
+  })
+
+  test('Действующие вещества • в старом календаре нет пустого справочника', async ({ page }) => {
+    await page.route('**/api/v1/calendar?*', async (route) => {
+      const response = await route.fetch()
+      const calendar = await response.json()
+      delete calendar.substance_guide
+      await route.fulfill({ response, json: calendar })
+    })
+    await start(page)
+    await expect(page.locator('.reference')).toBeVisible()
+    await expect(page.locator('.substance-guide')).toHaveCount(0)
+  })
+
   test('У лука осмотр зависит от фактической посадки и сбора, полосы продолжаются', async ({ page }) => {
     await start(page, 'Лук')
     await result(page)
