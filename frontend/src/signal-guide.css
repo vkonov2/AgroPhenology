@@ -250,20 +250,106 @@
   /* Even on a short phone the ring must not cover the date markers above it. */
   outline-offset: -3px;
 }
-.detailed-calendar .week:has(.band:focus-visible) .day:not([data-outside]) {
-  background: color-mix(in srgb, var(--green) 6%, transparent);
+/* Absolute grid children share the exact track edges of the dates. Empty
+   slots across months and days outside the calculation keep their own ground. */
+.detailed-calendar .days {
+  position: relative;
+  isolation: isolate;
 }
-@media (hover: hover) {
-  .detailed-calendar .week:has(.band:hover) .day:not([data-outside]) {
-    background: color-mix(in srgb, var(--green) 6%, transparent);
+.week-range,
+.week-bridge {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+}
+.week-range {
+  border-radius: 12px 12px 6px 6px;
+  opacity: 0;
+  background: linear-gradient(0deg, #ffedc4b8, #fff6e087);
+}
+.evening .week-range {
+  background: linear-gradient(0deg, #a16a2a57, #83683a29);
+}
+.week:is([data-active='none'], [data-active='insufficient']) .week-range {
+  background: var(--tile);
+}
+.week:not([data-active]) .week-range {
+  background: color-mix(in srgb, var(--green) 7%, transparent);
+}
+.week[data-active] .week-range,
+.week:has(.band:focus-visible) .week-range {
+  opacity: 1;
+}
+.week-bridge {
+  container: week-gap / inline-size;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.15;
+  color: var(--muted);
+  font-weight: 550;
+}
+.week-bridge > span {
+  white-space: nowrap;
+}
+.meadow-flight {
+  width: min(94px, 85%);
+  color: color-mix(in srgb, var(--green) 65%, transparent);
+}
+.evening .meadow-wing {
+  filter: brightness(1.16);
+}
+@container week-gap (width < 13em) or (width < 20ch) {
+  .week-bridge > span:not([data-short]) {
+    display: none;
+  }
+}
+@container week-gap (width < 9.5em) or (width < 15ch) {
+  .week-bridge > span {
+    display: none;
+  }
+}
+@container week-gap (width < 21em) or (width < 32ch) {
+  .meadow-flight:has(+ span) {
+    display: none;
+  }
+}
+@container week-gap (width < 90px) {
+  .meadow-flight {
+    display: none;
+  }
+}
+@media (forced-colors: active), print {
+  .meadow-flight {
+    display: none;
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .week:has(.band:hover) .week-range {
+    opacity: 1;
+  }
+  .detailed-calendar .days:has(.day:not([data-outside]):hover) + .band:not([aria-pressed='true']) {
+    border-color: color-mix(in srgb, currentColor 50%, transparent);
   }
   .detailed-calendar .band:hover .end-arrow {
     transform: translateX(2px);
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .app:not(.paused) .detailed-calendar .day {
-    transition: background-color 0.18s;
+  .app:not(.paused) .meadow-flight {
+    animation: meadow-arrive 650ms ease-out;
+  }
+  .app:not(.paused) .meadow-wing {
+    animation: meadow-flutter 170ms ease-in-out 4 alternate;
+  }
+  .app:not(.paused) .week-range {
+    transition: opacity 180ms ease-out;
+  }
+  .app:not(.paused) .week[data-active] .week-range {
+    animation: week-spread 320ms ease-out;
   }
   .app:not(.paused) .detailed-calendar .band[aria-pressed='true'] .band-years .yes {
     transform-origin: left bottom;
@@ -280,5 +366,24 @@
   }
   .band-years i:nth-child(5) {
     --leaf-delay: 180ms;
+  }
+}
+
+@keyframes week-spread {
+  from {
+    transform: scaleX(0.82);
+    opacity: 0.45;
+  }
+}
+
+@keyframes meadow-arrive {
+  from {
+    transform: translate(-6px, 2px);
+    opacity: 0;
+  }
+}
+@keyframes meadow-flutter {
+  to {
+    transform: scaleX(0.42);
   }
 }

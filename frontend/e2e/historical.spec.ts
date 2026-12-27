@@ -858,6 +858,46 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await expect(page.locator('.seasons')).toHaveCount(0)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
   })
+
+  test('Границы недели учитывают смену месяца и начало расчёта при фокусе', async ({ page, browserName }) => {
+    const log = observe(page)
+    const chosen = page.locator('.day[aria-pressed=true]')
+    const range = (start: string) =>
+      page.locator(`.week:has([data-week="2027-${start}"]) .week-range[aria-hidden=true]`)
+    async function checkSpan(start: string, from: string, to: string) {
+      await expect(range(start)).toHaveCSS('opacity', '1')
+      const box = (await range(start).boundingBox())!
+      const first = (await page.locator(`[data-date="2027-${from}"]`).boundingBox())!
+      const last = (await page.locator(`[data-date="2027-${to}"]`).boundingBox())!
+      expect(Math.abs(box.x - first.x)).toBeLessThan(1)
+      expect(Math.abs(box.x + box.width - last.x - last.width)).toBeLessThan(1)
+    }
+
+    await page.setViewportSize({ width: 390, height: 844 })
+    await start(page)
+    await result(page)
+    await goMonth(page, 8)
+    await expect(chosen).toHaveAttribute('data-date', '2027-08-01')
+    const bridge = page.locator('.week[data-active] .week-bridge[aria-hidden=true]')
+    await expect(bridge.getByText('26 июля – 1 августа')).toBeVisible()
+    await checkSpan('07-26', '08-01', '08-01')
+    await chosen.press('ArrowLeft')
+    await checkSpan('07-26', '07-26', '07-31')
+
+    await page.setViewportSize({ width: 1440, height: 980 })
+    await goMonth(page, 5)
+    await page.mouse.move(0, 0)
+    await expect(range('05-24')).toHaveCSS('opacity', '0')
+    await chosen.press(browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab')
+    await expect(page.locator('[data-week="2027-05-24"]')).toBeFocused()
+    await checkSpan('05-24', '05-25', '05-30')
+    await expect(chosen).toHaveAttribute('data-date', '2027-05-01')
+    await page.getByRole('checkbox', { name: 'Полосы риска' }).uncheck()
+    await expect(page.locator('.week-range, .week-bridge')).toHaveCount(0)
+    expect(log.events()).not.toContain('week_open')
+    expect(log.forPath('forecast')).toHaveLength(1)
+  })
+
   test('Короткая первая неделя не приписывает понедельнику оценку вторника', async ({ page }) => {
     const log = observe(page)
     await start(page)

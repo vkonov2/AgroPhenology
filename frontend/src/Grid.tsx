@@ -48,6 +48,52 @@ import {
 const kinds = { planting: Sprout, harvest: ShoppingBasket, risk: AlertCircle, prevention: Eye }
 const labels = { planting: 'Посадка', harvest: 'Сбор', risk: 'Риск', prevention: 'Профилактика' }
 
+// A cross-month week has one Monday and two views. The caption lives in
+// unused grid tracks only. The button below retains the full accessible range.
+function WeekBridge({ row, period }: { row: string[]; period?: Interval }) {
+  const start = row.findIndex(Boolean)
+  const end = row.indexOf('')
+  if (!start && (!period || end === -1)) return null
+  return (
+    <span
+      className="week-bridge"
+      aria-hidden
+      style={{ gridColumn: start ? `1 / ${start + 1}` : `${end + 1} / 8` }}
+    >
+      {start > 0 && (
+        <svg className="meadow-flight" viewBox="0 0 96 36" fill="none" focusable="false">
+          <path
+            d="M2 25C18 27 33 11 26 8C16 4 17 26 40 27Q53 28 62 20"
+            stroke="currentColor"
+            strokeDasharray="2 4"
+            strokeLinecap="round"
+            strokeWidth="1.5"
+          />
+          <g transform="translate(78 17) rotate(24)">
+            {[1, -1].map((side) => (
+              <g key={side} transform={`scale(${side} 1)`}>
+                <g className="meadow-wing">
+                  <path
+                    d="M0 1Q4-11 15-12Q16-2 7 2C17 8 4 17 0 5Z"
+                    fill="#62bada"
+                    stroke="#285258"
+                    strokeWidth="1.5"
+                  />
+                  <path d="M3 0Q7-6 12-8Q10-2 3 0M3 4Q10 3 8 7Q5 10 3 4" fill="#c6f5f2" />
+                </g>
+              </g>
+            ))}
+            <path d="M0 10V-3M-4-8L0-2 4-8" stroke="#28493a" strokeWidth="1.8" strokeLinecap="round" />
+          </g>
+        </svg>
+      )}
+      {period && (
+        <span data-short={periodLabel(period).length <= 16 || undefined}>{periodLabel(period)}</span>
+      )}
+    </span>
+  )
+}
+
 function yearSummary(work: (CalendarLayer | Period)[], weeks?: Week[], coverage?: Interval) {
   return months.map((label, i) => {
     const num = i + 1
@@ -668,7 +714,9 @@ export function Grid({
           const first = row.find(Boolean)!
           const week = layers.risk ? weeks?.find((w) => covers(w, first)) : undefined
           const part = week && withinSeason(week, coverage)
-          const inView = part && row.find((day) => day && covers(part, day))
+          const visible = part ? row.filter((day) => day && covers(part, day)) : []
+          const inView = visible[0]
+          const startColumn = row.indexOf(inView)
           const partial = week && part && (week.start !== part.start || week.end !== part.end)
           const selected = !!part && covers(part, date)
           const isMissing = week?.level === 'insufficient'
@@ -680,15 +728,27 @@ export function Grid({
               style={{ '--row': i } as CSSProperties}
             >
               <div className="days">
+                {historical && inView && (
+                  <span
+                    className="week-range"
+                    aria-hidden
+                    style={{ gridColumn: `${startColumn + 1} / span ${visible.length}` }}
+                  />
+                )}
+                {historical && inView && !partial && part && monthOf(part.start) !== monthOf(part.end) && (
+                  <WeekBridge row={row} period={part} />
+                )}
+                {historical && !weeks && !i && month >= 4 && month <= 9 && <WeekBridge row={row} />}
                 {row.map((day, j) => {
                   if (!day) return <span key={j} />
                   const scheduled = events.filter((e) => covers(e, day))
                   const tasks = scheduled.filter((e) => layers[e.kind])
                   const referenceDay = markers.filter((e) => e.start <= day && day <= e.end && layers[e.kind])
                   // A plan entry highlights its own dates, even if other jobs share its colour.
-                  const highlighted = workPreview && !pointedLayer
-                    ? referenceDay.includes(workPreview)
-                    : preview && referenceDay.some((entry) => entry.kind === preview)
+                  const highlighted =
+                    workPreview && !pointedLayer
+                      ? referenceDay.includes(workPreview)
+                      : preview && referenceDay.some((entry) => entry.kind === preview)
                   const names = [
                     pretty(day) + ' 2027 года',
                     weekdays[j],

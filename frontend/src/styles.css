@@ -4436,18 +4436,18 @@ input::placeholder {
 }
 
 /* The selected row joins dates and frequency without obscuring work intervals. */
-.week[data-active] .days {
+.grid-card:not(.detailed-calendar) .week[data-active] .days {
   border-radius: 12px 12px 7px 7px;
   background: linear-gradient(0deg, #ffedc4a6, #fff6e07d);
 }
-.week[data-active] .day[data-outside] {
+.grid-card:not(.detailed-calendar) .week[data-active] .day[data-outside] {
   background: var(--surface);
 }
-.week[data-active='none'] .days,
-.week[data-active='insufficient'] .days {
+.grid-card:not(.detailed-calendar) .week[data-active='none'] .days,
+.grid-card:not(.detailed-calendar) .week[data-active='insufficient'] .days {
   background: var(--tile);
 }
-.evening .week[data-active]:not([data-active='none'], [data-active='insufficient']) .days {
+.evening .grid-card:not(.detailed-calendar) .week[data-active]:not([data-active='none'], [data-active='insufficient']) .days {
   background: linear-gradient(0deg, #80522359, #83683a29);
 }
 .frequency {
