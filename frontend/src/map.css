@@ -103,9 +103,11 @@ dialog:has(.geo) .modal-head {
 }
 .geo-guide {
   display: flex;
+  flex: 1 1 280px;
+  min-width: 0;
   align-items: center;
   gap: 8px;
-  min-height: 38px;
+  min-height: max(38px, 2lh);
   color: var(--muted);
   line-height: 1.43;
 }
@@ -254,8 +256,8 @@ dialog:has(.geo) .modal-head {
   border-color: #ffcd98;
 }
 .geo-summary [role='status'] {
-  /* Смена подсказки на название в две строки не сдвигает карту под пальцем. */
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
   flex: 1 1 200px;
   min-width: 0;
@@ -263,6 +265,17 @@ dialog:has(.geo) .modal-head {
   line-height: 20px;
   overflow-wrap: anywhere;
   color: var(--muted);
+}
+/* Use the validation message to reserve space even with a larger minimum
+   font size. Only the active message is visible and announced. */
+.geo-summary [role='status']::before {
+  content: attr(data-measure);
+  visibility: hidden;
+  pointer-events: none;
+}
+.geo-summary [role='status']::before,
+.geo-summary [role='status'] > * {
+  grid-area: 1 / 1;
 }
 .geo-summary strong {
   font-size: 16px;
@@ -311,6 +324,7 @@ dialog:has(.geo) .modal-head {
     font-size: 13px;
   }
   .geo-guide {
+    flex-basis: 100%;
     width: 100%;
     justify-content: space-between;
   }

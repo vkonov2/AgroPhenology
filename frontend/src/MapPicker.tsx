@@ -229,7 +229,7 @@ export function MapPicker({
         />
       </label>
       <div className="geo-summary">
-        <div id={description} role="status" aria-live="polite">
+        <div id={description} role="status" aria-live="polite" data-measure={outside}>
           {pending ? (
             <span>Определяем место…</span>
           ) : error ? (

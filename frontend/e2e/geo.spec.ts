@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, firefox, test, type BrowserContext, type Page } from '@playwright/test'
 import geography from '../../docs/dacha-mvp/fixtures/central-russia.json' with { type: 'json' }
 import { cities, parsePoint, siteForPoint, siteKey, siteTitle } from '../src/geo'
 import { api, button, calculate, change, choose, mobileViewport, observe, place, submit } from './garden'
@@ -8,7 +8,9 @@ const coordinates = (p: Page) => map(p).getByLabel('Координаты', { exa
 const apply = (p: Page) => map(p).getByRole('button', { name: 'Выбрать место', exact: true })
 const exactPoint = /55\.782716|37\.648642/
 
-test.beforeEach(async ({ context, baseURL }) => {
+test.beforeEach(({ context, baseURL }) => localMap(context, baseURL))
+
+async function localMap(context: BrowserContext, baseURL: string | undefined) {
   const target = new URL(baseURL!)
   if (!['localhost', '127.0.0.1'].includes(target.hostname) || !target.port || target.port === '8080')
     throw new Error('Для тестов карты нужен изолированный локальный стенд')
@@ -40,7 +42,7 @@ test.beforeEach(async ({ context, baseURL }) => {
       },
     })
   })
-})
+}
 
 test('Поиск места • точное название, варианты написания и регион', async ({ page }) => {
   await page.goto('/')
@@ -601,6 +603,54 @@ test('Карта • навигация стрелками показывает 
   await page.keyboard.press('Escape')
   await expect(button(page, 'На карте')).toBeFocused()
 })
+
+if (process.env.PW_ENGINE === 'firefox') {
+  test('Карта • подсказки при минимальном шрифте 20 px не сдвигают точку касания', async ({ baseURL }) => {
+    const browser = await firefox.launch({
+      firefoxUserPrefs: { 'font.minimum-size.x-western': 20, 'font.minimum-size.x-cyrillic': 20 },
+    })
+    try {
+      for (const [width, height] of [
+        [370, 810],
+        [650, 810],
+        [320, 658],
+        [768, 900],
+      ]) {
+        const page = await browser.newPage({
+          baseURL,
+          locale: 'ru-RU',
+          reducedMotion: 'reduce',
+          serviceWorkers: 'block',
+        })
+        await localMap(page.context(), baseURL)
+        await page.setViewportSize({ width, height })
+        const partial = width === 768
+        if (partial) await page.route('https://tile.openstreetmap.org/7/77/40.png', (r) => r.abort())
+        await page.goto('/')
+        await button(page, 'На карте').click()
+        const tiles = map(page).locator('.leaflet-container')
+        await expect(tiles.locator('.leaflet-tile-loaded').first()).toBeVisible()
+        await expect(tiles).toHaveAttribute('aria-busy', 'false')
+        await page.evaluate(() => document.fonts.ready)
+        if (partial) await expect(map(page)).toContainText('Карта не загрузилась')
+        if (width === 320) {
+          await coordinates(page).fill('12.5123, 37.624')
+          await coordinates(page).press('Enter')
+          await expect(map(page)).toContainText('вне зоны')
+        }
+        const box = (await tiles.boundingBox())!
+        const x = Math.round(box.x + box.width / 2 + 28)
+        const y = Math.round(box.y + box.height / 2 + (partial ? -72 : 18))
+        await page.mouse.click(x, y)
+        await expectPointerSelection(page, x, y)
+        expect(await tiles.boundingBox()).toEqual(box)
+        await page.close()
+      }
+    } finally {
+      await browser.close()
+    }
+  })
+}
 
 test.describe('Карта на телефоне', () => {
   test.use({ viewport: { width: 360, height: 720 }, isMobile: mobileViewport, hasTouch: true })
