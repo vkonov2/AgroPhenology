@@ -499,6 +499,30 @@
   bottom: 25%;
   left: -8%;
 }
+/* Filled, outlined and dashed leaves encode distinct states. Let the
+   system choose the ink, without losing the fill on a matching season. */
+@media (forced-colors: active) {
+  .app :is(.band-years, .week-leaves) i {
+    forced-color-adjust: none;
+    border-color: ButtonText;
+    opacity: 1;
+  }
+  .app .detailed-calendar .band-years i.yes,
+  .app :is(.band-years, .week-leaves) i.yes {
+    background: ButtonText;
+    border-color: ButtonText;
+    color: ButtonFace;
+  }
+  .app .season-sprig {
+    forced-color-adjust: none;
+    color: CanvasText;
+    --leaf-fill: CanvasText;
+    --leaf-edge: Canvas;
+  }
+  .season-leaf[data-state='hit'] .blade {
+    stroke: CanvasText;
+  }
+}
 .app .detailed-calendar .week .band .end-arrow {
   border-radius: 50%;
   color: inherit;

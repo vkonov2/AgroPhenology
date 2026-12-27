@@ -1063,6 +1063,32 @@ if (process.env.DACHA_HISTORICAL === '1') {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
   })
 
+  if ((process.env.PW_ENGINE ?? 'chromium') === 'chromium') {
+    test('При высокой контрастности заполненные листья отличимы от пустых', async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await start(page)
+      await result(page)
+      for (const colorScheme of ['light', 'dark'] as const) {
+        await page.emulateMedia({ colorScheme, forcedColors: 'active', reducedMotion: 'reduce' })
+        for (const selector of ['.band-years', '.week-leaves']) {
+          const leaves = page.locator(selector + ':has(.yes):has(i:not(.yes))').first()
+          const colors = await leaves.evaluate((row) => {
+            const filled = row.querySelector('.yes')!
+            return {
+              fill: getComputedStyle(filled).backgroundColor,
+              empty: getComputedStyle(row.querySelector('i:not(.yes)')!).backgroundColor,
+              paper: getComputedStyle(row.closest('button')!).backgroundColor,
+              line: getComputedStyle(filled, '::after').backgroundColor,
+            }
+          })
+          expect(colors.fill).not.toBe(colors.empty)
+          expect(colors.fill).not.toBe(colors.paper)
+          if (selector === '.band-years') expect(colors.line).not.toBe(colors.fill)
+        }
+      }
+    })
+  }
+
   test('Границы недели учитывают смену месяца и начало расчёта при фокусе', async ({ page, browserName }) => {
     const log = observe(page)
     const chosen = page.locator('.day[aria-pressed=true]')
