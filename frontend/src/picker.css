@@ -207,8 +207,22 @@ dialog .fields:has(.choose-hint) .go {
   font-weight: 480;
   font-size: 12px;
 }
+.app .botanical.unknown {
+  background: #fff9ec url('/sprout.svg') center / 62% no-repeat;
+}
+/* Пока лист акварелей в пути, под ним виден векторный рисунок той же культуры. */
 .app .botanical.illustrated {
-  background-image: none;
+  position: relative;
+  background: white;
+}
+.app .botanical.illustrated::after {
+  content: '';
+  position: absolute;
+  inset: 3%;
+  border-radius: inherit;
+  background: url('/botanical-orchard.webp') no-repeat;
+  background-position: inherit;
+  background-size: 400% 200%;
 }
 .app .botanical.illustrated svg {
   width: 100%;

@@ -2,15 +2,25 @@ import { useId, useLayoutEffect, useRef, type ReactNode } from 'react'
 
 const cells = ['potato', 'apple', 'cucumber', 'onion', 'strawberry', 'tomato']
 
+const orchard = ['winter_garlic', 'zucchini', 'pumpkin', 'pepper', 'gooseberry', 'currant', 'plum', 'pear']
+
 /** The adjacent text names the crop. The illustrations stay decorative. */
 export function Botanical({ cropId }: { cropId: string }) {
   const cell = cells.indexOf(cropId)
-  if (cell < 0)
+  if (cell < 0) {
+    const index = orchard.indexOf(cropId)
+    if (index < 0) return <span aria-hidden="true" className="botanical unknown" />
     return (
-      <span aria-hidden="true" className="botanical illustrated" data-crop={cropId}>
+      <span
+        aria-hidden="true"
+        className="botanical illustrated"
+        data-crop={cropId}
+        style={{ backgroundPosition: ((index % 4) * 100) / 3 + '% ' + Math.floor(index / 4) * 100 + '%' }}
+      >
         {fruit[cropId as keyof typeof fruit]}
       </span>
     )
+  }
   return (
     <span
       aria-hidden="true"

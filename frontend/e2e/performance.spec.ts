@@ -16,7 +16,7 @@ test('Иллюстрации культур нужны только при вы�
   page,
 }) => {
   const requests: string[] = []
-  await page.route('**/botanical.webp', (route) => {
+  await page.route(/\/botanical(?:-orchard)?\.webp$/, (route) => {
     requests.push(route.request().url())
     return route.abort()
   })
@@ -26,7 +26,9 @@ test('Иллюстрации культур нужны только при вы�
   await crop(page).click()
   const potato = option(page, 'Картофель')
   await expect(potato).toBeVisible()
-  await expect.poll(() => requests.length).toBeGreaterThan(0)
+  await expect.poll(() => requests.some((url) => url.endsWith('/botanical.webp'))).toBe(true)
+  await expect.poll(() => requests.some((url) => url.endsWith('/botanical-orchard.webp'))).toBe(true)
+  await expect(option(page, 'Груша').locator('svg')).toBeVisible()
   await expect(potato.locator('.botanical')).toHaveCSS('background-image', /sprout\.svg/)
   await potato.click()
   await expect(crop(page)).toHaveValue('Картофель')
@@ -53,6 +55,29 @@ test('Рисунки восьми культур независимы, даже 
       }),
     ),
   ).toBe(true)
+})
+
+test('Все восемь акварелей в списке загружаются одним файлом и сохраняют порядок при поиске', async ({
+  page,
+}) => {
+  await page.goto('/')
+  const sheet = page.waitForResponse('**/botanical-orchard.webp')
+  await crop(page).click()
+  expect((await sheet).ok()).toBe(true)
+  const cells = page.locator('.crop-list .illustrated')
+  const positions = () =>
+    cells.evaluateAll((items) => items.map((node) => getComputedStyle(node, '::after').backgroundPosition))
+  const grid = await positions()
+  expect(new Set(grid).size).toBe(8)
+  await crop(page).fill('груш')
+  expect(await positions()).toEqual([grid[7]])
+  await crop(page).press('Enter')
+  await expect(crop(page)).toHaveValue('Груша')
+  expect(
+    await page
+      .locator('.input-wrap > .botanical')
+      .evaluate((node) => getComputedStyle(node, '::after').backgroundPosition),
+  ).toBe(grid[7])
 })
 
 test('Переход по Tab и смена темы после расчёта не запрашивают вечернюю панораму', async ({

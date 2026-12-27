@@ -19,7 +19,14 @@ else:
 
 MEDIA = "backend/app/content/media/"
 CONTRACT = "docs/dacha-mvp/openapi.json"
-ROOT_FILES = {"botanical.webp", "garden-evening.webp", "garden.webp", "sprout.svg", "licenses.txt"}
+ROOT_FILES = {
+    "botanical.webp",
+    "botanical-orchard.webp",
+    "garden-evening.webp",
+    "garden.webp",
+    "sprout.svg",
+    "licenses.txt",
+}
 
 
 def routes(name: str) -> tuple[str, ...]:
