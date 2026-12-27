@@ -90,6 +90,15 @@ function MonthPicker({
   move: (num: number) => void
 }) {
   const [open, show] = useState(false)
+  // Highlight the visible calendar marks only for the lifetime of this dialog.
+  const [spotlight, highlight] = useState<LayerKind>()
+  const [listMatches, showList] = useState(false)
+  const summary = useRef<HTMLDivElement>(null)
+  function close() {
+    show(false)
+    highlight(undefined)
+    showList(false)
+  }
   const tiles = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     if (!open) return
@@ -97,6 +106,16 @@ function MonthPicker({
     active?.focus({ preventScroll: true })
     active?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
   }, [open])
+  useLayoutEffect(() => {
+    if (listMatches && spotlight) summary.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+  }, [spotlight, listMatches])
+  function toggle(kind: LayerKind) {
+    // On short screens the matching tiles may lie above the visible area.
+    const dialog = tiles.current?.closest('dialog')
+    showList(!!dialog && dialog.scrollHeight > dialog.clientHeight + 1)
+    highlight(spotlight === kind ? undefined : kind)
+  }
+  const matches = spotlight ? year.filter((m) => m.kinds.includes(spotlight)).map((m) => m.label) : []
   const keys = groupOrder.filter((kind) => year.some((row) => row.kinds.includes(kind)))
   function arrow(e: KeyboardEvent<HTMLButtonElement>, num: number) {
     if (e.altKey || e.ctrlKey || e.metaKey || !tiles.current) return
@@ -130,10 +149,20 @@ function MonthPicker({
         </button>
       </h2>
       {open && (
-        <Dialog title="Выберите месяц" onClose={() => show(false)}>
-          <div className="month-index">
+        <Dialog title="Выберите месяц" onClose={close}>
+          <div
+            className="month-index"
+            onFocus={({ target }) => {
+              // Firefox may scroll just far enough to reveal the title of the tile.
+              if (!target.matches(':focus-visible')) return
+              requestAnimationFrame(() => {
+                if (document.activeElement === target)
+                  target.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+              })
+            }}
+          >
             <p className="ym-hide-content">{siteLabel} · 2027</p>
-            <div className="month-tiles" ref={tiles}>
+            <div className={'month-tiles ' + (spotlight ?? '')} ref={tiles}>
               {year.map(({ label, num, kinds, weather, risk, incomplete }) => {
                 const description = kinds.map((k) => groups[k].label).join(', ') || 'Нет выбранных меток'
                 return (
@@ -142,10 +171,11 @@ function MonthPicker({
                     key={num}
                     aria-pressed={num === month}
                     data-month={num}
+                    data-match={(spotlight && kinds.includes(spotlight)) || undefined}
                     aria-description={description}
                     onKeyDown={(e) => arrow(e, num)}
                     onClick={() => {
-                      show(false)
+                      close()
                       move(num)
                     }}
                   >
@@ -159,7 +189,11 @@ function MonthPicker({
                       </strong>
                     )}
                     <span className="work-marks" aria-hidden>
-                      {kinds.length ? kinds.map((k) => <i key={k} className={k} />) : '—'}
+                      {kinds.length
+                        ? kinds.map((k) => (
+                            <i key={k} className={k} data-lit={k === spotlight || undefined} />
+                          ))
+                        : '—'}
                     </span>
                     {weather && (
                       <small data-signal={risk || undefined} data-incomplete={incomplete || undefined}>
@@ -172,13 +206,31 @@ function MonthPicker({
               })}
             </div>
             {keys.length ? (
-              <div className="month-guide">
+              <div className="month-guide" role="group" aria-label="Подсветить месяцы по виду работ">
                 {keys.map((k) => (
-                  <span key={k}>
+                  <button
+                    key={k}
+                    type="button"
+                    className={k}
+                    aria-pressed={spotlight === k}
+                    onClick={() => toggle(k)}
+                  >
                     <i className={k} aria-hidden />
                     {groups[k].short}
-                  </span>
+                  </button>
                 ))}
+                <div
+                  ref={summary}
+                  role="status"
+                  aria-atomic="true"
+                  className={listMatches && spotlight ? 'matched-months ' + spotlight : 'sr'}
+                >
+                  {spotlight && (
+                    <>
+                      <b>{groups[spotlight].label}</b> {matches.join(', ')}
+                    </>
+                  )}
+                </div>
               </div>
             ) : (
               <p>Метки скрыты. Их можно включить в календаре.</p>

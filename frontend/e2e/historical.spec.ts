@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, firefox, test, type Page } from '@playwright/test'
 import {
   api,
   button,
@@ -603,6 +603,11 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await expect(page.locator('.reference .guide-lens').first()).toHaveCSS('animation-name', 'none')
     await goMonth(page, 8)
     expect(await running()).toEqual([])
+    await button(page, /Выбрать месяц/).click()
+    await page.locator('.month-guide button.harvest').click()
+    await expect(page.locator('.stamp-cloud').first()).toHaveCSS('animation-name', 'none')
+    await expect(page.locator('.month-tiles [data-match] .stamp-art').first()).toHaveCSS('animation-name', 'none')
+    await expect(page.locator('.month-tiles [data-match] .work-marks').first()).toHaveCSS('animation-name', 'none')
   })
 
   test('Шесть недель и смена ширины не скрывают календарь за панелью', async ({ page }) => {
@@ -2023,6 +2028,133 @@ if (process.env.DACHA_HISTORICAL === '1') {
     expect(log.forPath('forecast')).toHaveLength(1)
     expect(log.events()).not.toContain('week_open')
   })
+  for (const width of [320, 390, 1440]) {
+    test('Подсветка работ за год сохраняет дату, метки и сигналы · ' + width, async ({ page }) => {
+      const log = observe(page)
+      await page.setViewportSize({ width, height: width === 320 ? 568 : 844 })
+      await start(page)
+      await result(page)
+      const chosen = page.locator('.day[aria-pressed=true]')
+      const date = await chosen.getAttribute('data-date')
+      const trigger = button(page, /Выбрать месяц/)
+      await trigger.press('Enter')
+      const match = page.locator('.month-tiles [data-match]')
+      const selected = page.locator('.month-tiles [aria-pressed=true]')
+      const harvest = page.locator('.month-guide button.harvest')
+      const weather = page.locator('.month-tiles small')
+      const statuses = await weather.allTextContents()
+      const expected = await page.locator('.month-tiles button:has(i.harvest) .sr').allTextContents()
+      expect(expected.length).toBeGreaterThan(1)
+      await expect(selected).toBeFocused()
+      await expect(selected.locator('.selected-month')).toHaveCount(1)
+      const active = await selected.getAttribute('data-month')
+      await harvest.press('Space')
+      await expect(harvest).toHaveAttribute('aria-pressed', 'true')
+      await expect(match.locator('.sr')).toHaveText(expected)
+      await expect(match.locator('i.harvest[data-lit]')).toHaveCount(expected.length)
+      await expect(page.locator('.month-guide [role=status]')).toContainText(expected.join(', '))
+      await expect(selected).toHaveAttribute('data-month', active!)
+      await expect(weather).toHaveText(statuses)
+      await harvest.click()
+      await expect(match).toHaveCount(0)
+      await page.locator('.month-guide button.planting').click()
+      await expect(match.first().locator('[data-lit]')).toHaveClass('planting')
+      await page.keyboard.press('Escape')
+      await expect(trigger).toBeFocused()
+      await expect(chosen).toHaveAttribute('data-date', date!)
+      await trigger.click()
+      await expect(selected).toBeFocused()
+      await expect(match).toHaveCount(0)
+      await expect(weather).toHaveText(statuses)
+      await page.keyboard.press('Escape')
+      expect(log.forPath('forecast')).toHaveLength(1)
+      expect(log.events()).not.toContain('week_open')
+    })
+  }
+
+  test('Быстрый переход по году сохраняет фокус и положение выбранного месяца', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await start(page)
+    const rail = page.locator('.year-rail')
+    const months = rail.getByRole('button')
+    await months.nth(6).click()
+    await months.nth(6).press('ArrowRight')
+    await page.keyboard.press('ArrowRight')
+    await expect(months.nth(8)).toBeFocused()
+    await expect(months.nth(8)).toHaveAttribute('aria-pressed', 'true')
+    await expectMonth(page, 9)
+    const aligned = () =>
+      rail.evaluate((el) => {
+        const before = getComputedStyle(el, '::before')
+        const left = el.getBoundingClientRect().left + new DOMMatrix(before.transform).m41
+        return Math.abs(el.querySelector('[aria-pressed=true]')!.getBoundingClientRect().left - left)
+      })
+    await expect.poll(aligned).toBeLessThan(1)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.keyboard.press('ArrowLeft')
+    await expectMonth(page, 8)
+    await expect(months.nth(7)).toBeFocused()
+    expect(await aligned()).toBeLessThan(1)
+  })
+
+  if (process.env.PW_ENGINE === 'firefox') {
+    test('Выбор месяца • полная кнопка в фокусе и ответ под легендой при шрифте 20 px', async ({ baseURL }) => {
+      const browser = await firefox.launch({
+        firefoxUserPrefs: { 'font.minimum-size.x-western': 20, 'font.minimum-size.x-cyrillic': 20 },
+      })
+      try {
+        const page = await browser.newPage({ baseURL, locale: 'ru-RU', reducedMotion: 'reduce' })
+        await start(page)
+        await result(page)
+        const trigger = button(page, /Выбрать месяц/)
+        for (const [width, height] of [
+          [320, 568],
+          [360, 640],
+          [667, 375],
+        ]) {
+          await page.setViewportSize({ width, height })
+          await trigger.press('Enter')
+          const names = page.locator('.month-tiles strong:visible')
+          await expect(names).toHaveCount(12)
+          expect(
+            await names.evaluateAll((items) =>
+              items
+                .filter((el) => el.clientHeight > parseFloat(getComputedStyle(el).lineHeight) * 1.1)
+                .map((el) => el.textContent),
+            ),
+          ).toEqual([])
+          for (const [key, number] of [
+            ['End', 12],
+            ['Home', 1],
+          ] as const) {
+            await page.keyboard.press(key)
+            const tile = page.locator('.month-tiles [data-month="' + number + '"]')
+            await expect(tile).toBeFocused()
+            await expect(tile).toBeInViewport({ ratio: 0.99 })
+            await expect
+              .poll(() =>
+                tile.evaluate((el) => {
+                  const { left, top, bottom, width } = el.getBoundingClientRect()
+                  return [top + 3, bottom - 3].every((y) =>
+                    el.contains(document.elementFromPoint(left + width / 2, y)),
+                  )
+                }),
+              )
+              .toBe(true)
+          }
+          await page.locator('.month-guide button.planting').click()
+          const matches = page.locator('.month-guide [role=status]')
+          await expect(matches).toContainText('Май')
+          await expect(matches).toBeInViewport({ ratio: 0.99 })
+          await page.keyboard.press('Escape')
+          await expect(trigger).toBeFocused()
+        }
+      } finally {
+        await browser.close()
+      }
+    })
+  }
   // An opt-in cross-check against the dates rendered in each of 168 months.
   if (process.env.DACHA_YEAR_MATRIX === '1') {
     test('Год и сетка • 14 культур × 12 месяцев, сохранение выбора и границы расчёта', async ({ page }) => {

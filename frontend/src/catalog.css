@@ -1199,6 +1199,9 @@ aside :is(.period-title, .plan-title h3):focus-visible {
     font-size: 13px;
   }
 }
+dialog:has(.month-index) {
+  width: min(558px, calc(100% - 32px));
+}
 .month-index {
   display: grid;
   gap: 15px;
@@ -1245,7 +1248,7 @@ aside :is(.period-title, .plan-title h3):focus-visible {
 .month-tiles .short-name {
   display: none;
 }
-@container month-tile (width < 4.9em) {
+@container month-tile (width < 7.4ch) {
   .month-tiles strong:has(+ .short-name) {
     display: none;
   }
@@ -1276,7 +1279,7 @@ aside :is(.period-title, .plan-title h3):focus-visible {
 .evening .month-tiles small[data-signal] {
   color: #ffd098;
 }
-.month-index :is(.work-marks, .month-guide, .month-guide span) {
+.month-index :is(.work-marks, .month-guide) {
   display: flex;
   gap: 6px;
   align-items: center;
@@ -1287,11 +1290,84 @@ aside :is(.period-title, .plan-title h3):focus-visible {
   --symbol: 8px;
 }
 .month-index .month-guide {
-  font-size: 14px;
+  font-size: 13px;
   flex-wrap: wrap;
-  gap: 6px 15px;
+  gap: 6px;
+}
+.month-guide button {
+  flex: 1 1 auto;
+  min-height: 34px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  padding: 5px 8px;
+  color: var(--ink);
+  font-weight: 550;
+  gap: 6px;
+}
+@media (min-width: 351px) and (max-width: 548px) {
+  .month-guide:has(button:nth-child(5)) button:nth-child(4) {
+    flex-basis: 30%;
+  }
+}
+.month-guide button[aria-pressed='true'] {
+  border-color: var(--shade);
+  box-shadow: inset 0 0 0 1px var(--shade);
+  background: color-mix(in srgb, var(--shade) 12%, var(--surface));
+}
+.matched-months {
+  flex: 1 0 100%;
+  font-size: 14px;
+  line-height: 1.35;
+  padding: 6px 10px;
+  color: var(--ink);
+  border-left: 3px solid var(--shade);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--shade) 9%, var(--surface));
+  scroll-margin-bottom: 12px;
+}
+.matched-months b {
+  display: block;
+}
+.month-index button {
+  scroll-margin-block: 7px;
+}
+.month-index [data-month][data-match] {
+  --stamp-paper: color-mix(in srgb, var(--shade) 10%, var(--surface));
+  background: var(--stamp-paper);
+}
+.month-index [data-month][data-match]:not([aria-pressed='true']) {
+  --edge: var(--shade);
+}
+.month-tiles [data-match] .work-marks {
+  padding: 2px 6px;
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--shade) 45%, transparent);
+}
+.month-tiles [data-lit] {
+  scale: 1.28;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app:not(.paused) .month-tiles [data-match] .stamp-art {
+    animation: mark-month 390ms var(--spring);
+  }
+  .app:not(.paused) .month-tiles [data-match] .work-marks {
+    animation: stamp-arrive 240ms var(--spring);
+  }
+}
+@keyframes mark-month {
+  from { translate: 0 3px; scale: .88; }
+}
+@media (forced-colors: active) {
+  .month-tiles [data-match] .work-marks, .month-guide button[aria-pressed='true'] {
+    outline: 2px solid Highlight;
+  }
 }
 @media (hover: hover) {
+  .month-guide button:hover {
+    border-color: var(--shade);
+    background-color: color-mix(in srgb, var(--shade) 8%, var(--surface));
+  }
   .month-tiles button:hover {
     border-color: var(--green);
     box-shadow: inset 0 0 0 1px var(--green);
@@ -1318,8 +1394,11 @@ aside :is(.period-title, .plan-title h3):focus-visible {
     font-size: 11.5px;
   }
   .month-index .month-guide {
-    font-size: 13px;
-    gap: 4px 11px;
+    gap: 4px;
+  }
+  .month-guide button {
+    min-height: 31px;
+    padding-inline: 5px;
   }
   .month-index .month-note {
     font-size: 13px;
@@ -1348,7 +1427,7 @@ aside :is(.period-title, .plan-title h3):focus-visible {
     padding-block: 6px;
     z-index: 1;
   }
-  .month-tiles button {
+  .month-index button {
     scroll-margin-block: 65px 6px;
   }
 }
