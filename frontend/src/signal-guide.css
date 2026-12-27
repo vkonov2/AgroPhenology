@@ -113,6 +113,10 @@
     inset 3px 0 #ffbf60,
     0 3px 7px #04182730;
 }
+.detailed-calendar .band:focus-visible {
+  /* Even on a short phone the ring must not cover the date markers above it. */
+  outline-offset: -3px;
+}
 .detailed-calendar .week:has(.band:focus-visible) .day:not([data-outside]) {
   background: color-mix(in srgb, var(--green) 6%, transparent);
 }

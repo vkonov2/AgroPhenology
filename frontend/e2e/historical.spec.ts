@@ -1410,7 +1410,15 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await page.keyboard.press('Escape')
     await expect(day).toBeFocused()
     await expect(day).toBeInViewport({ ratio: 1 })
-    await page.locator('[data-week="2027-07-19"]').press('Space')
+    const band = page.locator('[data-week="2027-07-19"]')
+    await band.focus()
+    // The full focus ring fits inside the button, leaving the date markers clear.
+    const outside = await band.evaluate((el) => {
+      const style = getComputedStyle(el)
+      return parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth)
+    })
+    expect(outside).toBeLessThanOrEqual(0)
+    await band.press('Space')
     await expect(heading).toBeFocused()
     await page.keyboard.press('Escape')
     await expect(page.locator('[data-date="2027-07-19"]')).toBeFocused()
