@@ -3,7 +3,6 @@ import { createPortal, flushSync } from 'react-dom'
 import {
   CalendarDays,
   ArrowRight,
-  Bug,
   ChevronDown,
   ChevronRight,
   Eye,
@@ -32,9 +31,8 @@ import {
 } from './dates'
 import type { Layers } from './session'
 import { Materials } from './Materials'
-import { GuideArt } from './GuideArt'
 import { MonthStamp } from './MonthStamp'
-import { CareArt, FieldEdge, PhaseArt, PlantingArt, SeasonArt } from './SeasonArt'
+import { CareArt, FieldEdge, PhaseArt, PlantingArt, SeasonArt, WatchArt } from './SeasonArt'
 import { useExpandedPanel } from './shared'
 import './care.css'
 import './substance-guide.css'
@@ -289,10 +287,10 @@ function CareHeading({ row }: { row: CalendarLayer }) {
   )
 }
 
-const observationTypes = {
-  pest: { label: 'Вредитель', Icon: Bug },
-  disease: { label: 'Болезнь', Icon: Leaf },
-  disorder: { label: 'Нарушение развития', Icon: Sprout },
+const observationTypes: Record<Issue['type'], string> = {
+  pest: 'Вредитель',
+  disease: 'Болезнь',
+  disorder: 'Нарушение развития',
 }
 
 function PlanLabel({ row, calendar }: { row: CalendarLayer; calendar: Calendar }) {
@@ -310,19 +308,24 @@ function PlanLabel({ row, calendar }: { row: CalendarLayer; calendar: Calendar }
   }
   if (row.kind === 'observation') {
     const issue = calendar.issues.find((item) => item.issue_id === row.issue_id)
-    if (issue && observationTypes[issue.type]) return <WatchHeading row={row} type={issue.type} />
+    if (issue && observationTypes[issue.type])
+      return <WatchHeading row={row} issue={issue} crop={calendar.crop_id} />
   }
   return <PeriodLabel row={row} />
 }
 
-function WatchHeading({ row, type }: { row: CalendarLayer; type: Issue['type'] }) {
-  const { label, Icon } = observationTypes[type]
+function WatchHeading({ row, issue, crop }: { row: CalendarLayer; issue: Issue; crop: string }) {
+  const variant = extraVariant(row)
   return (
     <span className="watch-heading">
-      <span className="watch-type">
-        <Icon size={16} aria-hidden /> {label}
+      <span className="watch-name">
+        <span className="watch-type">{observationTypes[issue.type]}</span>
+        <strong>{row.title}</strong>
+        {variant && <span> · {variant}</span>}
       </span>
-      <PeriodLabel row={row} />
+      <WatchArt issue={issue} crop={crop} />
+      <small className="watch-period">{periodCaption(row)}</small>
+      {row.condition && <small className="watch-condition">{row.condition}</small>}
     </span>
   )
 }
@@ -1057,10 +1060,12 @@ export function ReferencePlan({
                 <h4>{label}</h4>
                 <PlantingChoice rows={entries} />
               </>
+            ) : kind === 'observation' ? (
+              <h4 className="watch-title">{label}</h4>
             ) : (
               <h4>
                 <span className="plan-art" aria-hidden>
-                  {kind === 'observation' ? <GuideArt step={2} /> : <BloomArt />}
+                  <BloomArt />
                 </span>
                 {label}
               </h4>

@@ -1610,9 +1610,6 @@ dialog:has(.month-index) {
     transform-origin: 31px 23px;
     animation: unfurl-leaf 540ms var(--spring) backwards;
   }
-  .app:not(.paused) .plan-art .guide-lens {
-    animation: inspect-leaf 750ms ease-in-out;
-  }
   .app:not(.paused) .month-range > span > span {
     animation: draw-period 460ms cubic-bezier(0.23, 0.8, 0.25, 1) backwards;
     transition: box-shadow 210ms ease-out;
@@ -1787,6 +1784,7 @@ dialog:has(.month-index) {
     align-items: center;
     gap: 2px 6px;
   }
+  .reference .watch-title,
   .reference :is(.phase-header, .reference-planting, .harvest-scene) h4 {
     display: flex;
     align-items: center;
@@ -1794,6 +1792,7 @@ dialog:has(.month-index) {
     font-size: 15px;
     letter-spacing: -0.015em;
   }
+  .watch-title::before,
   :is(.phase-header, .reference-planting, .harvest-scene) h4::before {
     content: '';
     margin-inline: 8px 2px;
@@ -1806,6 +1805,11 @@ dialog:has(.month-index) {
   }
   .phase-header h4::before {
     transform: rotate(45deg);
+  }
+  .watch-title::before {
+    background: transparent;
+    border: 2px solid var(--shade);
+    border-radius: 50%;
   }
   .reference-planting h4::before {
     border-radius: 50%;
@@ -2006,51 +2010,70 @@ dialog:has(.month-index) {
 @media screen {
   .reference-observation .period-list > li:has(.watch-heading) {
     --rose: color-mix(in srgb, var(--watch) 74%, var(--ink));
+    container: watch-entry / inline-size;
     border-radius: 16px;
     background: var(--surface);
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--watch) 18%, transparent);
   }
-  .reference-observation:has(.plan-art) .period-list > li:has(> .watch-heading) {
-    margin-left: 0;
-    padding-left: 0;
-    border-left: none;
-  }
   .reference-observation .period-list :is(li > .watch-heading, .period-jump:has(.watch-heading)) {
-    display: flex;
     padding: 10px 13px;
     border-radius: 16px;
-    background: linear-gradient(130deg, color-mix(in srgb, var(--watch) var(--blend, 6%), transparent), transparent 118%);
+    background:
+      radial-gradient(ellipse at 86% 32%, color-mix(in srgb, var(--watch) 9%, transparent), transparent 55%),
+      linear-gradient(130deg, color-mix(in srgb, var(--watch) var(--blend, 6%), transparent), transparent 118%);
   }
   .reference-observation .period-list li:has(> .material) > :is(.watch-heading, .period-jump) {
     border-radius: 16px 16px 0 0;
   }
-  .reference-observation .period-list li > .watch-heading {
-    flex-direction: column;
-  }
   .watch-heading {
-    display: block;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(55px, 22cqi, 84px);
+    align-items: center;
+    gap: 2px 6px;
+  }
+  .watch-art {
+    grid-area: 1 / 2 / 3;
+    width: 100%;
+    filter: drop-shadow(0 2px 2px #4e322519);
+    pointer-events: none;
   }
   .reference-observation .watch-type {
-    display: flex;
-    gap: 5px;
-    align-items: center;
+    display: block;
     font-size: 13px;
     font-weight: 620;
     color: var(--rose);
     line-height: 1.3;
-    margin-bottom: 4px;
-  }
-  .reference-observation .watch-type svg {
-    color: inherit;
+    margin-bottom: 3px;
   }
   .reference-observation .watch-heading strong {
-    font: 610 17px/1.3 var(--serif);
-    letter-spacing: -0.02em;
+    font: 610 18px/1.28 var(--serif);
+    letter-spacing: -0.03em;
     text-wrap: pretty;
   }
   .reference-observation .watch-heading small {
-    margin-top: 4px;
+    margin: 0;
     text-wrap: pretty;
+  }
+  .watch-heading .watch-period {
+    color: var(--ink);
+    font-weight: 540;
+  }
+  .watch-condition {
+    grid-column: 1 / -1;
+  }
+  .watch-condition::first-letter {
+    text-transform: uppercase;
+  }
+  @container watch-entry (width < 325px) {
+    .period-jump .watch-heading {
+      grid-template-columns: minmax(0, 1fr) 18cqi;
+    }
+    .watch-art {
+      grid-row: 1;
+    }
+    .watch-period {
+      grid-column: 1 / -1;
+    }
   }
   .reference-observation li:has(.watch-heading) .material {
     margin: 0;
@@ -2078,4 +2101,31 @@ dialog:has(.month-index) {
   .reference-observation li:has(.watch-heading) .material > :not(.disclosure, [data-timing]) {
     margin: 9px;
   }
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  .app:not(.paused) .watch-lens {
+    animation: watch-scan 760ms 90ms ease-in-out backwards;
+  }
+  .app:not(.paused) .watch-visitor {
+    animation: watch-arrive 570ms var(--spring) backwards;
+    transform-origin: 48px 45px;
+  }
+  .app:not(.paused) .watch-wing {
+    animation: watch-flutter 360ms 80ms ease-in-out 2;
+  }
+}
+@keyframes watch-scan {
+  from { transform: translate(-13px, 6px) rotate(-6deg); }
+  65% { transform: translate(3px, -2px); }
+}
+@keyframes watch-arrive {
+  from { transform: translate(6px, -6px) rotate(9deg) scale(.8); }
+}
+@keyframes watch-flutter {
+  50% { transform: scaleX(.68) rotate(8deg); }
+}
+@media print, (forced-colors: active) {
+  .watch-art { display: none; }
+  .watch-heading { grid-template-columns: minmax(0, 1fr); }
 }

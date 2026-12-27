@@ -1,5 +1,6 @@
 import { useId } from 'react'
 import { fruit } from './Botanical'
+import type { Issue } from './catalog'
 
 // Decoration is independent of the dates. Nothing in this drawing represents a day or a risk.
 export function FieldEdge({ planting }: { planting: boolean }) {
@@ -525,6 +526,153 @@ export function PlantingArt({ phase, crop }: { phase: string; crop: string }) {
           </>
         )}
       </g>
+    </svg>
+  )
+}
+
+// Decorative index marks, not pictures of symptoms. Unfamiliar entries get
+// the neutral inspection drawing instead of another species or a default fruit.
+const pestMarks: Partial<Record<string, string>> = {
+  codling_moth: 'moth',
+  plum_moth: 'moth',
+  gooseberry_moth: 'moth',
+  onion_fly: 'fly',
+  sawfly: 'fly',
+  pear_psylla: 'fly',
+  weevil: 'weevil',
+  onion_weevil: 'weevil',
+  blossom_weevil: 'weevil',
+  colorado_beetle: 'beetle',
+  mite: 'mite',
+  bud_mite: 'mite',
+  spider_mite: 'mite',
+  aphid: 'aphid',
+  melon_aphid: 'aphid',
+  slugs: 'slug',
+}
+
+function Visitor({ mark }: { mark: string }) {
+  if (mark === 'slug')
+    return (
+      <g transform="translate(48 38) rotate(-12)">
+        <path d="M-21-5l-8-12m17 10 5-12" fill="none" stroke="#67442f" strokeWidth="3" />
+        <path d="M-29-17h.1M-7-19h.1" stroke="#523329" strokeWidth="6" />
+        <path d="M-28 1C-30-10-13-15-6-4Q17-3 32 12Q18 19-17 13Q-26 10-28 1" fill="#9a592e" />
+        <path d="M-27 1Q-24-14-6-3Q11-4 24 8Q0 3-13 6T-27 1" fill="#edac55" />
+        <path d="M-22 8Q-15 14 29 12" fill="none" stroke="#ffd989" strokeWidth="4" />
+        <path d="M-21-3l4-1M-3 1h2m5 1h1" stroke="#ffe087" strokeWidth="2.5" />
+      </g>
+    )
+  if (mark === 'moth' || mark === 'fly')
+    return (
+      <g transform="translate(47 32) rotate(-18)">
+        <path d="M-12-22Q-3-22 0-7Q5-21 12-20" stroke="#654226" strokeWidth="2" fill="none" />
+        <ellipse rx="6" ry="17" fill="#573e32" />
+        <path d="M-4 7h8m-7 5h6" stroke="#f4ba4e" strokeWidth="2" />
+        {[-1, 1].map((side) => (
+          <g key={side} transform={`scale(${side} 1)`}>
+            <g className="watch-wing">
+              {mark === 'moth' ? (
+                <>
+                  <path fill="#8d5135" d="M1-11Q17-19 34-7Q27 12 7 22Q1 13 1-11" />
+                  <path fill="#ecaa4a" d="M2-10Q13-18 31-7L24 0Q15-3 3 12Z" />
+                  <path d="M4 13Q13 1 24 0M9-8l6 1" fill="none" stroke="#fff1bc" strokeWidth="3" />
+                  <path d="M7 17l3-2m4-1 3-3" stroke="#ffce78" strokeWidth="2" />
+                </>
+              ) : (
+                <>
+                  <path d="M3-6C12-17 40 4 25 12Q16 18 3-6" fill="#acf0ee" stroke="#377880" strokeWidth="2" />
+                  <path d="M4-5L26 8M12 0l11-1" stroke="#5794a0" strokeWidth="1.5" />
+                  <ellipse cx="4" cy="-13" rx="4" ry="5" fill="#a24a24" />
+                </>
+              )}
+            </g>
+          </g>
+        ))}
+      </g>
+    )
+  const tiny = mark === 'mite' || mark === 'aphid'
+  const weevil = mark === 'weevil'
+  const shell = { mite: '#db5a31', aphid: '#9ab63d', weevil: '#945539', beetle: '#ffba32' }[mark]
+  return (
+    <g transform={`translate(48 33) rotate(${weevil ? -53 : -28})`}>
+      {[-1, 1].map((side) => (
+        <g key={side} transform={`scale(${side} 1)`} fill="none" stroke="#543829" strokeWidth="2.6">
+          <path d="M8-7l10-6 2-6M11 1l10-1 4-5M9 10l10 4 2 6" />
+          <path d={mark === 'mite' ? 'M4-8l5-12 5-3' : 'M3-14Q4-23 11-24'} />
+        </g>
+      ))}
+      {weevil && <path d="M0-12Q0-25-10-29" stroke="#492e24" strokeWidth="5" fill="none" />}
+      <ellipse cy="-11" rx="9" ry="8" fill="#53382c" />
+      <ellipse cy="3" rx={tiny ? 13 : 15} ry="17" fill={shell} stroke="#67462f" strokeWidth="1.7" />
+      {tiny ? (
+        <path d="M-8 0q1-6 7-7m7 16h.1" fill="none" stroke="#fff1a7" strokeWidth="4" />
+      ) : (
+        <>
+          <path
+            d="M0-10V18M-6-9Q-14 3-6 15M6-9Q14 3 6 15"
+            fill="none"
+            stroke={weevil ? '#582f25' : '#493020'}
+            strokeWidth="3"
+          />
+          <path d="M-8-10q6-5 15 0" stroke="#ffe8ad" strokeWidth="3" fill="none" />
+        </>
+      )}
+    </g>
+  )
+}
+
+export function WatchArt({ issue, crop }: { issue: Issue; crop: string }) {
+  const pest = issue.type === 'pest' && pestMarks[issue.issue_id]
+  const fruitCheck = issue.type === 'disorder' && (crop === 'tomato' || crop === 'pepper')
+  return (
+    <svg
+      className="watch-art"
+      viewBox="0 0 96 76"
+      focusable="false"
+      aria-hidden
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <ellipse cx="49" cy="68" rx="32" ry="3" fill="#634629" opacity=".14" />
+      <g className="watch-leaves">
+        <Blade pose="translate(44 62) rotate(10) scale(1.11 .97)" />
+        <Blade pose="translate(46 64) rotate(-9) scale(-1.07 .91)" />
+      </g>
+      {pest ? (
+        <g className="watch-visitor" data-shape={pest}>
+          <Visitor mark={pest} />
+        </g>
+      ) : (
+        <>
+          {fruitCheck ? (
+            <g transform="translate(39 36) scale(1.46)">
+              <Fruit crop={crop} />
+            </g>
+          ) : (
+            <g transform="translate(39 56) rotate(-17)">
+              <Blade pose="translate(0 0) scale(1.25 1.33)" />
+              <Blade pose="translate(0 0) scale(-.64 1.14)" />
+            </g>
+          )}
+          <g className="watch-lens">
+            <path d="M65 45l16 16" stroke="#754029" strokeWidth="11" />
+            <path d="M67 47l14 14" stroke="#f0a045" strokeWidth="7" />
+            <path d="M70 48l10 10" stroke="#ffdb7c" strokeWidth="2" />
+            <circle
+              cx="53"
+              cy="32"
+              r="20"
+              fill="#bef9fc"
+              fillOpacity=".25"
+              stroke="#124740"
+              strokeWidth="5"
+            />
+            <path d="M36 21a20 20 0 0 1 32-2" stroke="#548579" strokeWidth="3" fill="none" />
+            <path d="M41 29q2-9 10-10m11 23 2-2" stroke="#fffde1" strokeWidth="3.5" fill="none" />
+          </g>
+        </>
+      )}
     </svg>
   )
 }
