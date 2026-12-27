@@ -30,6 +30,7 @@ import {
 } from './dates'
 import type { Layers } from './session'
 import { Materials } from './Materials'
+import { MonthStamp } from './MonthStamp'
 import { FieldEdge, SeasonArt } from './SeasonArt'
 import { canAnimate } from './shared'
 import './care.css'
@@ -236,14 +237,31 @@ function CareDetail({ row }: { row: CalendarLayer }) {
   )
 }
 
+// Only the portion intersecting the displayed month. The full label above the
+// strip keeps the original precision (month, decade, exact date, etc.).
+function MonthRange({ row, month }: { row: CalendarLayer; month: number }) {
+  const length = new Date(2027, month, 0, 12).getDate()
+  const start = monthOf(row.start) < month ? 1 : dayOf(row.start)
+  const end = monthOf(row.end) > month ? length : dayOf(row.end)
+  return (
+    <span className="month-range" data-days={length} aria-hidden>
+      <span style={{ gridTemplateColumns: `repeat(${length}, 1fr)` }}>
+        <span style={{ gridColumn: `${start} / ${end + 1}` }} />
+      </span>
+    </span>
+  )
+}
+
 function PeriodRows({
   rows,
+  month,
   selected,
   calendar,
   sharedIssue,
   jump,
 }: {
   rows: CalendarLayer[]
+  month?: number
   selected?: string
   calendar?: Calendar
   sharedIssue?: string
@@ -262,6 +280,7 @@ function PeriodRows({
             >
               <span>
                 <PeriodLabel row={l} />
+                {month && <MonthRange month={month} row={l} />}
               </span>
               <ArrowUpRight size={17} />
             </button>
@@ -300,11 +319,13 @@ function useExpandedPanel(open: boolean, selection = '') {
 }
 
 function Care({
+  month,
   rows,
   calendar,
   selected,
   jump,
 }: {
+  month: number
   rows: CalendarLayer[]
   calendar: Calendar
   selected?: string
@@ -338,7 +359,7 @@ function Care({
                 : 'Сроки примерные. Ориентируйтесь на состояние растений.'}
             </p>
           )}
-          <PeriodRows rows={rows} jump={jump} selected={detailed ? selected : undefined} />
+          <PeriodRows month={month} rows={rows} jump={jump} selected={detailed ? selected : undefined} />
         </>
       )}
     </div>
@@ -699,7 +720,7 @@ export function ReferencePlan({
     <section className="card reference" key={dayOnly ? date : month} aria-label="Справочный календарь">
       <div className="plan-title">
         <h3 tabIndex={-1} aria-description={showMonth ? 'Escape — вернуться к дате' : undefined}>
-          <CalendarDays size={20} />
+          {dayOnly ? <CalendarDays size={20} /> : <MonthStamp month={month} inPlan />}
           {dayOnly
             ? dateInTitle
               ? 'Что в этот день'
@@ -737,6 +758,7 @@ export function ReferencePlan({
         if (kind === 'care')
           return (
             <Care
+              month={month}
               key={kind}
               calendar={calendar}
               rows={entries}
@@ -753,6 +775,7 @@ export function ReferencePlan({
             </h4>
             {kind === 'planting' && <PlantingChoice rows={entries} />}
             <PeriodRows
+              month={month}
               calendar={calendar}
               sharedIssue={skipIssue}
               jump={jump}

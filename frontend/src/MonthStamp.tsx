@@ -132,11 +132,11 @@ function Illustration({ month }: { month: number }) {
   }
 }
 
-export function MonthStamp({ month }: { month: number }) {
+export function MonthStamp({ month, inPlan = false }: { month: number; inPlan?: boolean }) {
   const id = useId()
   return (
     <svg
-      className="month-stamp"
+      className={inPlan ? 'plan-stamp' : 'month-stamp'}
       viewBox="0 0 52 42"
       aria-hidden
       focusable="false"

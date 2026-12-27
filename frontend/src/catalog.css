@@ -391,33 +391,43 @@
 .detailed-calendar .layer-list .layer input:not(:checked) + span {
   border-style: dashed;
 }
-:is(.detailed-calendar, .month-index) {
+:is(.detailed-calendar, .month-index, .reference) {
   --plant: #33854d;
   --grow: #7657aa;
   --pick: #b16b04;
   --care: #186a9d;
   --watch: #b93857;
 }
-.evening :is(.detailed-calendar, .month-index) {
+.evening :is(.detailed-calendar, .month-index, .reference) {
   --plant: #98d795;
   --grow: #d4adff;
   --pick: #ffce6f;
   --care: #7fc8ff;
   --watch: #ff97ad;
 }
-:is(.detailed-calendar, .month-index) .planting {
+:is(.detailed-calendar, .month-index) .planting,
+.day-label[data-preview='planting'],
+.reference .reference-planting {
   --shade: var(--plant);
 }
-:is(.detailed-calendar, .month-index) .development {
+:is(.detailed-calendar, .month-index) .development,
+.day-label[data-preview='development'],
+.reference .reference-development {
   --shade: var(--grow);
 }
-:is(.detailed-calendar, .month-index) .harvest {
+:is(.detailed-calendar, .month-index) .harvest,
+.day-label[data-preview='harvest'],
+.reference .reference-harvest {
   --shade: var(--pick);
 }
-:is(.detailed-calendar, .month-index) .care {
+:is(.detailed-calendar, .month-index) .care,
+.day-label[data-preview='care'],
+.reference .care-info {
   --shade: var(--care);
 }
-:is(.detailed-calendar, .month-index) .observation {
+:is(.detailed-calendar, .month-index) .observation,
+.day-label[data-preview='observation'],
+.reference .reference-observation {
   --shade: var(--watch);
 }
 .layer-list .layer input:checked + span svg:first-child {
@@ -430,6 +440,13 @@
   height: 30px;
   width: 33px;
   border-radius: 10px;
+}
+.detailed-calendar .day[aria-pressed='false'] .day-label[data-preview] {
+  background: color-mix(in srgb, var(--shade) 14%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--shade) 50%, transparent);
+}
+.detailed-calendar .day[aria-pressed='true'] .day-label[data-preview] {
+  box-shadow: inset 0 0 0 2px var(--shade);
 }
 .date-markers {
   position: absolute;
@@ -624,10 +641,7 @@
   }
 }
 
-.period-list li[data-selected] {
-  border-left: 3px solid var(--green);
-  padding-left: 9px;
-}
+
 .layer-list input:not(:checked) + span i {
   opacity: 0.42;
 }
@@ -1360,5 +1374,93 @@ aside :is(.period-title, .plan-title h3):focus-visible {
   }
   .month-index {
     gap: 8px;
+  }
+}
+
+/* Carry the calendar's five colours into the plan. Dates stay readable
+   even when this visual guide is removed (print, high contrast). */
+.reference .plan-title h3:has(.plan-stamp) {
+  font: 590 19px/1.26 var(--serif);
+  letter-spacing: -0.035em;
+}
+.plan-stamp {
+  width: 35px;
+  height: 29px;
+  flex: none;
+  filter: drop-shadow(0 2px 2px #6648191c);
+}
+.reference :is(.reference-group > h4, .care-info > button) > svg:first-child {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 5px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--shade) 10%, transparent);
+  color: var(--shade);
+}
+.reference .care-info > button {
+  color: var(--forest);
+}
+.reference .period-list .period-jump {
+  --blend: 6%;
+  background: color-mix(in srgb, var(--shade) var(--blend), var(--surface));
+}
+.reference .period-list .period-jump > svg {
+  color: var(--shade);
+}
+.reference li[data-selected] .period-jump {
+  box-shadow: inset 3px 0 var(--shade);
+}
+.month-range {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-top: 4px;
+  font: 520 11px/1.1 'Onest Variable', sans-serif;
+  color: var(--muted);
+}
+.month-range::before {
+  content: '1';
+}
+.month-range::after {
+  content: attr(data-days);
+}
+.month-range > span {
+  display: grid;
+  flex: 1;
+  background: color-mix(in srgb, var(--shade) 14%, transparent);
+  border-radius: 4px;
+}
+.month-range > span > span {
+  height: 5px;
+  background: var(--shade);
+  border-radius: inherit;
+  transform-origin: left;
+}
+.reference .period-list .period-jump:focus-visible {
+  --blend: 12%;
+}
+@media (hover: hover) {
+  .reference .period-list .period-jump:hover {
+    --blend: 12%;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app:not(.paused) .month-range > span > span {
+    animation: draw-period 460ms cubic-bezier(0.23, 0.8, 0.25, 1) backwards;
+  }
+  .app:not(.paused) .reference .period-jump {
+    transition: background-color 180ms ease;
+  }
+  .app:not(.paused) .plan-stamp .stamp-art {
+    animation: stamp-arrive 380ms var(--spring) backwards;
+  }
+}
+@keyframes draw-period {
+  from { transform: scaleX(0); }
+}
+@media print, (forced-colors: active) {
+  .month-range {
+    display: none;
   }
 }

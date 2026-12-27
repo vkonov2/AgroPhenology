@@ -16,7 +16,7 @@ import {
   Layers3,
 } from 'lucide-react'
 import type { Week, Period } from './api'
-import type { CalendarLayer } from './catalog'
+import type { CalendarLayer, LayerKind } from './catalog'
 import { dayMarkerLabel, groups, groupOrder } from './Reference'
 import type { Layers } from './session'
 import { DemoBadge, canAnimate, Dialog, openDialogFrom } from './shared'
@@ -329,6 +329,7 @@ export function Grid({
 }: Props) {
   const month = monthOf(date)
   const [showLayers, expand] = useState(false)
+  const [preview, previewLayer] = useState<LayerKind>()
   const previousMonth = useRef(month)
   const dates = useRef<HTMLDivElement>(null)
   const touch = useRef<{ x: number; y: number } | null>(null)
@@ -553,8 +554,23 @@ export function Grid({
             {groupOrder.map((k) => {
               const { label } = groups[k]
               return (
-                <label key={k} className={'layer ' + k}>
-                  <input type="checkbox" checked={layers[k]} onChange={() => setLayer(k)} />
+                <label
+                  key={k}
+                  className={'layer ' + k}
+                  onPointerEnter={(event) => {
+                    if (event.pointerType === 'mouse') previewLayer(k)
+                  }}
+                  onPointerLeave={() => previewLayer(undefined)}
+                >
+                  <input
+                    type="checkbox"
+                    checked={layers[k]}
+                    onChange={() => setLayer(k)}
+                    onFocus={(event) => {
+                      if (event.currentTarget.matches(':focus-visible')) previewLayer(k)
+                    }}
+                    onBlur={() => previewLayer(undefined)}
+                  />
                   <span>
                     <i aria-hidden className={k} />
                     {label}
@@ -727,7 +743,10 @@ export function Grid({
                             ))}
                         </span>
                       )}
-                      <span className="day-label">
+                      <span
+                        className="day-label"
+                        data-preview={preview && referenceDay.some((row) => row.kind === preview) ? preview : undefined}
+                      >
                         <span>{dayOf(day)}</span>
                       </span>
                     </button>
