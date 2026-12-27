@@ -377,8 +377,8 @@
   line-height: 1.43;
 }
 .inspection-hint b {
-  display: inline-block;
-  max-width: 100%;
+  /* Inline emphasis keeps the following punctuation on the same line. */
+  display: inline;
   font-weight: 680;
   background: linear-gradient(transparent 62%, var(--highlight) 62% 94%, transparent 94%);
   box-decoration-break: clone;
