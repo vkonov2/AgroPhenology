@@ -357,12 +357,12 @@
     animation-name: inspect-slide;
   }
   @keyframes inspect-lens {
-    from { transform: translate(14px, 10px); opacity: 0; }
+    from { transform: translate(-10px, 8px); opacity: 0; }
     40% { opacity: 1; }
   }
   /* The specimen stays registered with the plant as the lens slides. */
   @keyframes inspect-slide {
-    from { transform: translate(-14px, -10px); }
+    from { transform: translate(10px, -8px); }
   }
 }
 @keyframes inspect-breeze {
