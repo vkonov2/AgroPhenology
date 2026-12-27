@@ -30,6 +30,7 @@ import { DemoBadge, canAnimate, Dialog, openDialogFrom } from './shared'
 import {
   covers,
   dayOf,
+  weekdayOf,
   levelText,
   monthOf,
   months,
@@ -345,6 +346,7 @@ export function Grid({
 }: Props) {
   const month = monthOf(date)
   const [showLayers, expand] = useState(false)
+  const weekday = weekdayOf(date)
   const [pointedLayer, pointAt] = useState<LayerKind>()
   const [focusedLayer, focusOn] = useState<LayerKind>()
   const preview = pointedLayer ?? focusedLayer
@@ -675,9 +677,11 @@ export function Grid({
       {historical && !floweringOnly && layers.risk && hasWeeks && (
         <p className="weather-key">Сигналы по погоде прошлых сезонов</p>
       )}
-      <div className="weekdays" aria-hidden>
-        {['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map((d) => (
-          <span key={d}>{d}</span>
+      <div className="weekdays" aria-hidden style={{ '--weekday': weekday } as CSSProperties}>
+        {['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map((d, j) => (
+          <span key={d} data-current={weekday === j || undefined}>
+            {d}
+          </span>
         ))}
       </div>
       <div
@@ -733,6 +737,7 @@ export function Grid({
                       key={day}
                       type="button"
                       className="day"
+                      style={{ '--column': j } as CSSProperties}
                       data-date={day}
                       data-outside={outside || undefined}
                       aria-label={names.join(', ')}
@@ -779,6 +784,13 @@ export function Grid({
                         }
                       >
                         <span>{dayOf(day)}</span>
+                        {historical && date === day && (
+                          <svg className="date-sprout" aria-hidden focusable="false" viewBox="0 0 24 20">
+                            <path d="M10 17Q-1 16 2 4Q13 5 10 17Z" fill="#9bcf50" />
+                            <path d="M10 17Q9 2 23 2Q23 15 10 17Z" fill="#55a65b" />
+                            <path d="M10 17Q9 2 23 2Z" fill="#c1df63" stroke="none" />
+                          </svg>
+                        )}
                       </span>
                     </button>
                   )

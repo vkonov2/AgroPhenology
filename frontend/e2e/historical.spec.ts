@@ -265,6 +265,28 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await expect(dates).toHaveAttribute('data-turn', 'previous')
   })
 
+  test('Отметка дня недели следует за выбором даже при смене месяца и без анимации', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await start(page)
+    const day = page.locator('.day[aria-pressed=true]')
+    const weekday = page.locator('.weekdays [data-current]')
+    const bud = day.locator('.date-sprout')
+    await expect(weekday).toHaveText('Сб')
+    await expect(bud).toHaveAttribute('aria-hidden', 'true')
+    await expect(bud).toHaveCSS('animation-name', 'date-bud')
+    await day.press('ArrowLeft')
+    await expect(day).toHaveAttribute('data-date', '2027-04-30')
+    await expect(weekday).toHaveText('Пт')
+    await expect(day).toBeFocused()
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await day.press('ArrowRight')
+    await day.press('ArrowRight')
+    await expect(day).toHaveAttribute('data-date', '2027-05-02')
+    await expect(weekday).toHaveText('Вс')
+    await expect(bud).toHaveCSS('animation-name', 'none')
+    await expect(page.locator('.date-sprout')).toHaveCount(1)
+  })
+
   test('Индикатор на форме следует только за подтверждёнными полями', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/')
