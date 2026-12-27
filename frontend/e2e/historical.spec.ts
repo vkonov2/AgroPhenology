@@ -1110,6 +1110,10 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await june.press(tab)
     await expect(july).toBeFocused()
     await expect(matches).toHaveCount(4)
+    // Scrolling can put another row under a stationary mouse after Tab.
+    await crossing.dispatchEvent('pointerover', { pointerType: 'mouse' })
+    await expect(crossing).not.toHaveAttribute('data-match')
+    await expect(matches).toHaveCount(4)
     await page.mouse.move(0, 0)
     await following.press('Shift+' + tab)
     await expect(crossing).toBeFocused()

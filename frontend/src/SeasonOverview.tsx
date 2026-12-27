@@ -134,6 +134,7 @@ type Preview = { month: number; monday?: string }
 function useSeasonPreview() {
   const [pointer, point] = useState<Preview>()
   const [keyboard, focus] = useState<Preview>()
+  const lastMouse = useRef<{ x: number; y: number } | null>(null)
   const active = pointer ?? keyboard
   function clear() {
     point(undefined)
@@ -141,13 +142,21 @@ function useSeasonPreview() {
   }
   function bind(target: Preview) {
     return {
-      onPointerEnter(event: PointerEvent<HTMLButtonElement>) {
-        if (event.pointerType === 'mouse') point(target)
-      },
       onPointerMove(event: PointerEvent<HTMLButtonElement>) {
-        if (event.pointerType === 'mouse' && !pointer) point(target)
+        // Scrolling a focused row into view can send pointerenter, and even a
+        // synthetic move at the old coordinates. Neither is mouse navigation.
+        if (event.pointerType !== 'mouse') return
+        const { clientX: x, clientY: y } = event
+        if (keyboard && lastMouse.current?.x === x && lastMouse.current.y === y) return
+        lastMouse.current = { x, y }
+        if (pointer?.month !== target.month || pointer.monday !== target.monday) point(target)
       },
-      onPointerLeave: () => point(undefined),
+      onPointerLeave(event: PointerEvent<HTMLButtonElement>) {
+        if (event.clientX !== lastMouse.current?.x || event.clientY !== lastMouse.current.y) {
+          lastMouse.current = null
+        }
+        point(undefined)
+      },
       onFocus(event: FocusEvent<HTMLButtonElement>) {
         if (event.currentTarget.matches(':focus-visible')) {
           point(undefined)
