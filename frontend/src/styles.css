@@ -4575,7 +4575,7 @@ input::placeholder {
 .season-chart {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  background: var(--tile);
+  background: linear-gradient(180deg, var(--tile), color-mix(in srgb, var(--tile) 74%, var(--line)));
   padding: 4px;
   border-radius: 15px;
   gap: 2px;
@@ -4611,7 +4611,7 @@ input::placeholder {
   align-items: end;
   width: 100%;
   max-width: 74px;
-  height: 26px;
+  height: 36px;
   gap: clamp(2px, 0.21vw, 4px);
 }
 .season-marks i {
@@ -4642,8 +4642,11 @@ input::placeholder {
   border: 1px solid var(--hatch);
   height: 100%;
 }
+.season-marks i:is([data-mark='frequent'], [data-mark='recurring'], [data-mark='rare']) {
+  background-image: linear-gradient(180deg, #ffdb704d, transparent 90%);
+}
 .season-marks i[data-selected] {
-  outline: 2px solid var(--forest);
+  outline: 2px solid var(--ink);
   outline-offset: 1px;
 }
 @keyframes unfurl {
@@ -4653,22 +4656,46 @@ input::placeholder {
   }
 }
 .season-key {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 5px 18px;
-  font-size: 13px;
-  margin-top: 12px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 8px;
   color: var(--muted);
+  font-size: 13px;
+}
+.season-key:has(> span:nth-child(4)) {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 .season-key span {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 0.32em;
+  gap: 5px;
+  padding: 6px 5px;
+  border-radius: 11px;
+  line-height: 1.24;
+  justify-content: center;
+  background: color-mix(in srgb, var(--line) 32%, var(--surface));
+}
+.season-key span:first-child {
+  background: color-mix(in srgb, var(--signal) 12%, var(--surface));
+}
+.season-key span i {
+  flex: none;
 }
 .season-key b {
   color: var(--forest);
-  font-weight: 650;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 17px;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.season-key span:first-child b {
+  color: #8c510d;
+}
+.evening .season-key span:first-child b {
+  color: #ffd385;
 }
 .season-key span i[data-mark] {
   display: inline-block;
@@ -4764,16 +4791,23 @@ input::placeholder {
     gap: 10px;
   }
 }
+@media (max-width: 660px) {
+  .season-key:has(> span:nth-child(4)) {
+    grid-template-columns: 1fr 1fr;
+  }
+  .season-key span {
+    flex-direction: column;
+    gap: 2px;
+    text-align: center;
+  }
+  .season-key:has(> span:nth-child(4)) span {
+    flex-direction: row;
+    gap: 5px;
+  }
+}
 @media (max-width: 540px) {
   .season-key {
     font-size: 12px;
-    justify-content: space-between;
-    gap: 5px;
-  }
-  .season-key:has(> span:nth-child(4)) {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 6px;
   }
   .season-key span i[data-mark] {
     width: 7px;

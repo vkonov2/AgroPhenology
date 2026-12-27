@@ -490,9 +490,17 @@ function WeekSummary({ w, overview, children }: { w: Week; overview: ReactNode; 
           <p className="missing">Сезонов с данными — {w.valid} из 5. Для оценки нужны хотя бы три.</p>
         ) : (
           <h3 className="count">
-            {w.hits
-              ? `В эту неделю условия повторялись в ${w.hits}\u00a0из\u00a0${w.valid} прошлых сезонов`
-              : `Таких условий не было ни в одном из ${w.valid} прошлых сезонов`}
+            {w.hits ? (
+              <>
+                <span>В эту неделю условия для болезни возникали в</span>{' '}
+                <strong>
+                  {w.hits} <small>из</small> {w.valid}
+                </strong>{' '}
+                прошлых сезонов
+              </>
+            ) : (
+              `Таких условий не было ни в одном из ${w.valid} прошлых сезонов`
+            )}
           </h3>
         )}
         <SeasonSprig w={w} />

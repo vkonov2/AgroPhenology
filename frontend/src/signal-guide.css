@@ -6,7 +6,39 @@
   align-items: center;
 }
 .week-summary .week-evidence .count {
-  font-size: clamp(18px, 6.25cqi, 22px);
+  color: var(--ink);
+  font-size: clamp(14px, 4.65cqi, 17px);
+  font-weight: 530;
+  letter-spacing: -0.01em;
+  line-height: 1.32;
+}
+.week-summary .count span {
+  display: block;
+  text-wrap: balance;
+}
+.week-summary .count strong {
+  display: block;
+  font:
+    730 clamp(32px, 11cqi, 40px)/1.1 'Onest Variable',
+    sans-serif;
+  letter-spacing: -0.04em;
+  margin: 1px 0 3px;
+  color: #8c510d;
+}
+.week-summary .count strong small {
+  font-size: 0.62em;
+  font-weight: 580;
+  letter-spacing: -0.02em;
+}
+.evening .week-summary .count strong {
+  color: #ffd385;
+}
+.week-evidence:has(.count strong) .season-sprig {
+  width: 120%;
+  justify-self: end;
+  align-self: end;
+  margin-bottom: 16px;
+  filter: drop-shadow(0 3px 4px #a95f1020);
 }
 .season-sprig {
   --leaf-edge: #a45b0e;

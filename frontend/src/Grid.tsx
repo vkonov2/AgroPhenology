@@ -1,4 +1,11 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react'
 import { SeasonLandscape } from './SeasonLandscape'
 import { MonthStamp } from './MonthStamp'
 import {
@@ -255,21 +262,33 @@ export function SeasonOverview({
       </div>
       <div className="season-key">
         <span>
-          <i data-mark="frequent" />
-          <b>{hits}</b> с сигналом
+          <b>
+            <i data-mark="frequent" />
+            {hits}
+          </b>{' '}
+          с сигналом
         </span>
         <span>
-          <i data-mark="none" />
-          <b>{none}</b> без сигнала
+          <b>
+            <i data-mark="none" />
+            {none}
+          </b>{' '}
+          без сигнала
         </span>
         <span>
-          <i data-mark="insufficient" />
-          <b>{missing}</b> без оценки
+          <b>
+            <i data-mark="insufficient" />
+            {missing}
+          </b>{' '}
+          без оценки
         </span>
         {outside > 0 && (
           <span>
-            <i data-mark="outside" />
-            <b>{outside}</b> вне расчёта
+            <b>
+              <i data-mark="outside" />
+              {outside}
+            </b>{' '}
+            вне расчёта
           </span>
         )}
       </div>
@@ -745,7 +764,9 @@ export function Grid({
                       )}
                       <span
                         className="day-label"
-                        data-preview={preview && referenceDay.some((row) => row.kind === preview) ? preview : undefined}
+                        data-preview={
+                          preview && referenceDay.some((row) => row.kind === preview) ? preview : undefined
+                        }
                       >
                         <span>{dayOf(day)}</span>
                       </span>
