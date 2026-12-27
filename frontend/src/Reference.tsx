@@ -29,6 +29,7 @@ import {
 } from './dates'
 import type { Layers } from './session'
 import { Materials } from './Materials'
+import { GuideArt } from './GuideArt'
 import { MonthStamp } from './MonthStamp'
 import { FieldEdge, SeasonArt } from './SeasonArt'
 import { useExpandedPanel } from './shared'
@@ -740,6 +741,35 @@ function WorkLink({
   )
 }
 
+function PlanArt({ kind, crop }: { kind: Exclude<LayerKind, 'care'>; crop: string }) {
+  if (kind === 'observation') return <GuideArt step={2} />
+  if (kind !== 'development') return <SeasonArt planting={kind === 'planting'} crop={crop} />
+  return (
+    <svg viewBox="0 0 64 64" aria-hidden focusable="false" strokeLinecap="round">
+      <path d="M32 59Q37 44 31 25" stroke="#387451" strokeWidth="3" fill="none" />
+      <path d="M33 59Q8 62 4 38Q28 37 33 59" fill="#579342" />
+      <path d="M4 38Q28 37 33 59Z" fill="#a2c94b" />
+      <path d="M34 53Q33 34 60 33Q55 52 34 53" fill="#33794d" />
+      <path d="M34 53Q33 34 60 33Z" fill="#76b157" />
+      <g className="plan-bloom">
+        {[0, 72, 144, 216, 288].map((angle) => (
+          <path
+            key={angle}
+            d="M31 24Q11 2 31 2Q51 2 31 24"
+            transform={`rotate(${angle} 31 23)`}
+            fill="#cca5ec"
+            stroke="#8655ac"
+            strokeWidth="1.5"
+          />
+        ))}
+        <circle cx="31" cy="23" r="8" fill="#e69a29" />
+        <circle cx="30" cy="22" r="6" fill="#ffd867" />
+        <path d="M27 21h1m4-2h1m-2 6h1" stroke="#fff9cd" strokeWidth="2" />
+      </g>
+    </svg>
+  )
+}
+
 export function ReferencePlan({
   calendar,
   date,
@@ -826,11 +856,13 @@ export function ReferencePlan({
               selected={dayOnly ? undefined : date}
             />
           )
-        const { Icon, label } = groups[kind]
+        const { label } = groups[kind]
         return (
           <div key={kind} className={'reference-group reference-' + kind}>
             <h4>
-              <Icon size={16} />
+              <span className="plan-art" aria-hidden>
+                <PlanArt kind={kind} crop={calendar.crop_id} />
+              </span>
               {label}
             </h4>
             {kind === 'planting' && <PlantingChoice rows={entries} />}

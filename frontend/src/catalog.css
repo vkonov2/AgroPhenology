@@ -1386,7 +1386,7 @@ aside :is(.period-title, .plan-title h3):focus-visible {
   flex: none;
   filter: drop-shadow(0 2px 2px #6648191c);
 }
-.reference :is(.reference-group > h4, .care-info > button) > svg:first-child {
+.reference .care-info > button > svg:first-child {
   flex: none;
   width: 28px;
   height: 28px;
@@ -1398,12 +1398,47 @@ aside :is(.period-title, .plan-title h3):focus-visible {
 .reference .care-info > button {
   color: var(--forest);
 }
+@media screen {
+  .reference-group > h4:has(.plan-art) {
+    font-size: 15px;
+    letter-spacing: -0.015em;
+  }
+  .plan-art {
+    display: grid;
+    place-content: center;
+    flex: none;
+    width: 36px;
+    height: 36px;
+    margin-block: -3px;
+    overflow: hidden;
+    border-radius: 12px;
+    background: linear-gradient(140deg, color-mix(in srgb, var(--shade) 11%, transparent), transparent);
+  }
+  .plan-art svg {
+    width: 33px;
+  }
+  .plan-art .season-art {
+    width: 54px;
+    height: 29px;
+  }
+  /* Day entries are notes. Only the month plan has a jump arrow and a time scale. */
+  .reference-group:has(.plan-art) .period-list > li:not(:has(.period-jump)) {
+    padding-left: 11px;
+    border-left: 3px solid color-mix(in srgb, var(--shade) 54%, transparent);
+    margin-left: 5px;
+  }
+}
 .reference .period-list .period-jump {
   --blend: 6%;
   background: color-mix(in srgb, var(--shade) var(--blend), var(--surface));
 }
 .reference .period-list .period-jump > svg {
   color: var(--shade);
+  border-radius: 50%;
+  padding: 3px;
+  width: 23px;
+  height: 23px;
+  background: color-mix(in srgb, var(--shade) 8%, transparent);
 }
 .reference li[data-selected] .period-jump {
   box-shadow: inset 3px 0 var(--shade);
@@ -1433,18 +1468,32 @@ aside :is(.period-title, .plan-title h3):focus-visible {
   background: var(--shade);
   border-radius: inherit;
   transform-origin: left;
+  box-shadow: 0 0 0 var(--bar-halo, 0) color-mix(in srgb, var(--shade) 14%, transparent);
 }
 .reference .period-list .period-jump:focus-visible {
   --blend: 12%;
+  --bar-halo: 3px;
 }
 @media (hover: hover) {
   .reference .period-list .period-jump:hover {
     --blend: 12%;
+    --bar-halo: 3px;
   }
 }
 @media (prefers-reduced-motion: no-preference) {
+  .app:not(.paused) .plan-art .plan-bloom {
+    transform-origin: 31px 23px;
+    animation: unfurl-leaf 540ms var(--spring) backwards;
+  }
+  .app:not(.paused) .plan-art .guide-lens {
+    animation: inspect-leaf 750ms ease-in-out;
+  }
   .app:not(.paused) .month-range > span > span {
     animation: draw-period 460ms cubic-bezier(0.23, 0.8, 0.25, 1) backwards;
+    transition: box-shadow 210ms ease-out;
+  }
+  .app:not(.paused) .reference .period-list .period-jump > svg {
+    transition: transform 230ms var(--spring);
   }
   .app:not(.paused) .reference .period-jump {
     transition: background-color 180ms ease;
@@ -1457,6 +1506,7 @@ aside :is(.period-title, .plan-title h3):focus-visible {
   from { transform: scaleX(0); }
 }
 @media print, (forced-colors: active) {
+  .plan-art,
   .month-range {
     display: none;
   }
