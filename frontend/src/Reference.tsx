@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react'
+import { useId, useLayoutEffect, useState } from 'react'
 import { createPortal, flushSync } from 'react-dom'
 import {
   CalendarDays,
@@ -31,7 +31,7 @@ import type { Layers } from './session'
 import { Materials } from './Materials'
 import { MonthStamp } from './MonthStamp'
 import { FieldEdge, SeasonArt } from './SeasonArt'
-import { canAnimate } from './shared'
+import { useExpandedPanel } from './shared'
 import './care.css'
 import './substance-guide.css'
 
@@ -319,27 +319,6 @@ function PeriodRows({
       ))}
     </ul>
   )
-}
-
-function useExpandedPanel(open: boolean, selection = '') {
-  const section = useRef<HTMLDivElement>(null)
-  useLayoutEffect(() => {
-    const panel = section.current
-    if (!open || !panel) return
-    const container = panel.closest('dialog, aside')
-    const bottom = Math.min(innerHeight, container?.getBoundingClientRect().bottom ?? innerHeight)
-    if (panel.getBoundingClientRect().bottom <= bottom) return
-    // The pinned sheet title can wrap. Keep the toggle below it on short screens.
-    const header = container?.querySelector<HTMLElement>('.modal-head')
-    panel.style.scrollMarginTop =
-      header && getComputedStyle(header).position === 'sticky' ? header.offsetHeight + 'px' : ''
-    panel.scrollIntoView({
-      block: 'nearest',
-      inline: 'nearest',
-      behavior: canAnimate() ? 'smooth' : 'instant',
-    })
-  }, [open, selection])
-  return section
 }
 
 function Care({

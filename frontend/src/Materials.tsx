@@ -4,7 +4,7 @@ import { api, calendarFields, errorCode, type Calendar, type Forecast } from './
 import { impression, track, type Material } from './analytics'
 import type { Availability, Issue, IssueDetails, Product, ReviewedAdvice } from './catalog'
 import { useExposure } from './visibility'
-import { Busy, Failure } from './shared'
+import { Busy, Failure, useExpandedPanel } from './shared'
 
 const why: Record<Availability['reason'], string> = {
   available: '',
@@ -185,6 +185,7 @@ export function Materials({ calendar, issue, availability, forecast, mark }: Pro
       ? { ...fields, issue_id, forecast_id: forecast.forecast_id, context: 'historical', week_start }
       : { ...fields, issue_id, context: 'reference' }
   const [info, setInfo] = useState<IssueDetails>()
+  const panel = useExpandedPanel(!!info)
   const [advice, setAdvice] = useState<ReviewedAdvice>()
   const [pending, wait] = useState<'info' | 'advice'>()
   const [failed, fail] = useState<'info' | 'advice'>()
@@ -258,7 +259,7 @@ export function Materials({ calendar, issue, availability, forecast, mark }: Pro
     }
   }
   return (
-    <div className="material">
+    <div className="material" ref={panel}>
       {can_open_issue && (
         <button
           className="disclosure"

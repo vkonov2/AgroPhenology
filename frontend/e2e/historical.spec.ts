@@ -539,6 +539,24 @@ if (process.env.DACHA_HISTORICAL === '1') {
     }
   })
 
+  test('Текст о сроках виден сразу после раскрытия на коротком экране', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 })
+    await start(page)
+    await result(page)
+    await page.locator('[data-date="2027-07-22"]').click()
+    const article = details(page).locator('.material')
+    const toggle = article.locator('.disclosure').first()
+    await toggle.evaluate((button) => button.scrollIntoView({ block: 'end', behavior: 'instant' }))
+    await toggle.press('Enter')
+    await expect(article.locator('.material-copy p').first()).toBeInViewport({ ratio: 1 })
+    await expect(toggle).toBeFocused()
+    await expect(toggle).toBeInViewport({ ratio: 1 })
+    await expect.poll(async () => {
+      const header = await page.locator('dialog[open] .modal-head').boundingBox()
+      return (await toggle.boundingBox())!.y - header!.y - header!.height
+    }).toBeGreaterThanOrEqual(-1)
+  })
+
   test('Рисунки ухода, справочника и осмотра не мешают чтению при сокращённом движении', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' })
     await start(page)

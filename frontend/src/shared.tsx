@@ -23,6 +23,27 @@ import './picker.css'
 export const canAnimate = () =>
   !matchMedia('(prefers-reduced-motion: reduce)').matches && !document.querySelector('.app.paused')
 
+export function useExpandedPanel(open: boolean, selection = '') {
+  const section = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const panel = section.current
+    if (!open || !panel) return
+    const container = panel.closest('dialog, aside')
+    const bottom = Math.min(innerHeight, container?.getBoundingClientRect().bottom ?? innerHeight)
+    if (panel.getBoundingClientRect().bottom <= bottom) return
+    // The pinned sheet title can wrap. Keep the toggle below it on short screens.
+    const header = container?.querySelector<HTMLElement>('.modal-head')
+    panel.style.scrollMarginTop =
+      header && getComputedStyle(header).position === 'sticky' ? header.offsetHeight + 'px' : ''
+    panel.scrollIntoView({
+      block: 'nearest',
+      inline: 'nearest',
+      behavior: canAnimate() ? 'smooth' : 'instant',
+    })
+  }, [open, selection])
+  return section
+}
+
 // WebKit on macOS doesn't focus a button on pointer clicks. Give the
 // native dialog an explicit return target, also when opened by touch.
 export function openDialogFrom(setOpen: (open: boolean) => void) {
