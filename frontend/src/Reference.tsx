@@ -34,7 +34,7 @@ import type { Layers } from './session'
 import { Materials } from './Materials'
 import { GuideArt } from './GuideArt'
 import { MonthStamp } from './MonthStamp'
-import { CareArt, FieldEdge, PhaseArt, SeasonArt } from './SeasonArt'
+import { CareArt, FieldEdge, PhaseArt, PlantingArt, SeasonArt } from './SeasonArt'
 import { useExpandedPanel } from './shared'
 import './care.css'
 import './substance-guide.css'
@@ -231,7 +231,15 @@ function periodCaption(row: CalendarLayer) {
   return text.split(/(\d-я)/).map((part, i) => (i % 2 ? <span className="ordinal" key={i}>{part}</span> : part))
 }
 
-function PeriodLabel({ row: l, standalone = false }: { row: CalendarLayer; standalone?: boolean }) {
+function PeriodLabel({
+  row: l,
+  standalone = false,
+  separateVariant = false,
+}: {
+  row: CalendarLayer
+  standalone?: boolean
+  separateVariant?: boolean
+}) {
   const variant = extraVariant(l)
   const period = periodCaption(l)
   // The condition already states the period for these entries in the care calendar.
@@ -252,7 +260,12 @@ function PeriodLabel({ row: l, standalone = false }: { row: CalendarLayer; stand
       ) : (
         <>
           <strong>{l.title}</strong>
-          {variant && <span> · {variant}</span>}
+          {variant &&
+            (separateVariant ? (
+              <span className="planting-variant">{variant}</span>
+            ) : (
+              <span> · {variant}</span>
+            ))}
           <small>
             {!datedCare && period}
             {!datedCare && l.condition && ' · '}
@@ -283,15 +296,18 @@ const observationTypes = {
 }
 
 function PlanLabel({ row, calendar }: { row: CalendarLayer; calendar: Calendar }) {
-  if (row.kind === 'development')
+  if (row.kind === 'development' || row.kind === 'planting') {
+    const planting = row.kind === 'planting'
+    const Illustration = planting ? PlantingArt : PhaseArt
     return (
-      <span className="phase-caption">
+      <span className={planting ? 'planting-caption' : 'phase-caption'}>
         <span>
-          <PeriodLabel row={row} />
+          <PeriodLabel row={row} separateVariant={planting} />
         </span>
-        <PhaseArt phase={row.phase_id ?? ''} crop={calendar.crop_id} />
+        <Illustration phase={row.phase_id ?? ''} crop={calendar.crop_id} />
       </span>
     )
+  }
   if (row.kind === 'observation') {
     const issue = calendar.issues.find((item) => item.issue_id === row.issue_id)
     if (issue && observationTypes[issue.type]) return <WatchHeading row={row} type={issue.type} />
@@ -898,9 +914,7 @@ function WorkLink({
   )
 }
 
-function PlanArt({ kind, crop }: { kind: Exclude<LayerKind, 'care'>; crop: string }) {
-  if (kind === 'observation') return <GuideArt step={2} />
-  if (kind !== 'development') return <SeasonArt planting={kind === 'planting'} crop={crop} />
+function BloomArt() {
   return (
     <svg viewBox="0 0 64 64" aria-hidden focusable="false" strokeLinecap="round">
       <path d="M32 59Q37 44 31 25" stroke="#387451" strokeWidth="3" fill="none" />
@@ -1032,13 +1046,25 @@ export function ReferencePlan({
         const { label } = groups[kind]
         return (
           <div key={kind} className={'reference-group reference-' + kind}>
-            <h4>
-              <span className="plan-art" aria-hidden>
-                <PlanArt kind={kind} crop={calendar.crop_id} />
-              </span>
-              {label}
-            </h4>
-            {kind === 'planting' && <PlantingChoice rows={entries} />}
+            {kind === 'harvest' ? (
+              <div className="harvest-scene">
+                <h4>{label}</h4>
+                <FieldEdge planting={false} />
+                <SeasonArt compact planting={false} crop={calendar.crop_id} />
+              </div>
+            ) : kind === 'planting' ? (
+              <>
+                <h4>{label}</h4>
+                <PlantingChoice rows={entries} />
+              </>
+            ) : (
+              <h4>
+                <span className="plan-art" aria-hidden>
+                  {kind === 'observation' ? <GuideArt step={2} /> : <BloomArt />}
+                </span>
+                {label}
+              </h4>
+            )}
             {periods}
           </div>
         )

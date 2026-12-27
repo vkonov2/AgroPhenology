@@ -445,3 +445,86 @@ export function PhaseArt({ phase, crop }: { phase: string; crop: string }) {
     </svg>
   )
 }
+
+// Sowing, transplanting and planting stock are different jobs even on the same day.
+export function PlantingArt({ phase, crop }: { phase: string; crop: string }) {
+  const tray = phase === 'seedlings'
+  const pot = phase === 'transplant'
+  const stock = ['potato', 'onion', 'winter_garlic'].includes(crop)
+  return (
+    <svg className="planting-art" viewBox="0 0 96 72" aria-hidden focusable="false" strokeLinecap="round">
+      <g className="planting-base">
+        <ellipse cx="48" cy="65" rx="35" ry="3" fill="#624734" opacity=".16" />
+        {tray || pot ? (
+          <g transform={tray ? 'translate(48 39)' : 'translate(48 36) scale(.66 1.14)'}>
+            <path d="M-36 1H36L30 24Q0 29-30 24Z" fill="#a2492d" />
+            <path d="M-34 2H17L13 24Q-12 26-28 22Z" fill="#de7950" />
+            <path d="M-29 5L-25 19" stroke="#ffa66b" strokeWidth="4" />
+            {tray && <path d="M-12 6l2 19M12 6l-2 19" stroke="#943a27" strokeWidth="3" />}
+            <rect x="-40" y="-2" width="80" height="10" rx="4" fill="#f09659" />
+            <ellipse rx="39" ry="6" fill="#ffb479" />
+            <ellipse cy="1" rx="35" ry="4" fill="#775135" />
+          </g>
+        ) : (
+          <>
+            <path d="M5 56Q9 46 27 47Q47 31 68 45Q84 44 91 56Q84 66 44 65T5 56" fill="#9d5936" />
+            <path d="M6 54Q12 45 27 45Q48 31 68 45Q84 43 90 54Q76 59 47 57T6 54" fill="#c8874d" />
+            <path d="M16 53l3-1m11 7 3 1m38-8 3 1m-15 7h3" stroke="#ffd992" strokeWidth="3" />
+          </>
+        )}
+      </g>
+      <g className="planting-detail">
+        {phase === 'direct' ? (
+          <>
+            <g transform="translate(41 23) rotate(29)">
+              <rect x="-19" y="-16" width="38" height="33" rx="3" fill="#f6bd44" />
+              <path d="M-17-11H17V11H-17Z" fill="#fff3cd" />
+              <Blade pose="translate(-8 9) scale(.55)" />
+              <path d="M-14-13H14M-14 14H14" stroke="#b37a28" strokeDasharray="2 3" />
+            </g>
+            {[
+              [46, 40],
+              [58, 44],
+              [68, 36],
+              [39, 51],
+            ].map(([x, y]) => (
+              <path
+                key={x}
+                className="falling-seed"
+                transform={`translate(${x} ${y})`}
+                d="M0-5Q-7 3 0 4Q6 4 0-5"
+                fill="#fff0b0"
+                stroke="#a6662e"
+              />
+            ))}
+          </>
+        ) : tray ? (
+          [-22, 0, 22].map((x) => (
+            <g key={x} transform={`translate(${48 + x} 39) scale(${x ? 0.78 : 1})`}>
+              <path d="M0 0L-1-18" stroke="#437a3b" strokeWidth="3" />
+              <Blade pose="translate(0 -14) scale(.43)" />
+              <Blade pose="translate(0 -10) scale(-.46 .44)" />
+            </g>
+          ))
+        ) : stock ? (
+          <g transform="translate(48 35) scale(1.42)">
+            <Fruit crop={crop} />
+          </g>
+        ) : (
+          <>
+            <path
+              d={pot ? 'M48 36Q48 24 44 14' : 'M48 49Q49 29 44 13'}
+              fill="none"
+              stroke={pot ? '#37703b' : '#85532a'}
+              strokeWidth="4"
+            />
+            <Blade pose="translate(47 26) scale(-.81 .68)" />
+            <Blade pose="translate(47 28) scale(.87 .74)" />
+            <Blade pose="translate(45 15) rotate(-17) scale(.43)" />
+            {!pot && <Blade pose="translate(48 38) rotate(-15) scale(-.58 .6)" />}
+          </>
+        )}
+      </g>
+    </svg>
+  )
+}

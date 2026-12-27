@@ -9,7 +9,8 @@
   --hedge: #417d49;
   --glint: #91bb43;
 }
-.season-item.harvest {
+.season-item.harvest,
+.harvest-scene {
   --hill: #ffce75;
   --field: #efad44;
   --furrow: #d98636;
@@ -90,11 +91,61 @@
     height: 24px;
   }
 }
+/* A single basket for the crop, including when several varieties overlap. */
+@media screen {
+  .harvest-scene {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 3px 10px 3px 6px;
+    border-radius: 16px 16px 0 0;
+    background: linear-gradient(
+      110deg,
+      color-mix(in srgb, var(--glint) 7%, var(--surface)),
+      color-mix(in srgb, var(--glint) 21%, var(--surface))
+    );
+  }
+  .harvest-scene .field-edge svg {
+    left: auto;
+    right: 0;
+    height: 48%;
+    width: 170px;
+    transform: scaleX(-1);
+  }
+  .harvest-scene .season-sketch {
+    width: min(27%, 74px);
+    overflow: visible;
+  }
+  .reference-harvest .period-list {
+    margin-top: 0;
+    background: color-mix(in srgb, var(--pick) 5%, var(--surface));
+    padding: 3px 6px 6px;
+    border-radius: 0 0 16px 16px;
+  }
+  .reference-harvest .period-list .period-jump:not(:hover, :focus-visible) {
+    --blend: 0%;
+  }
+  .reference-harvest .period-list > li:not(:has(.period-jump)) {
+    padding: 9px;
+  }
+  .reference-harvest .period-list > li + li {
+    margin-top: 3px;
+  }
+  .reference-harvest .period-list > li + li:not(:has(.period-jump)) {
+    border-top: 1px solid color-mix(in srgb, var(--pick) 20%, transparent);
+  }
+}
 @media (prefers-reduced-motion: no-preference) {
+  .app:not(.paused) .harvest-scene .picked {
+    animation: pick-fruit 580ms 180ms ease-out backwards;
+  }
   .app:not(.paused) .season-steps:is(:hover, :focus-within) .route-link path {
     animation: connect-steps 550ms var(--spring) both;
   }
-  .app:not(.paused) .planner:not([data-restored]) .field-edge svg {
+  .app:not(.paused) .planner:not([data-restored]) .season-item .field-edge svg {
     animation: hill-rise 0.55s 0.04s cubic-bezier(0.15, 0.55, 0.37, 1) backwards;
   }
   .app:not(.paused) .field-bloom {
@@ -125,7 +176,9 @@
   }
 }
 @media print, (forced-colors: active) {
-  .field-edge {
+  .field-edge,
+  .harvest-scene .season-sketch,
+  .planting-art {
     display: none;
   }
 }

@@ -655,6 +655,11 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr);
   }
+  /* Leave the first row of the calendar visible on a short phone. */
+  .season-pairs:has(.season-routes) .season-item {
+    padding-block: 7px;
+    gap: 5px;
+  }
   .season-pairs:has(.season-routes) .harvest:has(.season-options > :only-child) {
     display: flex;
   }
@@ -1541,10 +1546,6 @@ dialog:has(.month-index) {
   .plan-art svg {
     width: 33px;
   }
-  .plan-art .season-art {
-    width: 54px;
-    height: 29px;
-  }
   /* Day entries are notes. Only the month plan has a jump arrow and a time scale. */
   .reference-group:has(.plan-art) .period-list > li:not(:has(.period-jump)) {
     padding-left: 11px;
@@ -1786,22 +1787,28 @@ dialog:has(.month-index) {
     align-items: center;
     gap: 2px 6px;
   }
-  .reference .phase-header h4 {
+  .reference :is(.phase-header, .reference-planting, .harvest-scene) h4 {
     display: flex;
     align-items: center;
     gap: 12px;
     font-size: 15px;
     letter-spacing: -0.015em;
   }
-  .phase-header h4::before {
+  :is(.phase-header, .reference-planting, .harvest-scene) h4::before {
     content: '';
     margin-inline: 8px 2px;
     width: 10px;
     height: 10px;
-    transform: rotate(45deg);
-    background-color: var(--grow);
+    flex: none;
+    background-color: var(--shade);
     border-radius: 2px;
-    box-shadow: 0 0 0 5px color-mix(in srgb, var(--grow) 12%, transparent);
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--shade) 12%, transparent);
+  }
+  .phase-header h4::before {
+    transform: rotate(45deg);
+  }
+  .reference-planting h4::before {
+    border-radius: 50%;
   }
   .phase-header button {
     margin-left: auto;
@@ -1816,34 +1823,58 @@ dialog:has(.month-index) {
   .phase-header [aria-expanded='true'] svg {
     transform: rotate(180deg);
   }
-  .phase-caption {
+  .reference-planting {
+    container: sowing / inline-size;
+  }
+  .phase-caption,
+  .planting-caption {
     display: grid;
     grid-template-columns: minmax(0, 1fr) clamp(56px, 24cqi, 86px);
     align-items: center;
     gap: 7px;
   }
-  .phase-art {
+  .phase-art,
+  .planting-art {
     display: block;
     width: 100%;
     filter: drop-shadow(0 2px 2px #4024471a);
   }
-  .reference-development :is(li > .phase-caption, .period-jump:has(.phase-caption)) {
+  .reference-development :is(li > .phase-caption, .period-jump:has(.phase-caption)),
+  .reference-planting :is(li > .planting-caption, .period-jump:has(.planting-caption)) {
     border-radius: 16px;
     padding: 8px 12px;
     background:
-      radial-gradient(ellipse at 86% 30%, color-mix(in srgb, var(--grow) 13%, transparent), transparent 62%),
-      color-mix(in srgb, var(--grow) var(--blend, 5%), var(--surface));
+      radial-gradient(ellipse at 86% 30%, color-mix(in srgb, var(--shade) 13%, transparent), transparent 62%),
+      color-mix(in srgb, var(--shade) var(--blend, 5%), var(--surface));
   }
-  .reference-development .phase-caption strong {
+  .reference-development .phase-caption strong,
+  .reference-planting .planting-caption strong,
+  .reference-harvest .period-list strong {
     font: 600 18px/1.28 var(--serif);
     letter-spacing: -0.03em;
     text-wrap: pretty;
   }
-  .phase-caption small {
+  :is(.phase-caption, .planting-caption, .reference-harvest) small {
     margin-top: 3px;
   }
-  .reference-development small {
+  .reference-development small,
+  .planting-variant,
+  .planting-caption small,
+  .reference-harvest small {
     text-wrap: balance;
+  }
+  .planting-variant {
+    display: block;
+    margin-top: 2px;
+    color: var(--green);
+    font-size: 14px;
+    font-weight: 580;
+  }
+  @container sowing (width < 300px) {
+    .period-jump .planting-caption {
+      grid-template-columns: minmax(0, 1fr) 18cqi;
+      gap: 4px;
+    }
   }
   .phase-sequence {
     list-style: none;
@@ -1928,10 +1959,22 @@ dialog:has(.month-index) {
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .app:not(.paused) .phase-shoot {
+  .app:not(.paused) :is(.phase-shoot, .planting-detail) {
     transform-box: fill-box;
     transform-origin: center bottom;
     animation: phase-unfold 500ms var(--spring) backwards;
+  }
+  .app:not(.paused) .planting-base {
+    animation: hill-rise 340ms ease-out backwards;
+  }
+  .app:not(.paused) .planting-detail {
+    animation-delay: 100ms;
+  }
+  .app:not(.paused) .falling-seed {
+    animation: sow-seed 300ms 270ms ease-in backwards;
+  }
+  .app:not(.paused) .falling-seed:nth-of-type(even) {
+    animation-delay: 400ms;
   }
   .app:not(.paused) .phase-accent {
     transform-box: fill-box;
@@ -1941,6 +1984,10 @@ dialog:has(.month-index) {
   .app:not(.paused) .phase-sequence li:nth-child(2) .phase-shoot { animation-delay: 50ms; }
   .app:not(.paused) .phase-sequence li:nth-child(3) .phase-shoot { animation-delay: 100ms; }
   .app:not(.paused) .phase-sequence li:nth-child(n+4) .phase-shoot { animation-delay: 150ms; }
+}
+@keyframes sow-seed {
+  from { opacity: 0; translate: -5px -13px; }
+  75% { translate: 0 1px; }
 }
 @keyframes phase-unfold {
   from { transform: scale(0.72) rotate(-8deg); }
