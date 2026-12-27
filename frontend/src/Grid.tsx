@@ -39,7 +39,7 @@ import {
   shift,
   stamp,
   signal,
-  firstSignal,
+  abbreviations,
   periodLabel,
   withinSeason,
   type Interval,
@@ -47,7 +47,6 @@ import {
 
 const kinds = { planting: Sprout, harvest: ShoppingBasket, risk: AlertCircle, prevention: Eye }
 const labels = { planting: 'Посадка', harvest: 'Сбор', risk: 'Риск', prevention: 'Профилактика' }
-const abbreviations = ['Янв', 'Фев', 'Мар', 'Апр', 'Май', 'Июн', 'Июл', 'Авг', 'Сен', 'Окт', 'Ноя', 'Дек']
 
 function yearSummary(work: (CalendarLayer | Period)[], weeks?: Week[], coverage?: Interval) {
   return months.map((label, i) => {
@@ -195,104 +194,6 @@ function MonthPicker({
   )
 }
 
-// Unlike the calendar grid, a season summary counts the week spanning two
-// months only once. Its Monday determines the group and the jump target.
-export function SeasonOverview({
-  weeks,
-  coverage,
-  date,
-  jump,
-}: {
-  weeks: Week[]
-  coverage?: Interval
-  date: string
-  jump: (date: string) => void
-}) {
-  if (!weeks.length) return null
-  const byMonth = new Map<number, Week[]>()
-  for (const week of weeks) {
-    const key = monthOf(week.start)
-    if (!byMonth.has(key)) byMonth.set(key, [])
-    byMonth.get(key)!.push(week)
-  }
-  const included = weeks.filter((w) => withinSeason(w, coverage))
-  const outside = weeks.length - included.length
-  const hits = included.filter(signal).length
-  const missing = included.filter((w) => w.level === 'insufficient').length
-  const none = included.length - hits - missing
-  const inPeriod = !coverage || covers(coverage, date)
-  return (
-    <div className="season-overview" role="group" aria-label="Обзор по понедельникам">
-      <div className="season-chart">
-        {[...byMonth].map(([month, group]) => {
-          const visible = group.filter((w) => withinSeason(w, coverage))
-          const target = firstSignal(visible) ?? visible.find((w) => w.level === 'insufficient') ?? visible[0]
-          const go = (target && withinSeason(target, coverage)?.start) ?? group[0].start
-          const current = inPeriod && group.some((w) => covers(w, date))
-          const summary =
-            '. Недель с сигналом — ' +
-            visible.filter(signal).length +
-            ', без оценки — ' +
-            visible.filter((w) => w.level === 'insufficient').length +
-            (visible.length < group.length ? ', вне расчёта — ' + (group.length - visible.length) : '') +
-            '. Перейти к ' +
-            pretty(go)
-          return (
-            <button
-              type="button"
-              key={month}
-              aria-label={abbreviations[month - 1] + summary}
-              aria-description={months[month - 1] + ' 2027'}
-              title={months[month - 1] + summary}
-              aria-current={current ? 'true' : undefined}
-              onClick={() => jump(go)}
-            >
-              <span className="season-marks" aria-hidden>
-                {group.map((w) => (
-                  <i
-                    key={w.start}
-                    data-mark={withinSeason(w, coverage) ? w.level : 'outside'}
-                    data-selected={(inPeriod && covers(w, date)) || undefined}
-                  />
-                ))}
-              </span>
-              {abbreviations[month - 1]}
-            </button>
-          )
-        })}
-      </div>
-      <div className="season-key">
-        <span>
-          <b>
-            <i data-mark="frequent" />
-            {hits}
-          </b>{' '}
-          с сигналом
-        </span>
-        <span>
-          <b>
-            <i data-mark="none" />
-            {none}
-          </b>{' '}
-          без сигнала
-        </span>
-        <span>
-          <b>
-            <i data-mark="insufficient" />
-            {missing}
-          </b>{' '}
-          без оценки
-        </span>
-        {outside > 0 && (
-          <span>
-            <b>{outside}</b> вне расчёта
-            <i data-mark="outside" />
-          </span>
-        )}
-      </div>
-    </div>
-  )
-}
 const weekdays = ['понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота', 'воскресенье']
 type Props = {
   siteLabel?: string

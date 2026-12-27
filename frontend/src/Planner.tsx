@@ -45,7 +45,8 @@ import {
 import { persist, readForecast, type Catalog, type Saved, type View } from './session'
 import { Dialog, DemoBadge, PairForm, Failure, Busy, LiveMessage, canAnimate, openDialogFrom } from './shared'
 import { Details, Interest, WeekControls, type VisitInterest } from './Details'
-import { Grid, focusDay, SeasonOverview } from './Grid'
+import { Grid, focusDay } from './Grid'
+import { SeasonOverview, seasonWithoutSignals } from './SeasonOverview'
 import { MonthSheet, SeasonDates, ReferencePlan } from './Reference'
 import type { CalendarLayer } from './catalog'
 import { SeasonArt } from './SeasonArt'
@@ -63,10 +64,6 @@ type Props = {
   change: (pair: Pair, calendar: Calendar, prev: Saved, renewed?: boolean) => void
 }
 const media = window.matchMedia('(max-width:959px)')
-const seasonWithoutSignals = (f: Forecast) =>
-  f.weeks.every((w) => w.level === 'insufficient')
-    ? 'Для сводки не хватает наблюдений'
-    : 'В доступные недели сигналов не было'
 function useSmallScreen() {
   const [small, set] = useState(media.matches)
   useEffect(() => {
@@ -126,7 +123,6 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
   const [renewal, setRenewal] = useState<'ready' | 'waiting' | 'failed'>('ready')
   const resuming = useRef(false)
   const [sheet, open] = useState(false)
-  const [frequentOnly, setFrequentOnly] = useState(false)
   const seasonTitle = useRef<HTMLHeadingElement>(null)
   const [dayPlan, setDayPlan] = useState(false)
   const wrap = useRef<HTMLDivElement>(null)
@@ -223,13 +219,6 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
   const currentLabel = inPeriod ? periodLabel(currentPart) : pretty(s.date)
   const top = forecast && firstSignal(forecast.weeks)
   const firstDay = top && withinSeason(top, support)?.start
-  const listedWeeks =
-    forecast?.weeks.flatMap((w) => {
-      const part = withinSeason(w, support)
-      return part && (signal(w) || w.level === 'insufficient') ? [{ w, part }] : []
-    }) ?? []
-  const frequentCount = listedWeeks.filter(({ w }) => w.level === 'frequent').length
-  const canFilter = historical && frequentCount > 0 && frequentCount < listedWeeks.length
   const events = [
     ...(!historical && available ? calendar.events : []),
     ...(historical && forecast
@@ -397,7 +386,6 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
   function reset(f?: Forecast) {
     setRestoreFailed(false)
     setDayPlan(false)
-    setFrequentOnly(false)
     activeId.current = f?.forecast_id
     result(f)
     records({})
@@ -939,73 +927,14 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
                   {historical ? error + ' На экране остался предыдущий расчёт.' : error}
                 </div>
               )}
-              {(historical || s.layers.risk) && (
-                <SeasonOverview
-                  weeks={forecast.weeks}
-                  coverage={support}
-                  date={s.date}
-                  jump={(date) => jump(date, false)}
-                />
-              )}
-              {(historical || s.layers.risk) && forecast.weeks.length > 0 && (
-                <p className="season-note">
-                  Недели сгруппированы по понедельникам. Чем выше оранжевый столбик, тем чаще возникали
-                  условия для болезни в прошлые сезоны.{' '}
-                  {forecast.weeks.some((w) => w.level === 'insufficient' && withinSeason(w, support)) &&
-                    'Штриховка — недостаточно данных.'}
-                </p>
-              )}
-              {historical && crop.crop_id === 'strawberry' && (
-                <p className="season-note">Учитывайте сигнал только во время цветения земляники.</p>
-              )}
-              {top && firstDay ? (
-                <>
-                  {view.compare && (
-                    <button className="next" onClick={() => jump(firstDay, true)}>
-                      {top.level === 'frequent'
-                        ? 'Первая неделя с частым сигналом'
-                        : historical && top.level === 'recurring'
-                          ? 'Первый повторяющийся сигнал'
-                          : 'Первая неделя с сигналом'}{' '}
-                      · {pretty(firstDay)} <ArrowRight size={16} />
-                    </button>
-                  )}
-                  {canFilter && (
-                    <label className="frequent-filter">
-                      <input
-                        type="checkbox"
-                        checked={frequentOnly}
-                        onChange={(e) => setFrequentOnly(e.target.checked)}
-                      />
-                      Только частые сигналы
-                      <b>{frequentCount}</b>
-                    </label>
-                  )}
-                  <div className="links">
-                    {listedWeeks
-                      .filter(({ w }) => !canFilter || !frequentOnly || w.level === 'frequent')
-                      .map(({ w, part }) => (
-                        <button
-                          key={w.start}
-                          data-level={w.level}
-                          aria-pressed={!!inPeriod && week === w}
-                          onClick={() => jump(part.start, true)}
-                        >
-                          {periodLabel(part)}
-                          <b>
-                            {w.level === 'insufficient'
-                              ? 'Без оценки'
-                              : w.hits + ' из ' + w.valid + (historical ? ' сезонов' : '')}
-                          </b>
-                        </button>
-                      ))}
-                  </div>
-                </>
-              ) : (
-                <p className="empty-season" tabIndex={-1}>
-                  {seasonWithoutSignals(forecast)}
-                </p>
-              )}
+              <SeasonOverview
+                key={forecast.forecast_id}
+                forecast={forecast}
+                date={s.date}
+                showChart={historical || s.layers.risk}
+                compare={view.compare}
+                jump={jump}
+              />
               {Object.keys(failures)
                 .filter((k) => k !== week?.start && failures[k])
                 .map((start) => (
