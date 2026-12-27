@@ -130,3 +130,102 @@
     radial-gradient(circle at 36% 26%, #fff4cd 0 10px, #f8f6cd4a 11px, transparent 38px), var(--garden);
   background-color: #12324b;
 }
+
+/* A single marker above the form. It never takes space from a field or
+   intercepts the listbox, and moves only after a choice has been confirmed. */
+.garden-trail {
+  --portion: 0;
+  position: absolute;
+  top: -1px;
+  inset-inline: clamp(24px, 8%, 54px);
+  height: 2px;
+  pointer-events: none;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #69994936, #60977218, #d89e242e);
+}
+.garden-trail[data-steps='1'] {
+  --portion: 0.5;
+}
+.garden-trail[data-steps='2'] {
+  --portion: 1;
+}
+.garden-trail .vine {
+  position: absolute;
+  inset: 0;
+  transform-origin: left;
+  transform: scaleX(var(--portion));
+  background: linear-gradient(90deg, #689450, #8cb549 58%, #e8ad35);
+  border-radius: inherit;
+}
+.ladybird {
+  position: absolute;
+  left: calc(100% * var(--portion));
+  width: 31px;
+  top: 0;
+  transform: translate(-50%, -84%);
+  filter: drop-shadow(0 2px 2px #38271726);
+}
+.ladybird svg {
+  display: block;
+  width: 100%;
+  transform-origin: 50% 89%;
+}
+.evening .garden-trail {
+  background: linear-gradient(90deg, #96cd6e57, #5cdccc3d, #fbbb3c4d);
+}
+.evening .garden-trail .vine {
+  background: linear-gradient(90deg, #a4d47d, #59d8ad, #ffe08b);
+}
+.evening .ladybird {
+  filter: drop-shadow(0 0 4px #ffdc8c61);
+}
+@media (max-width: 720px), (max-height: 760px) {
+  .ladybird {
+    width: 24px;
+  }
+}
+@media (max-height: 680px) {
+  .ladybird {
+    width: 19px;
+  }
+}
+@media (max-height: 605px), (forced-colors: active) {
+  .garden-trail {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .home:not(.paused) .garden-trail .ladybird {
+    transition: left 0.72s cubic-bezier(0.36, 0.03, 0.19, 1);
+  }
+  .home:not(.paused) .garden-trail .vine {
+    transition: transform 0.72s cubic-bezier(0.36, 0.03, 0.19, 1);
+  }
+  .home:not(.paused) .garden-trail[data-steps='1'] svg {
+    animation: scuttle 0.72s ease-in-out;
+  }
+  .home:not(.paused) .garden-trail[data-steps='2'] svg {
+    animation: alight 0.76s ease-in-out;
+  }
+}
+@keyframes scuttle {
+  15%,
+  46% {
+    transform: rotate(-9deg);
+  }
+  31%,
+  68% {
+    transform: rotate(6deg);
+  }
+}
+@keyframes alight {
+  25% {
+    transform: translateY(-13%) rotate(-12deg);
+  }
+  70% {
+    transform: translateY(-5%) rotate(9deg);
+  }
+  86% {
+    transform: scale(1.05, 0.94);
+  }
+}

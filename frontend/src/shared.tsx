@@ -621,6 +621,46 @@ function Picker({
   )
 }
 
+// The drawing follows confirmed choices in either order. The form controls remain
+// the only source of state, including after clearing a field or navigating back.
+function GardenTrail({ steps }: { steps: number }) {
+  const shell = useId()
+  return (
+    <div className="garden-trail" data-steps={steps} aria-hidden>
+      <div className="vine" />
+      <div className="ladybird">
+        <svg viewBox="0 0 46 32" focusable="false">
+          <defs>
+            <radialGradient id={shell} cx=".38" cy=".2" r=".82">
+              <stop stopColor="#ff9b67" />
+              <stop offset=".6" stopColor="#f04323" />
+              <stop offset="1" stopColor="#a92a16" />
+            </radialGradient>
+          </defs>
+          <g stroke="#313625" strokeWidth="2" fill="none" strokeLinecap="round">
+            <path d="M12 22l-5 5m12-5-3 6m10-6 3 6m7-12q0-6 5-7m-3 9q3-5 6-4" />
+            <path d="M31 13q6 0 8 7 0 6-13 5H8q-5-2-2-6Z" fill="#262b21" />
+          </g>
+          <circle cx="35" cy="18" r="1.8" fill="#fffdf3" />
+          <path
+            fill={`url(#${shell})`}
+            stroke="#a82c16"
+            strokeWidth="1.1"
+            d="M4 20C3 1 32-1 33 18c-6 6-21 7-29 2Z"
+          />
+          <path d="M5 19q8-11 25-8" fill="none" stroke="#812b16" strokeWidth="1.3" />
+          <g fill="#382922">
+            <circle cx="11" cy="12" r="2.3" />
+            <circle cx="17" cy="18" r="3" />
+            <circle cx="26" cy="15" r="2.3" />
+          </g>
+          <path d="M14 9q4-3 9-1" fill="none" stroke="#fff9d8" strokeLinecap="round" strokeWidth="2.2" />
+        </svg>
+      </div>
+    </div>
+  )
+}
+
 export function PairForm({
   crops,
   places,
@@ -736,6 +776,7 @@ export function PairForm({
         void submit()
       }}
     >
+      {!initial && <GardenTrail steps={Number(!!crop) + Number(!!place)} />}
       <div
         className="fields"
         onFocusCapture={(e) => {
