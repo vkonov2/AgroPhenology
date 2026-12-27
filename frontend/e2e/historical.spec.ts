@@ -539,6 +539,28 @@ if (process.env.DACHA_HISTORICAL === '1') {
     }
   })
 
+  test('Сбой справки • повтор виден у нижнего края и возвращает фокус к срокам', async ({ page }) => {
+    const log = observe(page)
+    await page.setViewportSize({ width: 320, height: 568 })
+    await start(page)
+    await result(page)
+    await page.locator('[data-date="2027-07-12"]').click()
+    const article = details(page).locator('.material')
+    const toggle = article.locator('.disclosure').first()
+    await toggle.evaluate((button) => button.scrollIntoView({ block: 'end', behavior: 'instant' }))
+    await page.route('**/issues/*', (route) => route.abort(), { times: 1 })
+    await toggle.press('Enter')
+    const retry = article.getByRole('button', { name: 'Повторить' })
+    await expect(article.getByRole('alert')).toBeInViewport({ ratio: 1 })
+    await expect(retry).toBeInViewport({ ratio: 1 })
+    await retry.press('Enter')
+    await expect(article.locator('.observation-months')).toBeVisible()
+    await expect(toggle).toBeFocused()
+    await expect(toggle).toBeInViewport({ ratio: 1 })
+    await expect(retry).toHaveCount(0)
+    expect(log.forPath('forecast')).toHaveLength(1)
+  })
+
   test('Текст о сроках виден сразу после раскрытия на коротком экране', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 568 })
     await start(page)

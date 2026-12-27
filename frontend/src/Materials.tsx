@@ -214,6 +214,7 @@ export function Materials({ calendar, issue, availability, forecast, mark }: Pro
       : { ...fields, issue_id, context: 'reference' }
   const [info, setInfo] = useState<IssueDetails>()
   const panel = useExpandedPanel(!!info)
+  const infoButton = useRef<HTMLButtonElement>(null)
   const period =
     info?.summary && !availability.has_description
       ? calendar.layers.find(
@@ -223,6 +224,7 @@ export function Materials({ calendar, issue, availability, forecast, mark }: Pro
   const [advice, setAdvice] = useState<ReviewedAdvice>()
   const [pending, wait] = useState<'info' | 'advice'>()
   const [failed, fail] = useState<'info' | 'advice'>()
+  const errorPanel = useExpandedPanel(!!failed)
   const current = useRef(true)
   useLayoutEffect(() => {
     current.current = true
@@ -231,7 +233,7 @@ export function Materials({ calendar, issue, availability, forecast, mark }: Pro
     }
   }, [])
   const seen = () => impression('advice_available_view', scope)
-  const ref = useExposure<HTMLButtonElement>(
+  const adviceButton = useExposure<HTMLButtonElement>(
     can_open_advice && !pending && !advice ? JSON.stringify(scope) : undefined,
     seen,
   )
@@ -297,6 +299,7 @@ export function Materials({ calendar, issue, availability, forecast, mark }: Pro
       {can_open_issue && (
         <button
           className="disclosure"
+          ref={infoButton}
           aria-label={infoLabel + ' · ' + issue.title}
           aria-expanded={!!info}
           aria-disabled={!!pending}
@@ -334,7 +337,7 @@ export function Materials({ calendar, issue, availability, forecast, mark }: Pro
       )}
       {can_open_advice && (
         <button
-          ref={ref}
+          ref={adviceButton}
           className="secondary prevent"
           aria-disabled={!!pending}
           aria-expanded={!!advice}
@@ -347,7 +350,19 @@ export function Materials({ calendar, issue, availability, forecast, mark }: Pro
       {!can_open_advice && forecast && !['no_signal', 'insufficient_data'].includes(availability.reason) && (
         <p className="pending-material">{why[availability.reason]}</p>
       )}
-      {failed && <Failure message="Не удалось загрузить материал." retry={() => open(failed)} />}
+      {failed && (
+        <div ref={errorPanel}>
+          <Failure
+            message="Не удалось загрузить материал."
+            retry={() => {
+              // The retry button disappears as soon as the request starts.
+              const trigger = failed === 'info' ? infoButton : adviceButton
+              trigger.current?.focus({ preventScroll: true })
+              void open(failed)
+            }}
+          />
+        </div>
+      )}
       {advice &&
         (advice.reason === 'available' && advice.status === 'reviewed' ? (
           <>

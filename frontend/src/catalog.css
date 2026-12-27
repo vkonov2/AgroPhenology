@@ -1605,6 +1605,13 @@ dialog:has(.month-index) {
     border-radius: 13px;
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--green) 11%, transparent);
   }
+  .material > :has(> .failure) {
+    scroll-margin-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+  .material > .disclosure:focus-visible,
+  .care-info > .disclosure:focus-visible {
+    outline-offset: -3px;
+  }
   .material > .disclosure[aria-expanded='true'] {
     background: color-mix(in srgb, var(--green) 11%, var(--surface));
   }
