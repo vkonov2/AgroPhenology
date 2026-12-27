@@ -1916,3 +1916,82 @@ dialog:has(.month-index) {
   .phase-sequence button[aria-current] { border: 2px solid Highlight; }
   .phase-art { filter: none; }
 }
+
+/* Each observation and its own expandable note form one entry. Only the
+   month heading carries a jump arrow. The book always opens local detail. */
+@media screen {
+  .reference-observation .period-list > li:has(.watch-heading) {
+    --rose: color-mix(in srgb, var(--watch) 74%, var(--ink));
+    border-radius: 16px;
+    background: var(--surface);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--watch) 18%, transparent);
+  }
+  .reference-observation:has(.plan-art) .period-list > li:has(> .watch-heading) {
+    margin-left: 0;
+    padding-left: 0;
+    border-left: none;
+  }
+  .reference-observation .period-list :is(li > .watch-heading, .period-jump:has(.watch-heading)) {
+    display: flex;
+    padding: 10px 13px;
+    border-radius: 16px;
+    background: linear-gradient(130deg, color-mix(in srgb, var(--watch) var(--blend, 6%), transparent), transparent 118%);
+  }
+  .reference-observation .period-list li:has(> .material) > :is(.watch-heading, .period-jump) {
+    border-radius: 16px 16px 0 0;
+  }
+  .reference-observation .period-list li > .watch-heading {
+    flex-direction: column;
+  }
+  .watch-heading {
+    display: block;
+  }
+  .reference-observation .watch-type {
+    display: flex;
+    gap: 5px;
+    align-items: center;
+    font-size: 13px;
+    font-weight: 620;
+    color: var(--rose);
+    line-height: 1.3;
+    margin-bottom: 4px;
+  }
+  .reference-observation .watch-type svg {
+    color: inherit;
+  }
+  .reference-observation .watch-heading strong {
+    font: 610 17px/1.3 var(--serif);
+    letter-spacing: -0.02em;
+    text-wrap: pretty;
+  }
+  .reference-observation .watch-heading small {
+    margin-top: 4px;
+    text-wrap: pretty;
+  }
+  .reference-observation li:has(.watch-heading) .material {
+    margin: 0;
+    gap: 0;
+  }
+  .reference-observation li:has(.watch-heading) .material > .disclosure {
+    background: none;
+    border-radius: 0 0 16px 16px;
+    box-shadow: none;
+    border-top: 1px solid color-mix(in srgb, var(--watch) 12%, transparent);
+    padding: 9px 13px;
+    font-size: 14px;
+  }
+  .reference-observation li:has(.watch-heading) .material > .disclosure:is([aria-expanded='true'], :focus-visible) {
+    background-color: color-mix(in srgb, var(--green) 6%, transparent);
+    border-radius: 0;
+  }
+  .reference-observation li:has(.watch-heading) .material > .material-copy[data-timing] {
+    background: none;
+    border: 0;
+  }
+  .reference-observation .material-copy[data-timing] > p:first-child {
+    margin-top: 0;
+  }
+  .reference-observation li:has(.watch-heading) .material > :not(.disclosure, [data-timing]) {
+    margin: 9px;
+  }
+}

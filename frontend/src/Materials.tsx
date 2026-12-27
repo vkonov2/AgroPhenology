@@ -312,7 +312,7 @@ export function Materials({ calendar, issue, availability, forecast, mark }: Pro
       )}
       {info && (
         <div className="material-copy" data-timing={!!period || undefined}>
-          <h4>{info.title}</h4>
+          {(forecast || !period || issue.title !== info.title) && <h4>{info.title}</h4>}
           {info.summary && <p>{info.summary}</p>}
           {period && <ObservationMonths period={period} />}
           {forecast && !availability.has_description && (

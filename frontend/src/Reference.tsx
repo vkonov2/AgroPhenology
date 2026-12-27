@@ -2,6 +2,7 @@ import { Fragment, useId, useLayoutEffect, useState, type ReactNode } from 'reac
 import { createPortal, flushSync } from 'react-dom'
 import {
   CalendarDays,
+  Bug,
   ChevronDown,
   ChevronRight,
   Eye,
@@ -13,7 +14,7 @@ import {
   Sprout,
 } from 'lucide-react'
 import { type Calendar, type Crop, type Forecast, calendarFields } from './api'
-import { type CalendarLayer, type LayerKind, type SubstanceEntry } from './catalog'
+import { type CalendarLayer, type Issue, type LayerKind, type SubstanceEntry } from './catalog'
 import { track } from './analytics'
 import {
   covers,
@@ -221,7 +222,7 @@ function PeriodLabel({ row: l, standalone = false }: { row: CalendarLayer; stand
           {variant && <span> · {variant}</span>}
           <small>
             {!datedCare && period}
-            {!datedCare && l.condition && ' · '}
+            {!datedCare && l.condition && ' · '}
             {l.condition}
           </small>
         </>
@@ -238,6 +239,41 @@ function CareHeading({ row }: { row: CalendarLayer }) {
         <PeriodLabel row={row} />
       </span>
       <CareArt kind={kind} />
+    </span>
+  )
+}
+
+const observationTypes = {
+  pest: { label: 'Вредитель', Icon: Bug },
+  disease: { label: 'Болезнь', Icon: Leaf },
+  disorder: { label: 'Нарушение развития', Icon: Sprout },
+}
+
+function PlanLabel({ row, calendar }: { row: CalendarLayer; calendar: Calendar }) {
+  if (row.kind === 'development')
+    return (
+      <span className="phase-caption">
+        <span>
+          <PeriodLabel row={row} />
+        </span>
+        <PhaseArt phase={row.phase_id ?? ''} crop={calendar.crop_id} />
+      </span>
+    )
+  if (row.kind === 'observation') {
+    const issue = calendar.issues.find((item) => item.issue_id === row.issue_id)
+    if (issue && observationTypes[issue.type]) return <WatchHeading row={row} type={issue.type} />
+  }
+  return <PeriodLabel row={row} />
+}
+
+function WatchHeading({ row, type }: { row: CalendarLayer; type: Issue['type'] }) {
+  const { label, Icon } = observationTypes[type]
+  return (
+    <span className="watch-heading">
+      <span className="watch-type">
+        <Icon size={16} aria-hidden /> {label}
+      </span>
+      <PeriodLabel row={row} />
     </span>
   )
 }
@@ -317,13 +353,8 @@ function PeriodRows({
         const illustrated = !!month && l.kind === 'care' && !!(l.guidance || l.nutrients?.length)
         const label = illustrated ? (
           <CareHeading row={l} />
-        ) : calendar && l.kind === 'development' ? (
-          <span className="phase-caption">
-            <span>
-              <PeriodLabel row={l} />
-            </span>
-            <PhaseArt phase={l.phase_id ?? ''} crop={calendar.crop_id} />
-          </span>
+        ) : calendar ? (
+          <PlanLabel row={l} calendar={calendar} />
         ) : (
           <PeriodLabel row={l} />
         )
