@@ -2941,6 +2941,23 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await submit(page).click()
     await expect(page.locator('.pair h1')).toHaveText(title)
   }
+  test('При открытии календаря листья не меняют размер акварели на значке культуры', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await reference(page)
+    const plant = page.locator('.pair .botanical.illustrated')
+    await expect(plant.locator('.crop-leaves')).toHaveCount(1)
+    const check = () =>
+      plant.evaluate((item) => {
+        const paint = getComputedStyle(item, '::after')
+        return paint.backgroundImage.includes('botanical-orchard') && parseFloat(paint.width) > item.clientWidth * 0.9
+      })
+    expect(await check()).toBe(true)
+    await page.reload()
+    await expect(plant).toBeVisible()
+    expect(await check()).toBe(true)
+  })
+
   const interested = 'Хочу попробовать в сезоне'
   const later = 'Пока нет'
   const answer = (p: Page) => p.locator('.interest').filter({ hasText: 'Ответ сохранён' })

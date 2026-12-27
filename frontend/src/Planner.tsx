@@ -754,7 +754,7 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
     >
       <div ref={context} className="context">
         <div className="pair">
-          <Botanical cropId={pair.crop_id} />
+          <Botanical cropId={pair.crop_id} sprouting />
           <h1
             tabIndex={-1}
             aria-describedby="current-place"

@@ -320,9 +320,9 @@ for (const mode of ['play', 'pause', 'reduce'] as const) {
       const original = Element.prototype.animate
       Element.prototype.animate = function (frames, options) {
         const animation = original.call(this, frames, options)
-        if (this.matches('.pair .botanical'))
+        if (this.matches('.pair .botanical, .top > *'))
           queueMicrotask(() => {
-            if (animation.id === 'plant-arrival') this.setAttribute('data-played', animation.id)
+            if (animation.id.endsWith('-arrival')) this.setAttribute('data-played', animation.id)
           })
         return animation
       }
@@ -336,10 +336,13 @@ for (const mode of ['play', 'pause', 'reduce'] as const) {
     await expect(heading).toBeFocused()
     await expect(heading).toHaveAccessibleDescription('Истра')
     const played = page.locator('.pair .botanical[data-played]')
+    const header = page.locator('.top > [data-played="header-arrival"]')
+    await expect(header).toHaveCount(mode === 'play' ? 2 : 0)
     await expect(played).toHaveCount(mode === 'play' ? 1 : 0)
     await page.reload()
     await expect(heading).toBeVisible()
     await expect(heading).not.toBeFocused()
+    await expect(header).toHaveCount(0)
     await expect(played).toHaveCount(0)
   })
 }

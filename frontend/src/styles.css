@@ -3803,6 +3803,7 @@ input::placeholder {
   background-color: #fff9ec;
 }
 .context .pair .botanical {
+  position: relative;
   box-shadow:
     0 0 0 3px #fff9,
     0 7px 18px #31421b19;
@@ -4588,9 +4589,56 @@ input::placeholder {
 }
 .planner[data-arrival] .pair .botanical {
   animation: none;
-  position: relative;
   z-index: 1;
   pointer-events: none;
+}
+/* A pair of leaves unfolds at the rim as the selected crop lands. */
+@media (forced-colors: none) {
+  .crop-leaves {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+  }
+  .crop-leaves::before,
+  .crop-leaves::after {
+    content: '';
+    position: absolute;
+    left: 78%;
+    bottom: 5%;
+    width: 23%;
+    height: 16%;
+    transform-origin: bottom left;
+    border-radius: 100% 0 100% 0;
+    background: linear-gradient(139deg, #9bc841 48%, #578b27 51%);
+    box-shadow: 0 0 0 1.5px #fffde6;
+  }
+  .crop-leaves::before {
+    rotate: -68deg;
+    scale: .81;
+    background: linear-gradient(139deg, #48a563 48%, #186a45 51%);
+  }
+  .evening .crop-leaves::before,
+  .evening .crop-leaves::after {
+    box-shadow: 0 0 0 1.5px #183d40;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .planner[data-arrival] .crop-leaves::before,
+  .planner[data-arrival] .crop-leaves::after {
+    animation: crop-leaf 470ms 255ms var(--spring) backwards;
+  }
+  .planner[data-arrival] .crop-leaves::before {
+    animation-delay: 205ms;
+  }
+}
+@keyframes crop-leaf {
+  from {
+    transform: rotate(-22deg) scale(0);
+  }
+  62% {
+    transform: rotate(7deg) scale(1.14);
+  }
 }
 .planner[data-arrival] .pair :is(h1, .ym-hide-content) {
   animation: arrive 0.26s 0.08s ease-out backwards;

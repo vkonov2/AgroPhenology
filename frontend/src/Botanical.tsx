@@ -5,7 +5,8 @@ const cells = ['potato', 'apple', 'cucumber', 'onion', 'strawberry', 'tomato']
 const orchard = ['winter_garlic', 'zucchini', 'pumpkin', 'pepper', 'gooseberry', 'currant', 'plum', 'pear']
 
 /** The adjacent text names the crop. The illustrations stay decorative. */
-export function Botanical({ cropId }: { cropId: string }) {
+export function Botanical({ cropId, sprouting }: { cropId: string; sprouting?: boolean }) {
+  const leaves = sprouting && <i className="crop-leaves" />
   const cell = cells.indexOf(cropId)
   if (cell < 0) {
     const index = orchard.indexOf(cropId)
@@ -18,6 +19,7 @@ export function Botanical({ cropId }: { cropId: string }) {
         style={{ backgroundPosition: ((index % 4) * 100) / 3 + '% ' + Math.floor(index / 4) * 100 + '%' }}
       >
         {fruit[cropId as keyof typeof fruit]}
+        {leaves}
       </span>
     )
   }
@@ -29,18 +31,50 @@ export function Botanical({ cropId }: { cropId: string }) {
       style={{
         backgroundPosition: (cell % 3) * 50 + '% ' + Math.floor(cell / 3) * 100 + '%, center',
       }}
-    />
+    >
+      {leaves}
+    </span>
   )
 }
 
-// Match the selected plant in the form to its new position in the calendar.
-// The actual header is animated once. There is no snapshot overlay or blocked click.
+// Both pages use the same header. Keep the controls where they were on the
+// first frame, then settle into the calendar's narrower margins.
+function headerPositions() {
+  return Array.from(document.querySelectorAll<HTMLElement>('.home .top > *'), (item) => ({
+    item,
+    box: item.getBoundingClientRect(),
+  })).filter(({ box }) => box.width && box.top >= 0 && box.bottom <= innerHeight)
+}
+
+function settleHeader(previous: ReturnType<typeof headerPositions>) {
+  const motions: Animation[] = []
+  for (const { item, box } of previous) {
+    if (!item.isConnected) continue
+    const next = item.getBoundingClientRect()
+    if (!next.width) continue
+    const x = box.x - next.x + (box.width - next.width) / 2
+    const y = box.y - next.y + (box.height - next.height) / 2
+    if (Math.max(Math.abs(x), Math.abs(y), Math.abs(box.width - next.width)) < 1) continue
+    const move = item.animate(
+      [
+        { transform: `translate(${x}px, ${y}px) scale(${box.width / next.width})` },
+        { transform: 'none' },
+      ],
+      { duration: 275, easing: 'cubic-bezier(.21,.72,.26,1)' },
+    )
+    move.id = 'header-arrival'
+    motions.push(move)
+  }
+  return motions
+}
+
 export function usePlantArrival(cropId: string | undefined, paused: boolean) {
-  const origin = useRef<DOMRect | undefined>(undefined)
+  const origin = useRef<{ box: DOMRect; header: ReturnType<typeof headerPositions> } | undefined>(undefined)
   useLayoutEffect(() => {
-    const from = origin.current
+    const start = origin.current
     origin.current = undefined
-    if (!cropId || !from || paused) return
+    if (!cropId || !start || paused) return
+    const from = start.box
     const plant = document.querySelector<HTMLElement>('.context .pair .botanical')
     const planner = plant?.closest<HTMLElement>('.planner')
     const reduce = matchMedia('(prefers-reduced-motion: reduce)')
@@ -64,7 +98,11 @@ export function usePlantArrival(cropId: string | undefined, paused: boolean) {
       { duration: 330, easing: 'cubic-bezier(.25,.4,.3,1)' },
     )
     arrival.id = 'plant-arrival'
-    const stop = () => arrival.cancel()
+    const header = settleHeader(start.header)
+    const stop = () => {
+      arrival.cancel()
+      for (const movement of header) movement.cancel()
+    }
     reduce.addEventListener('change', stop)
     return () => {
       reduce.removeEventListener('change', stop)
@@ -74,7 +112,8 @@ export function usePlantArrival(cropId: string | undefined, paused: boolean) {
   return () => {
     if (paused || matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const box = document.querySelector('.choice .input-wrap > .botanical')?.getBoundingClientRect()
-    if (box && box.width > 0 && box.top >= 0 && box.bottom <= innerHeight) origin.current = box
+    if (box && box.width > 0 && box.top >= 0 && box.bottom <= innerHeight)
+      origin.current = { box, header: headerPositions() }
   }
 }
 
