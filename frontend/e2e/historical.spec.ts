@@ -1853,14 +1853,17 @@ if (process.env.DACHA_HISTORICAL === '1') {
 
   test('Справочные сроки отделены от расчёта по погоде района', async ({ page }) => {
     await start(page)
-    await result(page)
+    const forecast = await result(page)
     await goMonth(page, 7)
     await page.locator('[data-date="2027-07-12"]').click()
     const panel = details(page)
     const info = panel.getByRole('button', { name: /О сроках наблюдения · Фитофтороз/i })
     await info.click()
-    await expect(panel).toContainText('обычные сроки для средней полосы')
-    await expect(panel).toContainText('и в другие недели')
+    const comparison = panel.locator('.local-timing')
+    const week = forecast.weeks.find((w) => w.start === '2027-07-12')!
+    await expect(comparison).toContainText('раньше обычного срока для средней полосы')
+    await expect(comparison).toContainText('12–18 июля')
+    await expect(comparison).toContainText(`Сигнал был в ${week.hits} из ${week.valid}`)
     await expect(panel.getByRole('button', { name: /О проблеме/ })).toHaveCount(0)
     const scale = panel.locator('.observation-months')
     await expect(panel.locator('.watch-calendar')).toHaveCount(0)
@@ -1872,7 +1875,29 @@ if (process.env.DACHA_HISTORICAL === '1') {
     )
     expect(ranges).toEqual([['20', '32'], ['1', '16']])
     await expect(panel).toContainText('20 июля – 15 августа')
+    // The next week overlaps July 20, so leave the original note in place.
+    await button(page, 'Следующая неделя').click()
+    await info.click()
+    await expect(comparison).toHaveCount(0)
+    await expect(panel).toContainText('обычные сроки для средней полосы')
+    await expect(panel).toContainText('и в другие недели')
     await checkPublicCopy(page)
+  })
+
+  test('Справка после обычного срока • граница сезона и только годы с данными', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 })
+    await start(page, 'Яблоня')
+    const forecast = await result(page)
+    await goMonth(page, 9)
+    await date(page, '09-13').click()
+    const card = details(page)
+    await card.getByRole('button', { name: /О сроках наблюдения/ }).click()
+    const week = forecast.weeks.find((w) => w.start === '2027-09-13')!
+    const comparison = card.locator('.local-timing')
+    await expect(comparison).toContainText('13–18 сентября')
+    await expect(comparison).toContainText('позже обычного срока')
+    await expect(comparison).toContainText(`в ${week.hits} из ${week.valid} прошлых сезонов с данными`)
+    await expect(card.locator('.observation-months [data-observe]')).toHaveText(['Май', 'Июн'])
   })
 
   for (const width of [360, 1440]) {

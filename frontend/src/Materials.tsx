@@ -1,9 +1,21 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { ArrowUpRight, BookOpen, ChevronDown, ShieldCheck } from 'lucide-react'
+import { ArrowUpRight, BookOpen, ChevronDown, MapPin, ShieldCheck } from 'lucide-react'
 import { api, calendarFields, errorCode, type Calendar, type Forecast } from './api'
 import { impression, track, type Material } from './analytics'
 import type { Availability, CalendarLayer, Issue, IssueDetails, Product, ReviewedAdvice } from './catalog'
-import { abbreviations, covers, dayOf, monthOf, months, monthSlice, rowsFor, type Interval } from './dates'
+import {
+  abbreviations,
+  covers,
+  dayOf,
+  monthOf,
+  months,
+  monthSlice,
+  periodLabel,
+  rowsFor,
+  signal,
+  withinSeason,
+  type Interval,
+} from './dates'
 import { useExposure } from './visibility'
 import { Busy, Failure, useExpandedPanel } from './shared'
 
@@ -229,6 +241,51 @@ function ObservationMonths({ period }: { period: Interval }) {
   )
 }
 
+// Keep the scale regional. Only compare a week to a single period with
+// explicit dates, and only when the entire covered part lies outside it.
+function LocalTiming({
+  forecast,
+  start,
+  period,
+}: {
+  forecast: Forecast
+  start?: string
+  period?: CalendarLayer
+}) {
+  const week = forecast.weeks.find((w) => w.start === start)
+  const part = week && withinSeason(week, forecast.coverage)
+  if (
+    forecast.mode === 'historical' &&
+    period?.precision === 'дни' &&
+    period.issue_id === forecast.disease_id &&
+    week &&
+    signal(week) &&
+    part &&
+    (part.end < period.start || part.start > period.end)
+  ) {
+    return (
+      <div className="local-timing">
+        <div>
+          <MapPin size={16} aria-hidden />
+          <strong>{periodLabel(part)}</strong>
+          <span>Ваш район</span>
+        </div>
+        <p>
+          Эта неделя {part.end < period.start ? 'раньше' : 'позже'} обычного срока для средней полосы.
+          Сигнал был в {week.hits} из {week.valid} прошлых сезонов
+          {week.valid < 5 && ' с данными'}.
+        </p>
+      </div>
+    )
+  }
+  return (
+    <p>
+      Здесь указаны обычные сроки для средней полосы. В вашем районе подходящие условия могут возникнуть
+      и в другие недели.
+    </p>
+  )
+}
+
 type Props = {
   calendar: Calendar
   issue: Issue
@@ -249,12 +306,13 @@ export function Materials({ calendar, issue, availability, forecast, mark }: Pro
   const [info, setInfo] = useState<IssueDetails>()
   const panel = useExpandedPanel(!!info)
   const infoButton = useRef<HTMLButtonElement>(null)
-  const period =
+  const periods =
     info?.summary && !availability.has_description
-      ? calendar.layers.find(
+      ? calendar.layers.filter(
           (row) => row.kind === 'observation' && row.year_offset === 0 && row.issue_id === issue_id,
         )
-      : undefined
+      : []
+  const period = periods[0]
   const [advice, setAdvice] = useState<ReviewedAdvice>()
   const [pending, wait] = useState<'info' | 'advice'>()
   const [failed, fail] = useState<'info' | 'advice'>()
@@ -355,10 +413,11 @@ export function Materials({ calendar, issue, availability, forecast, mark }: Pro
             </div>
           )}
           {forecast && !availability.has_description && (
-            <p>
-              Здесь указаны обычные сроки для средней полосы. В вашем районе подходящие условия могут
-              возникнуть и в другие недели.
-            </p>
+            <LocalTiming
+              forecast={forecast}
+              start={week_start}
+              period={periods.length === 1 ? period : undefined}
+            />
           )}
           {!!info.symptoms?.length && (
             <>

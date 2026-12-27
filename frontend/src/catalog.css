@@ -1895,6 +1895,45 @@ dialog:has(.month-index) {
   color: var(--muted);
   font-size: 13px;
 }
+.local-timing {
+  --local-ink: #884513;
+  padding: 10px 12px;
+  background: linear-gradient(115deg, #fff1d1, #fffaf1);
+  border-radius: 13px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--local-ink) 14%, transparent);
+}
+.evening .local-timing {
+  --local-ink: #ffde9b;
+  background: linear-gradient(115deg, #543e23, #3e382d);
+}
+.local-timing > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  align-items: center;
+  color: var(--local-ink);
+}
+.local-timing span {
+  font-size: 13px;
+  margin-left: auto;
+  font-weight: 570;
+}
+.local-timing p {
+  font-size: 14px;
+  color: var(--ink);
+  line-height: 1.4;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app:not(.paused) .local-timing svg {
+    animation: local-pin 450ms 250ms var(--spring) backwards;
+  }
+  @keyframes local-pin {
+    from {
+      transform: translateY(-5px);
+      opacity: 0;
+    }
+  }
+}
 .observation-months {
   display: grid;
   grid-auto-columns: minmax(0, 1fr);
