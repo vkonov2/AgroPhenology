@@ -84,6 +84,13 @@
     padding: 12px 0;
   }
 }
+.cta button[aria-busy] > svg:not(.spin) {
+  /* Occupy the same line box as the arrow while a calculation is in flight. */
+  width: 30px;
+  height: 30px;
+  margin-block: -5px;
+  overflow: visible;
+}
 @media (prefers-reduced-motion: no-preference) {
   .app:not(.paused) .guide-pin {
     animation: mark-plot 0.55s 0.12s var(--spring) both;
@@ -92,8 +99,11 @@
     transform-origin: 32px 61px;
     animation: turn-leaf 0.55s 0.35s var(--spring) both;
   }
-  .app:not(.paused) .guide-lens {
+  .app:not(.paused) .garden-guide .guide-lens {
     animation: inspect-leaf 0.86s 0.52s ease-in-out both;
+  }
+  .app:not(.paused) .cta .guide-lens {
+    animation: inspect-leaf 1.4s ease-in-out 3;
   }
 }
 @keyframes mark-plot {

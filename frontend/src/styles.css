@@ -1009,15 +1009,6 @@ dialog[open] {
   width: 100%;
   margin-top: 22px;
 }
-.steps > div {
-  display: flex;
-  align-items: flex-start;
-  gap: 15px;
-  margin: 7px 0 15px;
-}
-.steps svg {
-  color: var(--green);
-}
 .steps p {
   font-size: 14px;
   margin-top: 2px;

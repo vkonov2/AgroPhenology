@@ -373,6 +373,35 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await expect(button(page, 'Понятно')).toBeInViewport({ ratio: 1 })
   })
 
+  test('Расчёт • во время ожидания лупа следует настройке движения и исчезает с ответом', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await start(page)
+    let finish!: () => void
+    const hold = new Promise<void>((ok) => {
+      finish = ok
+    })
+    await page.route('**' + api + 'forecast', async (route) => {
+      await hold
+      await route.continue()
+    })
+    const pending = page.locator('.get-risk [aria-busy=true]')
+    const height = (await calculate(page).boundingBox())!.height
+    try {
+      await calculate(page).click()
+      await expect(pending).toBeDisabled()
+      await expect(pending).toHaveAccessibleName('Считаем…')
+      await expect(pending.locator('.guide-lens')).toHaveCSS('animation-name', 'inspect-leaf')
+      expect((await pending.boundingBox())!.height).toBe(height)
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await expect(pending.locator('.guide-lens')).toHaveCSS('animation-name', 'none')
+    } finally {
+      finish()
+    }
+    await expect(page.locator('.open-week')).toBeVisible()
+    await expect(pending).toHaveCount(0)
+  })
+
   test('Небо, выбор культуры и рисунки сезона учитывают настройки движения', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 667 })
     await page.emulateMedia({ reducedMotion: 'no-preference' })

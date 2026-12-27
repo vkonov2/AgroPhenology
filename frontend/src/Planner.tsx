@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { GuideArt } from './GuideArt'
 import { SeasonLandscape } from './SeasonLandscape'
 import {
   ArrowRight,
@@ -612,6 +613,7 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
           )}
           <button
             ref={offerRef}
+            aria-busy={busy || undefined}
             className={retryResult ? 'flat new-result' : 'primary'}
             disabled={busy || reading || renewal !== 'ready'}
             onClick={calculate}
@@ -620,7 +622,7 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
           >
             {busy ? (
               <>
-                <Busy />
+                <GuideArt step={2} />
                 Считаем…
               </>
             ) : error ? (
