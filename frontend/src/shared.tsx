@@ -125,9 +125,20 @@ export function Dialog({
   // Native close restores the triggering control only while the dialog is in the document.
   useLayoutEffect(() => {
     const el = ref.current!
+    const trigger = document.activeElement
     el.showModal()
-    return () => el.close()
-  }, [])
+    return () => {
+      el.close()
+      // При быстром Escape во время загрузки стилей карты WebKit теряет
+      // фокус. Дожидаемся следующего кадра, не прерывая переход к другому
+      // элементу. После закрытия карточки календарь сам выбирает дату.
+      if (sheet || document.activeElement !== document.body || !(trigger instanceof HTMLButtonElement)) return
+      requestAnimationFrame(() => {
+        if (trigger.isConnected && document.activeElement === document.body)
+          trigger.focus({ preventScroll: true })
+      })
+    }
+  }, [sheet])
   // Keep nested help boxes out of the sheet's scroll and gesture styles.
   return createPortal(
     <dialog
