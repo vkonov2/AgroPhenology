@@ -590,6 +590,14 @@ export function Grid({
                         focusOn(k)
                       }
                     }}
+                    onKeyDown={(event) => {
+                      // Space can switch a mouse-focused checkbox to keyboard
+                      // focus without a second focus event.
+                      if (event.key === ' ') {
+                        pointAt(undefined)
+                        focusOn(k)
+                      }
+                    }}
                     onBlur={() => focusOn(undefined)}
                   />
                   <span>

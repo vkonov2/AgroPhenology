@@ -292,8 +292,9 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await expect(submit(page)).toBeDisabled()
   })
 
-  test('Шкалы месяца показывают только видимую часть работ, подсветка сохраняет выбор', async ({ page }) => {
+  test('Шкалы месяца показывают только видимую часть работ, подсветка сохраняет выбор', async ({ page, browserName }) => {
     await start(page)
+    const tab = browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab'
     const plan = page.locator('.reference')
     const checkRange = async (group: string, days: number, start: number, end: number) => {
       const strip = plan.locator('.reference-' + group + ' .month-range').first()
@@ -315,10 +316,10 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await expect(preview).toHaveCount(7)
     await page.mouse.move(0, 0)
     await expect(preview).toHaveCount(0)
-    await page.locator('.layer-list .care input').press('Tab')
+    await page.locator('.layer-list .care input').press(tab)
     await expect(toggle).toBeFocused()
     await expect(preview).toHaveCount(7)
-    await page.locator('.layer-list .planting').hover()
+    await page.locator('.layer-list label.planting').hover()
     await expect(page.locator('.day-label[data-preview=planting]')).toHaveCount(15)
     await page.mouse.move(0, 0)
     await expect(toggle).toBeFocused()
@@ -328,8 +329,16 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await expect(plan.locator('.reference-observation')).toHaveCount(0)
     await toggle.press('Space')
     await expect(preview).toHaveCount(7)
-    await toggle.press('Shift+Tab')
+    await toggle.press('Shift+' + tab)
     await expect(preview).toHaveCount(0)
+    if (browserName === 'chromium') {
+      await page.locator('.layer-list label.observation').click()
+      await page.mouse.move(0, 0)
+      await expect(toggle).not.toBeChecked()
+      await page.keyboard.press('Space')
+      await expect(toggle).toBeChecked()
+      await expect(preview).toHaveCount(7)
+    }
     await expect(page.locator('[data-date="2027-05-01"]')).toHaveAttribute('aria-pressed', 'true')
     await goMonth(page, 6)
     await checkRange('observation', 30, 1, 15)
