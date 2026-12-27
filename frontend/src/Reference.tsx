@@ -277,7 +277,7 @@ function PeriodRows({
   )
 }
 
-function useExpandedPanel(open: boolean) {
+function useExpandedPanel(open: boolean, selection = '') {
   const section = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const panel = section.current
@@ -294,7 +294,7 @@ function useExpandedPanel(open: boolean) {
       inline: 'nearest',
       behavior: canAnimate() ? 'smooth' : 'instant',
     })
-  }, [open])
+  }, [open, selection])
   return section
 }
 
@@ -347,7 +347,7 @@ function Care({
 function SubstanceGuide({ entries, issues }: { entries: SubstanceEntry[]; issues: Calendar['issues'] }) {
   const [open, setOpen] = useState(false)
   const [filter, setFilter] = useState('')
-  const panel = useExpandedPanel(open)
+  const panel = useExpandedPanel(open, filter)
   const id = useId()
   // Only an explicit link in the guide makes an entry eligible for a problem filter.
   const linked = issues.filter((issue) => entries.some((item) => item.issue_ids.includes(issue.issue_id)))
@@ -371,22 +371,25 @@ function SubstanceGuide({ entries, issues }: { entries: SubstanceEntry[]; issues
         {open && (
           <>
             <p>
-              Справочник по культуре на весь сезон. Список не означает, что пора проводить обработку или что
-              средства можно смешивать. Проверьте в инструкции, указаны ли ваша культура и проблема.
+              Справочник на весь сезон. По этому списку нельзя выбирать срок обработки или смешивать
+              средства. Сверьте культуру и проблему с инструкцией к препарату.
             </p>
             {linked.length > 0 && (
-              <div className="substance-filters" role="group" aria-label="Выберите проблему">
-                {[{ issue_id: '', title: 'Все' }, ...linked].map(({ issue_id, title }) => (
-                  <button
-                    key={issue_id}
-                    type="button"
-                    aria-pressed={filter === issue_id}
-                    onClick={() => setFilter(issue_id)}
-                  >
-                    {title}
-                  </button>
-                ))}
-              </div>
+              <>
+                <p>Названия без явной связи с проблемой видны только в общем списке.</p>
+                <div className="substance-filters" role="group" aria-label="Выберите проблему">
+                  {[{ issue_id: '', title: 'Все' }, ...linked].map(({ issue_id, title }) => (
+                    <button
+                      key={issue_id}
+                      type="button"
+                      aria-pressed={filter === issue_id}
+                      onClick={() => setFilter(issue_id)}
+                    >
+                      {title}
+                    </button>
+                  ))}
+                </div>
+              </>
             )}
             <div className="substance-results" aria-live="polite" aria-atomic="true">
               {(['substance', 'organism'] as const).map((kind) => {

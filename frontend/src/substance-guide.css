@@ -19,6 +19,9 @@
   color: var(--muted);
   text-wrap: pretty;
 }
+.substance-guide-body p + p {
+  margin-top: 6px;
+}
 .substance-filters {
   display: flex;
   flex-wrap: wrap;
