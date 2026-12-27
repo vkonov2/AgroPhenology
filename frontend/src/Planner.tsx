@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { SeasonLandscape } from './SeasonLandscape'
 import {
   ArrowRight,
   ArrowUp,
@@ -776,6 +777,11 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
             Изменить
           </button>
         </div>
+        {historical && (
+          <div className="calendar-view" aria-hidden>
+            <SeasonLandscape month={s.month} />
+          </div>
+        )}
         {historical && savedLocally && renewal === 'ready' && (
           <RecentCalendars
             key={calendar.calendar_id}

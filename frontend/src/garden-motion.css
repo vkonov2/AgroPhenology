@@ -117,3 +117,15 @@
   border-color: #579d87;
   background: linear-gradient(123deg, #123f44, #0d2b37);
 }
+
+/* Carry the illuminated sky from the home screen into the wide calendar. */
+.garden-strip {
+  background-image:
+    radial-gradient(circle at 36% 26%, #fff6ae, #ffce63 10px, #fff6b8bf 11px, transparent 58px),
+    linear-gradient(180deg, #9cdde76e, #fff0b83b 42%, transparent 64%), var(--garden);
+}
+.evening .garden-strip {
+  background-image:
+    radial-gradient(circle at 36% 26%, #fff4cd 0 10px, #f8f6cd4a 11px, transparent 38px), var(--garden);
+  background-color: #12324b;
+}

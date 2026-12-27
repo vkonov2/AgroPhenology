@@ -1,0 +1,128 @@
+.season-landscape {
+  pointer-events: none;
+  mask-image: linear-gradient(90deg, transparent, #000 25% 75%, transparent);
+  --glow: #ffe599;
+  --pine: #467f63;
+  --window: #447568;
+  --leaf: #acce43;
+  --shade: #438242;
+  --meadow: #b6d670;
+  --fruit: #ff7142;
+}
+.season-landscape[data-season='spring'] {
+  --leaf: #ffd2d4;
+  --shade: #80ae6d;
+  --meadow: #cce68b;
+  --fruit: #fff5eb;
+}
+.season-landscape[data-season='autumn'] {
+  --glow: #ffcd8b;
+  --leaf: #ffc044;
+  --shade: #cd6336;
+  --meadow: #edbe62;
+  --fruit: #ffe48c;
+}
+.season-landscape[data-season='winter'] {
+  --glow: #abd7ec;
+  --leaf: #eef9fc;
+  --shade: #95b7cc;
+  --meadow: #e2f2f7;
+  --pine: #548095;
+  --fruit: #fff;
+}
+.evening .season-landscape {
+  --window: #ffdb71;
+  --glow: #6ea7c1;
+  --pine: #548590;
+  opacity: 0.84;
+}
+.app:not(.evening) .season-landscape .field-moon,
+.evening .season-landscape .field-sun {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app:not(.paused) .season-landscape .sky-disc {
+    animation: garden-rise 0.58s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+}
+@keyframes garden-rise {
+  from {
+    opacity: 0.28;
+    transform: translate(-6px, 17px);
+  }
+}
+
+/* Use only the space left by the name and controls, even with large type.
+   Compensate for the additional flex gap so narrow screens lose no room. */
+.calendar-view {
+  display: none;
+  container: scenery / inline-size;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 0;
+  margin-inline: -6px;
+  pointer-events: none;
+  align-items: center;
+  justify-content: center;
+}
+.calendar-view .season-landscape {
+  width: 100%;
+  max-width: 144px;
+  height: auto;
+}
+@media (min-width: 810px) {
+  .context .calendar-view {
+    display: flex;
+    justify-content: end;
+  }
+  .context .season-landscape {
+    max-width: clamp(176px, 19vw, 262px);
+  }
+}
+@media (max-width: 809px) and (min-height: 361px) {
+  .month-control .calendar-view {
+    display: flex;
+  }
+}
+@media (max-width: 365px) {
+  .month-control .calendar-view {
+    margin-inline: -2px;
+  }
+}
+@container scenery (width < 64px) {
+  .season-landscape {
+    display: none;
+  }
+}
+
+/* The month retains a seasonal tint even when a long title fills the toolbar.
+   The risk bands and their legend keep their own colours. */
+.month-control:has([data-season='winter']) {
+  --month-tint: #b6dcf8;
+}
+.month-control:has([data-season='spring']) {
+  --month-tint: #c4e895;
+}
+.month-control:has([data-season='summer']) {
+  --month-tint: #9ce0b5;
+}
+.month-control:has([data-season='autumn']) {
+  --month-tint: #ffc078;
+}
+.month-control:has(.calendar-view) .pick-month {
+  background-color: color-mix(in srgb, var(--month-tint) 33%, var(--surface));
+}
+.evening .month-control:has(.calendar-view) .pick-month {
+  background-color: color-mix(in srgb, var(--month-tint) 14%, var(--surface));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app:not(.paused) .month-control .pick-month {
+    transition: background-color 0.4s;
+  }
+  .app:not(.paused) .season-landscape path {
+    transition: fill 0.46s;
+  }
+  .app:not(.paused) .season-landscape stop {
+    transition: stop-color 0.46s;
+  }
+}

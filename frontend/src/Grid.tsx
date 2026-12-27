@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
+import { SeasonLandscape } from './SeasonLandscape'
 import {
   AlertCircle,
   Ban,
@@ -460,6 +461,11 @@ export function Grid({
           {markDemo && <DemoBadge />}
           {siteLabel && <span className="month-site ym-hide-content">{siteLabel}</span>}
         </div>
+        {historical && (
+          <div className="calendar-view" aria-hidden>
+            <SeasonLandscape month={month} />
+          </div>
+        )}
         <div className="year-rail" role="group" aria-label="Быстрый переход по году">
           {year.map(({ num, label, title, withWork, risk }, i) => {
             return (
