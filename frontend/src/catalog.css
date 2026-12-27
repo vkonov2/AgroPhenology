@@ -409,27 +409,27 @@
   --watch: #ff97ad;
 }
 :is(.detailed-calendar, .month-index) .planting,
-.day[data-period='planting'],
+.detailed-calendar [data-period='planting'],
 .reference .reference-planting {
   --shade: var(--plant);
 }
 :is(.detailed-calendar, .month-index) .development,
-.day[data-period='development'],
+.detailed-calendar [data-period='development'],
 .reference .reference-development {
   --shade: var(--grow);
 }
 :is(.detailed-calendar, .month-index) .harvest,
-.day[data-period='harvest'],
+.detailed-calendar [data-period='harvest'],
 .reference .reference-harvest {
   --shade: var(--pick);
 }
 :is(.detailed-calendar, .month-index) .care,
-.day[data-period='care'],
+.detailed-calendar [data-period='care'],
 .reference .care-info {
   --shade: var(--care);
 }
 :is(.detailed-calendar, .month-index) .observation,
-.day[data-period='observation'],
+.detailed-calendar [data-period='observation'],
 .reference .reference-observation {
   --shade: var(--watch);
 }

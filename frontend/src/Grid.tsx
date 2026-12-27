@@ -352,7 +352,6 @@ export function Grid({
   const weekday = weekdayOf(date)
   const [pointedLayer, pointAt] = useState<LayerKind>()
   const [focusedLayer, focusOn] = useState<LayerKind>()
-  const preview = pointedLayer ?? workPreview?.kind ?? focusedLayer
   const previousMonth = useRef(month)
   const dates = useRef<HTMLDivElement>(null)
   const touch = useRef<{ x: number; y: number } | null>(null)
@@ -392,6 +391,13 @@ export function Grid({
   })
   const referenceMode = historical || !available
   const markers = referenceMode ? reference.filter((e) => e.year_offset === 0) : []
+  // The summary always contains the season's dates, including hidden layers.
+  // Ignore a stale hover from a previous crop or a row with its layer turned off.
+  const activeWork =
+    workPreview && !pointedLayer && layers[workPreview.kind] && markers.includes(workPreview)
+      ? workPreview
+      : undefined
+  const preview = pointedLayer ?? activeWork?.kind ?? focusedLayer
   const monthKinds = groupOrder.filter((kind) =>
     markers.some((e) => e.kind === kind && monthOf(e.start) <= month && monthOf(e.end) >= month),
   )
@@ -506,6 +512,11 @@ export function Grid({
                 title={title}
                 aria-description={title}
                 aria-pressed={month === num}
+                data-period={
+                  activeWork && monthOf(activeWork.start) <= num && num <= monthOf(activeWork.end)
+                    ? activeWork.kind
+                    : undefined
+                }
                 className={(withWork ? 'with-work ' : '') + (risk ? 'with-risk' : '')}
                 tabIndex={month === num ? 0 : -1}
                 onKeyDown={(e) => {
@@ -745,10 +756,9 @@ export function Grid({
                   const tasks = scheduled.filter((e) => layers[e.kind])
                   const referenceDay = markers.filter((e) => e.start <= day && day <= e.end && layers[e.kind])
                   // A plan entry highlights its own dates, even if other jobs share its colour.
-                  const highlighted =
-                    workPreview && !pointedLayer
-                      ? referenceDay.includes(workPreview)
-                      : preview && referenceDay.some((entry) => entry.kind === preview)
+                  const highlighted = activeWork
+                    ? referenceDay.includes(activeWork)
+                    : preview && referenceDay.some((entry) => entry.kind === preview)
                   const names = [
                     pretty(day) + ' 2027 года',
                     weekdays[j],

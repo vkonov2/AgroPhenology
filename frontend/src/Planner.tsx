@@ -811,7 +811,10 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
         </Dialog>
       )}
       {historical || !available ? (
-        <SeasonDates calendar={calendar} jump={(d) => jump(d, false)} />
+        <SeasonDates
+          calendar={calendar}
+          jump={{ move: (date) => jump(date, false), preview: planProps.previewWork }}
+        />
       ) : (
         <div className="season-summary">
           {calendar.events.map((e) => (
@@ -855,7 +858,7 @@ export function Planner({ view, catalog, interest, change, resume }: Props) {
             historical={historical}
             siteLabel={historical ? [crop.title, place].filter(Boolean).join(' · ') : undefined}
             reference={calendar.layers}
-            workPreview={pointedWork ?? focusedWork}
+            workPreview={small ? undefined : pointedWork ?? focusedWork}
             available={available}
             weekAction={historical && weekAction}
             markDemo={small && calendar.mode === 'demo'}

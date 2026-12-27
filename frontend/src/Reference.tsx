@@ -1,4 +1,4 @@
-import { Fragment, useId, useLayoutEffect, useState, type ReactNode } from 'react'
+import { Fragment, useId, useLayoutEffect, useState, type DOMAttributes, type ReactNode } from 'react'
 import { createPortal, flushSync } from 'react-dom'
 import {
   CalendarDays,
@@ -99,13 +99,40 @@ function PlantingChoice({ rows }: { rows: CalendarLayer[] }) {
   return null
 }
 
-function SeasonOptions({ rows, jump }: { rows: CalendarLayer[]; jump: Jump }) {
+type WorkPreview = {
+  pointAtWork: (row?: CalendarLayer) => void
+  focusWork: (row?: CalendarLayer) => void
+}
+type PlanJump = { move: Jump; preview?: WorkPreview }
+
+// The season summary and month plan preview the same catalogue object.
+// Only activation changes the date. Each list chooses its own jump target.
+function periodActions(row: CalendarLayer, jump: PlanJump): DOMAttributes<HTMLButtonElement> {
+  const { pointAtWork, focusWork } = jump.preview ?? {}
+  return {
+    onPointerEnter(event) {
+      if (event.pointerType === 'mouse') pointAtWork?.(row)
+    },
+    onPointerLeave: () => pointAtWork?.(),
+    onFocus(event) {
+      if (event.currentTarget.matches(':focus-visible')) focusWork?.(row)
+    },
+    onBlur: () => focusWork?.(),
+    onClick() {
+      pointAtWork?.()
+      focusWork?.()
+      jump.move(row.start)
+    },
+  }
+}
+
+function SeasonOptions({ rows, jump }: { rows: CalendarLayer[]; jump: PlanJump }) {
   const direct = rows.find((e) => e.phase_id === 'direct')
   const seedlings = rows.find((e) => e.phase_id === 'seedlings')
   const planting = rows.filter((e) => e.phase_id === 'transplant')
   function option(row: CalendarLayer, label?: string) {
     return (
-      <button type="button" onClick={() => jump(row.start)}>
+      <button type="button" {...periodActions(row, jump)}>
         <span>
           {label && <small>{label}</small>}
           <strong>{periodText(row)}</strong>
@@ -156,7 +183,7 @@ function SeasonOptions({ rows, jump }: { rows: CalendarLayer[]; jump: Jump }) {
   )
 }
 
-export function SeasonDates({ calendar, jump }: { calendar: Calendar; jump: Jump }) {
+export function SeasonDates({ calendar, jump }: { calendar: Calendar; jump: PlanJump }) {
   const earlier = calendar.layers.find((e) => e.year_offset === -1 && e.kind === 'planting')
   return (
     <section className="season-plan" aria-label="Основные сроки">
@@ -318,12 +345,6 @@ function MonthRange({ row, month }: { row: CalendarLayer; month: number }) {
   )
 }
 
-type WorkPreview = {
-  pointAtWork: (row?: CalendarLayer) => void
-  focusWork: (row?: CalendarLayer) => void
-}
-type PlanJump = { move: Jump; preview?: WorkPreview }
-
 function PeriodRows({
   rows,
   month,
@@ -368,19 +389,7 @@ function PeriodRows({
               <button
                 className="period-jump"
                 type="button"
-                onPointerEnter={(event) => {
-                  if (event.pointerType === 'mouse') pointAtWork?.(l)
-                }}
-                onPointerLeave={() => pointAtWork?.()}
-                onFocus={(event) => {
-                  if (event.currentTarget.matches(':focus-visible')) focusWork?.(l)
-                }}
-                onBlur={() => focusWork?.()}
-                onClick={() => {
-                  pointAtWork?.()
-                  focusWork?.()
-                  jump.move(l.start)
-                }}
+                {...periodActions(l, jump)}
                 aria-description="Показать срок в календаре"
               >
                 <span>

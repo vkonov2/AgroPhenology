@@ -134,7 +134,39 @@
 .detailed-calendar .day[data-period]:has(+ .day[data-period])::before {
   right: 0;
 }
+/* Work appears above the month name, clear of the weather marks below.
+   The ring still identifies the month whose grid is displayed. */
+.year-rail button[data-period] {
+  color: var(--ink);
+  background-color: color-mix(in srgb, var(--shade) 15%, var(--surface));
+}
+.year-rail button[data-period]::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  inset-inline: 5px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--shade);
+  pointer-events: none;
+}
+@container year (width < 41ch) {
+  .year-rail button[data-period]::after {
+    top: 0;
+    height: 2px;
+  }
+}
+@media (forced-colors: active) {
+  .year-rail button[data-period]::after {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+}
 @media (prefers-reduced-motion: no-preference) {
+  .app:not(.paused) .year-rail button[data-period]::after {
+    animation: period-ink 240ms ease-out;
+    transform-origin: left;
+  }
   .app:not(.paused) .day[data-period]::before {
     animation: period-ink 220ms ease-out calc(var(--column) * 13ms) backwards;
     transform-origin: left;
