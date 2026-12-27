@@ -131,3 +131,31 @@ test('Прокрутка списка городов с клавиатуры и 
   await expect(place(page)).toHaveValue('Истра')
   await expect(cities).toHaveCount(0)
 })
+
+test('Поворот телефона сохраняет подсветку в списке и не мешает ручной прокрутке', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  const field = crop(page)
+  const pear = option(page, 'Груша')
+  const popup = page.getByRole('group', { name: 'Просмотр культур' })
+  await field.press('ArrowUp')
+  await expect(pear).toBeInViewport({ ratio: 0.99 })
+  for (const [width, height] of [
+    [390, 490],
+    [844, 390],
+  ]) {
+    await page.setViewportSize({ width, height })
+    await expect(popup).toBeInViewport({ ratio: 0.99 })
+    await expect(pear).toBeInViewport({ ratio: 0.99 })
+    await expect(field).toHaveAttribute('aria-activedescendant', (await pear.getAttribute('id'))!)
+  }
+  await field.press('Enter')
+  await expect(field).toHaveValue('Груша')
+  await field.click()
+  await expect(pear).toBeInViewport({ ratio: 0.99 })
+  await popup.evaluate((box) => {
+    box.scrollTop = 0
+    return new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())))
+  })
+  await expect(option(page, 'Картофель')).toBeInViewport({ ratio: 0.99 })
+})

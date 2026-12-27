@@ -478,14 +478,22 @@ function Picker({
     const popup = menu.current
     if (!popup) return
     const option = document.getElementById(id + cursor)
-    // Прокручиваем только варианты, не меняя положение страницы или диалога.
-    if (!option) popup.scrollTop = 0
-    else {
+    if (!option) {
+      popup.scrollTop = 0
+      return
+    }
+    // При повороте или появлении экранной клавиатуры меняется высота
+    // списка. Прокрутка внутри него сама по себе не возвращает к выбору.
+    const reveal = () => {
       const bounds = popup.getBoundingClientRect()
       const row = option.getBoundingClientRect()
       if (row.top < bounds.top) popup.scrollTop -= bounds.top - row.top + 5
-      if (row.bottom > bounds.bottom) popup.scrollTop += row.bottom - bounds.bottom + 5
+      else if (row.bottom > bounds.bottom) popup.scrollTop += row.bottom - bounds.bottom + 5
     }
+    reveal()
+    const observer = new ResizeObserver(reveal)
+    observer.observe(popup)
+    return () => observer.disconnect()
   }, [cursor, id, open, query])
 
   const clear = selected ? open : !!query
