@@ -6,9 +6,21 @@
 }
 .substance-guide .disclosure {
   min-height: 44px;
-  padding: 8px 0;
+  padding: 4px 0;
   text-align: left;
-  border-radius: 9px;
+  border-radius: 12px;
+}
+.substance-guide .guide-book {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 2px;
+  border-radius: 10px;
+  background: linear-gradient(140deg, color-mix(in srgb, var(--green) 10%, transparent), transparent);
+}
+.guide-page {
+  opacity: 0;
+  transform-origin: 32px 32px;
 }
 .substance-guide-body {
   padding-top: 8px;
@@ -51,7 +63,13 @@
   margin-top: 12px;
   padding: 12px;
   border-radius: 14px;
-  background: color-mix(in srgb, var(--surface), var(--green) 6%);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--surface), var(--green) 8%), var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--green) 17%, transparent);
+}
+.substance-results > div + div {
+  padding-top: 8px;
+  margin-top: -6px;
+  border-top: 1px dashed color-mix(in srgb, var(--green) 30%, transparent);
 }
 .substance-results h4 {
   color: var(--green);
@@ -66,6 +84,43 @@
 }
 .substance-results li::marker {
   color: var(--green);
+}
+@media screen and (prefers-reduced-motion: no-preference) {
+  .app:not(.paused) .substance-guide [aria-expanded='true'] .guide-page {
+    animation: guide-page-turn 620ms ease-in-out;
+  }
+  .app:not(.paused) .substance-guide-body:not([hidden]) {
+    animation: care-note 250ms ease-out;
+  }
+  .app:not(.paused) .substance-results li {
+    animation: guide-entry 240ms ease-out;
+  }
+  .app:not(.paused) :is(.substance-guide, .care-info) .lucide-chevron-down {
+    transition: transform 280ms var(--spring);
+  }
+}
+@keyframes guide-page-turn {
+  from {
+    transform: scaleX(1);
+    opacity: 0;
+  }
+  15%,
+  85% {
+    opacity: 1;
+  }
+  50% {
+    transform: scaleX(0.05) skewY(-6deg);
+  }
+  to {
+    transform: scaleX(-1);
+    opacity: 0;
+  }
+}
+@keyframes guide-entry {
+  from {
+    transform: translateX(4px);
+    opacity: 0.7;
+  }
 }
 @media (min-width: 960px) and (min-height: 286px) and (max-height: 519px) {
   .planner .substance-guide {

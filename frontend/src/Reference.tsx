@@ -1,7 +1,6 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal, flushSync } from 'react-dom'
 import {
-  BookOpen,
   CalendarDays,
   ChevronDown,
   ChevronRight,
@@ -346,7 +345,36 @@ function Care({
           setOpen(!open)
         }}
       >
-        <Leaf size={17} />
+        <svg
+          className="care-sketch"
+          viewBox="0 0 64 64"
+          aria-hidden
+          focusable="false"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <ellipse cx="32" cy="55" rx="26" ry="3" fill="#795526" opacity=".14" />
+          <g className="care-shoot">
+            <path d="M13 54q1-18-10-18 1 11 10 11-2-12 11-16-1 13-9 13Z" fill="#448353" />
+            <path d="M14 44q0-10 10-13L14 44M12 47Q11 36 3 36Z" fill="#a2c94b" />
+          </g>
+          <path className="care-drop" d="M14 26q-7 9 0 10 7-1 0-10" fill="#37aed3" />
+          <g className="care-can">
+            <path
+              fill="none"
+              stroke="#286577"
+              strokeWidth="5"
+              d="M46 28C68 12 62 47 49 43M27 29C15 5 43 2 43 21"
+            />
+            <path fill="none" stroke="#72babb" strokeWidth="2" d="M27 28C15 5 43 2 43 21" />
+            <path fill="#438a9a" d="M32 44 14 23l4-3 15 13M25 25h27l-2 23q-10 6-24 0Z" />
+            <path fill="#72bfbd" d="M26 26h17l-3 24q-7 1-13-2ZM15 23l3-3 9 11v4Z" />
+            <path fill="#d2eee0" d="M29 27h3l-1 18h-2Z" />
+            <ellipse cx="38" cy="25" rx="14" ry="4" fill="#204e62" stroke="#8acaca" strokeWidth="2" />
+            <path fill="#e9a43c" stroke="#945323" strokeWidth="1.5" d="M10 19q10-5 10 3L10 28Z" />
+            <path fill="#ffda78" d="M10 20q4-3 8-1l-8 5Z" />
+          </g>
+        </svg>
         Уход и подкормки
         <ChevronDown size={16} />
       </button>
@@ -385,7 +413,30 @@ function SubstanceGuide({ entries, issues }: { entries: SubstanceEntry[]; issues
         aria-controls={id}
         onClick={() => setOpen(!open)}
       >
-        <BookOpen size={17} />
+        <svg className="guide-book" viewBox="0 0 64 64" aria-hidden focusable="false" strokeLinejoin="round">
+          <path fill="#23664d" d="M2 14h60v39H39q-7 7-14 0H2Z" />
+          <path fill="#78a94d" d="M2 14h30v40L2 52Z" />
+          <path
+            fill="#fff5ce"
+            stroke="#bd894c"
+            strokeWidth="2"
+            d="M32 17Q21 9 6 10v37q14-2 26 5 12-7 26-5V10q-15-1-26 7Z"
+          />
+          <path
+            d="M32 17v35M12 33h12M12 39h9M39 26h13M39 32h10M39 38h13"
+            stroke="#bd894c"
+            strokeWidth="2.4"
+          />
+          <path fill="#568043" d="M24 28Q10 30 11 16q13 0 13 12" />
+          <path
+            className="guide-page"
+            fill="#fffcdf"
+            stroke="#c19354"
+            strokeWidth="1.6"
+            d="M32 17Q44 7 55 9v35q-12-3-23 8Z"
+          />
+          <path fill="#db643a" d="M44 11l7-1v12l-4-3-3 4Z" />
+        </svg>
         Действующие вещества
         <ChevronDown size={16} />
       </button>
