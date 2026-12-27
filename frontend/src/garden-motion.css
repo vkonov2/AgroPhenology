@@ -318,9 +318,16 @@
 }
 .garden-cat {
   width: 100%;
-  display: block;
+  aspect-ratio: 186 / 144;
   overflow: visible;
   filter: drop-shadow(0 4px 4px #33240a5c);
+}
+.garden-cat :is(svg, .kitten-face, .kitten-awake) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
 }
 .garden-friend .amber {
   left: 71%;
@@ -330,31 +337,30 @@
   animation: none;
 }
 .kitten-ear {
-  transform-origin: 78px 41px;
+  transform-origin: 42% 28.5%;
 }
 .kitten-face {
-  transform-origin: 107px 80px;
+  transform-origin: 57.5% 55.5%;
   transform: rotate(6deg);
 }
 .kitten-awake {
-  transform-box: fill-box;
-  transform-origin: center;
+  transform-origin: 50% 38.89%;
 }
 .kitten-asleep,
 .evening .kitten-awake {
   display: none;
 }
 .kitten-tail {
-  transform-origin: 54px 111px;
+  transform-origin: 29% 77%;
 }
 .kitten-flank {
-  transform-origin: 81px 113px;
+  transform-origin: 43.5% 78.5%;
 }
 .evening .kitten-asleep {
   display: block;
 }
 .evening .kitten-face {
-  transform: translate(-3px, 7px) rotate(-10deg);
+  transform: translate(-1.6%, 4.86%) rotate(-10deg);
 }
 .evening .garden-cat {
   filter: saturate(0.82) brightness(0.79) drop-shadow(0 -1px 1px #adcffc91) drop-shadow(0 5px 5px #05082982);
@@ -370,6 +376,11 @@
     width: 79px;
   }
 }
+@media (max-width: 720px) and (min-height: 606px) and (max-height: 790px) {
+  .garden-friend {
+    width: min(26vw, 14svh);
+  }
+}
 @media (max-width: 530px) and (max-height: 590px) {
   .garden-friend {
     width: clamp(62px, 45svh - 181px, 79px);
@@ -377,7 +388,7 @@
 }
 @media (min-width: 531px) and (max-height: 500px) {
   .garden-friend {
-    width: clamp(44px, 16.5svh, 79px);
+    width: clamp(43px, 17svh - 9px, 79px);
   }
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -456,43 +467,43 @@
 }
 @keyframes follow-butterfly {
   16% {
-    transform: translate(3px, -2px) rotate(14deg);
+    transform: translate(1.61%, -1.39%) rotate(14deg);
   }
   29% {
-    transform: translate(5px, 1px) rotate(9deg);
+    transform: translate(2.69%, 0.69%) rotate(9deg);
   }
   46% {
-    transform: translateY(-3px) rotate(0deg);
+    transform: translateY(-2%) rotate(0deg);
   }
   59% {
-    transform: translate(-3px, 0) rotate(-12deg);
+    transform: translate(-1.61%, 0%) rotate(-12deg);
   }
   69% {
-    transform: translate(-6px, 3px) rotate(-16deg);
+    transform: translate(-3.23%, 2.08%) rotate(-16deg);
   }
   90% {
-    transform: translateY(-2px) rotate(-3deg);
+    transform: translateY(-1.4%) rotate(-3deg);
   }
 }
 @keyframes trace-wings {
   0%,
   100% {
-    transform: translate(0.9px, -1.4px);
+    transform: translate(0.48%, -0.97%);
   }
   14%,
   31% {
-    transform: translate(2px, -0.9px);
+    transform: translate(1.08%, -0.62%);
   }
   44%,
   85% {
-    transform: translate(0, -1.7px);
+    transform: translate(0%, -1.18%);
   }
   55%,
   76% {
-    transform: translate(-1.6px, -1px);
+    transform: translate(-0.86%, -0.69%);
   }
   66% {
-    transform: translate(-2px, 0.6px);
+    transform: translate(-1.08%, 0.42%);
   }
 }
 @keyframes kitten-blink {
@@ -539,7 +550,7 @@
 }
 @keyframes doze {
   50% {
-    transform: translate(-3px, 4px) rotate(-7deg);
+    transform: translate(-1.61%, 2.78%) rotate(-7deg);
   }
 }
 @keyframes breathe-in {

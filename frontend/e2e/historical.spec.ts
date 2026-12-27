@@ -101,6 +101,33 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await simpleCopy(page)
   })
 
+  test('Сад и пауза помещаются под формой на коротких экранах', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await page.goto('/')
+    await expect(page.locator('.hero .choice')).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    const pause = button(page, 'Приостановить анимацию')
+    for (const [width, height] of [
+      [320, 568],
+      [375, 667],
+      [390, 700],
+      [414, 736],
+      [568, 320],
+      [667, 375],
+      [768, 768],
+      [820, 820],
+    ]) {
+      await page.setViewportSize({ width, height })
+      await expect(pause).toBeInViewport({ ratio: 1 })
+      const freeSpace = await page.locator('.garden-cat').evaluate((cat) => {
+        const edge = document.querySelector('.hero .choice')!.getBoundingClientRect().bottom
+        // Include the full height of the butterfly's arc.
+        return window.innerHeight - edge - 1.06 * cat.getBoundingClientRect().width
+      })
+      expect(freeSpace, width + '×' + height).toBeGreaterThanOrEqual(0)
+    }
+  })
+
   test('Рисунки в небе не перекрывают заголовок даже при ошибке формы', async ({ page }) => {
     await page.goto('/')
     await choose(page, 'crop', 'Земляника садовая')

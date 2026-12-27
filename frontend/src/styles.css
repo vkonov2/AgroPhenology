@@ -336,6 +336,7 @@ small {
   flex-wrap: wrap;
 }
 .failure button {
+  scroll-margin-block: 10px;
   min-height: 44px;
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -1777,7 +1778,7 @@ figcaption {
     padding-block: 20px;
   }
   .home {
-    padding-bottom: 29svh;
+    padding-bottom: clamp(24svh, 65svh - 280px, 29svh);
   }
   .painting {
     max-height: 53svh;
@@ -1839,7 +1840,7 @@ figcaption {
     grid-column: 1/-1;
   }
   .home {
-    padding-bottom: 32svh;
+    padding-bottom: clamp(18svh, 100svh - 644px, 32svh);
   }
   .landscape .painting {
     height: max(33.35vw, 32svh);
@@ -1950,7 +1951,7 @@ figcaption {
     padding: 7px 11px;
   }
   .home {
-    padding-bottom: clamp(155px, 24svh, 260px);
+    padding-bottom: clamp(141px, 100svh - 642px, min(24svh, 260px));
   }
   .home .choice {
     width: min(460px, 100%);
@@ -4133,7 +4134,7 @@ input::placeholder {
 /* Leave a visible strip of garden below the form on shorter portrait screens. */
 @media (max-width: 720px) and (max-height: 790px) {
   .home {
-    padding-bottom: clamp(70px, calc(48svh - 192px), 187px);
+    padding-bottom: clamp(70px, min(48svh - 192px, 21svh - 38px), 142px);
   }
   .home .top {
     padding-block: clamp(6px, calc(5svh - 26px), 14px);
@@ -4316,20 +4317,65 @@ input::placeholder {
     gap: 8px;
   }
 }
-@media (min-width: 531px) and (max-width: 779px) and (max-height: 340px) {
-  .home .top {
-    padding-block: 4px;
-  }
-  .hero h1 {
-    margin-top: 4px;
-  }
-  .hero .sub,
-  .hero .hint {
-    margin-top: 6px;
+/* Put the privacy note beside the action on a short landscape phone.
+   A larger type setting can still switch the whole form to one column. */
+@media (min-width: 531px) and (max-width: 779px) and (max-height: 405px) {
+  .app.home {
+    padding-bottom: clamp(48px, 17svh - 5px, 68px);
   }
   .home .choice {
-    margin-top: 8px;
-    padding-block: 10px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px 10px;
+    padding-block: 9px;
+  }
+  .home .choice > * {
+    grid-column: 1 / -1;
+  }
+  @container (min-width: calc(27ch + 113px)) {
+    .hero .fields {
+      display: contents;
+    }
+    .hero .fields .go {
+      grid-area: 2 / 2;
+    }
+    .hero .hint {
+      grid-area: 2 / 1;
+      margin-top: 0;
+      text-wrap: pretty;
+      text-align: left;
+      line-height: 1.24;
+    }
+  }
+}
+@media (min-width: 531px) and (max-width: 779px) and (max-height: 340px) {
+  .home .top {
+    padding-block: 3px;
+  }
+  .home .how {
+    min-height: 35px;
+  }
+  .hero {
+    --field-height: 44px;
+    padding-top: 0;
+  }
+  .hero h1,
+  .hero .sub {
+    margin-top: 4px;
+  }
+  .hero .choice {
+    margin-top: 6px;
+  }
+  .hero .picker .open-map {
+    margin-block: -7px 1px;
+  }
+  .hero .picker label {
+    margin-bottom: 3px;
+  }
+  .motion {
+    bottom: 5px;
+    min-width: 36px;
+    min-height: 36px;
   }
 }
 @media (max-width: 959px) and (min-height: 606px) {
