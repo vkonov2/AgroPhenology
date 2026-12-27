@@ -7,6 +7,7 @@ import {
   checkPublicCopy,
   change,
   choose,
+  date,
   details,
   mobileViewport,
   goMonth,
@@ -1872,6 +1873,45 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await expect(page.locator('.day[aria-pressed="true"]')).toBeInViewport({ ratio: 1 })
   })
   for (const width of [360, 1280]) {
+    test('Стадии роста • из дня в июнь, из плана месяца в сентябрь · ' + width, async ({ page }) => {
+      const log = observe(page)
+      await page.setViewportSize({ width, height: width === 360 ? 640 : 800 })
+      await start(page)
+      await goMonth(page, 7)
+      await date(page, '07-05').press('Enter')
+      const panel = page.locator(width < 960 ? 'dialog.sheet' : 'aside').locator('.reference-development')
+      await expect(panel).toContainText('Цветение')
+      await expect(panel.locator('.phase-art')).toBeVisible()
+      await panel.getByRole('button', { name: /Все стадии/ }).press('Enter')
+      const stages = panel.locator('.phase-sequence').getByRole('button')
+      await expect(stages).toHaveCount(3)
+      await expect(stages.nth(0)).toHaveAccessibleName(/Рост зелени и завязей.*июнь/)
+      await expect(stages.nth(1)).toHaveAccessibleName(/Цветение.*июль/)
+      await expect(stages.nth(2)).toHaveAccessibleName(/Подготовка к зиме.*сентябрь.*октябрь/)
+      await stages.first().press('Enter')
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+      const selected = page.locator('.day[aria-pressed=true]')
+      await expect(selected).toHaveAttribute('data-date', '2027-06-01')
+      await expect(selected).toBeFocused()
+      await expect(selected).toBeInViewport({ ratio: 1 })
+
+      const plan = page.locator('.reference-development')
+      const expand = plan.getByRole('button', { name: /Все стадии/ })
+      await expand.click()
+      await expect(plan.getByRole('button', { name: /Свернуть/ })).toHaveAttribute('aria-expanded', 'true')
+      await plan.getByRole('button', { name: /Свернуть/ }).click()
+      await expect(expand).toHaveAttribute('aria-expanded', 'false')
+      await expect(plan.locator('.phase-sequence')).toBeHidden()
+      await expect(selected).toHaveAttribute('data-date', '2027-06-01')
+      await expand.click()
+      await plan.getByRole('button', { name: /Подготовка к зиме/ }).click()
+      await expect(selected).toHaveAttribute('data-date', '2027-09-01')
+      await expect(selected).toBeFocused()
+      await expect(selected).toBeInViewport({ ratio: 1 })
+      expect(log.forPath('forecast')).toHaveLength(0)
+      expect(log.events()).not.toContain('week_open')
+    })
+
     test(
       'План работ • календарь выше вопроса, переход из пустого месяца и дня · ' + width,
       async ({ page }) => {

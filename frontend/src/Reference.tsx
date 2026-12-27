@@ -1,4 +1,4 @@
-import { Fragment, useId, useLayoutEffect, useState } from 'react'
+import { Fragment, useId, useLayoutEffect, useState, type ReactNode } from 'react'
 import { createPortal, flushSync } from 'react-dom'
 import {
   CalendarDays,
@@ -32,7 +32,7 @@ import type { Layers } from './session'
 import { Materials } from './Materials'
 import { GuideArt } from './GuideArt'
 import { MonthStamp } from './MonthStamp'
-import { CareArt, FieldEdge, SeasonArt } from './SeasonArt'
+import { CareArt, FieldEdge, PhaseArt, SeasonArt } from './SeasonArt'
 import { useExpandedPanel } from './shared'
 import './care.css'
 import './substance-guide.css'
@@ -190,29 +190,37 @@ function IssueMaterial({ calendar, id }: { calendar: Calendar; id: string }) {
     <Materials key={calendar.calendar_id + id} calendar={calendar} issue={issue} availability={info} />
   ) : null
 }
+// Keep ordinals like «3-я» intact on narrow cards without changing the source text.
+function periodCaption(row: CalendarLayer) {
+  const text = periodText(row)
+  if (!text.includes('декада')) return text
+  return text.split(/(\d-я)/).map((part, i) => (i % 2 ? <span className="ordinal" key={i}>{part}</span> : part))
+}
+
 function PeriodLabel({ row: l, standalone = false }: { row: CalendarLayer; standalone?: boolean }) {
   const variant = extraVariant(l)
+  const period = periodCaption(l)
   // The condition already states the period for these entries in the care calendar.
   const datedCare = l.kind === 'care' && /^(С середины июня|В конце июля|В октябре),/.test(l.condition ?? '')
   return (
     <>
       {!standalone && l.kind === 'harvest' && l.title === groups.harvest.label ? (
         <>
-          <strong>{variantLabel(l) ?? periodText(l)}</strong>
-          {l.variant && <small>{periodText(l)}</small>}
+          <strong>{variantLabel(l) ?? period}</strong>
+          {l.variant && <small>{period}</small>}
           {l.condition && <small>{l.condition}</small>}
         </>
       ) : l.kind === 'care' && l.title === groups.care.label && l.condition && !l.variant ? (
         <>
           <strong>{l.condition}</strong>
-          {!datedCare && <small>{periodText(l)}</small>}
+          {!datedCare && <small>{period}</small>}
         </>
       ) : (
         <>
           <strong>{l.title}</strong>
           {variant && <span> · {variant}</span>}
           <small>
-            {!datedCare && periodText(l)}
+            {!datedCare && period}
             {!datedCare && l.condition && ' · '}
             {l.condition}
           </small>
@@ -307,7 +315,18 @@ function PeriodRows({
       {rows.map((l, i) => {
         // Print uses the original plain labels and a comma-separated nutrient list.
         const illustrated = !!month && l.kind === 'care' && !!(l.guidance || l.nutrients?.length)
-        const label = illustrated ? <CareHeading row={l} /> : <PeriodLabel row={l} />
+        const label = illustrated ? (
+          <CareHeading row={l} />
+        ) : calendar && l.kind === 'development' ? (
+          <span className="phase-caption">
+            <span>
+              <PeriodLabel row={l} />
+            </span>
+            <PhaseArt phase={l.phase_id ?? ''} crop={calendar.crop_id} />
+          </span>
+        ) : (
+          <PeriodLabel row={l} />
+        )
         return (
           <li key={i} data-selected={(selected && covers(l, selected)) || undefined}>
             {jump ? (
@@ -346,6 +365,67 @@ function PeriodRows({
         )
       })}
     </ul>
+  )
+}
+
+function GrowthStages({
+  calendar,
+  date,
+  showWork,
+  children,
+}: {
+  calendar: Calendar
+  date: string
+  showWork: ShowWork
+  children: ReactNode
+}) {
+  const [open, expand] = useState(false)
+  const panel = useExpandedPanel(open)
+  const id = useId()
+  // Keep the catalogue's original date precision and gaps between stages.
+  const stages = calendar.layers
+    .filter((l) => l.year_offset === 0 && l.kind === 'development')
+    .sort((a, b) => a.start.localeCompare(b.start))
+  return (
+    <div className="reference-group reference-development" ref={panel}>
+      <div className="phase-header">
+        <h4>{groups.development.label}</h4>
+        {stages.length > 1 && (
+          <button type="button" aria-expanded={open} aria-controls={id} onClick={() => expand(!open)}>
+            {open ? 'Свернуть' : 'Все стадии'}
+            <ChevronDown size={16} />
+          </button>
+        )}
+      </div>
+      <div id={id}>
+        {open ? (
+          <ol className="phase-sequence" aria-label="Стадии роста за сезон">
+            {stages.map((row) => (
+              <li key={row.start + row.phase_id}>
+                <button
+                  type="button"
+                  aria-current={covers(row, date) ? 'step' : undefined}
+                  aria-description="Показать начало периода в календаре"
+                  onClick={() => {
+                    // This is a seasonal jump, not the clipped part of a month bar.
+                    expand(false)
+                    showWork(row.start)
+                  }}
+                >
+                  <PhaseArt phase={row.phase_id ?? ''} crop={calendar.crop_id} />
+                  <span>
+                    <PeriodLabel row={row} />
+                  </span>
+                  <ArrowUpRight size={17} />
+                </button>
+              </li>
+            ))}
+          </ol>
+        ) : (
+          children
+        )}
+      </div>
+    </div>
   )
 }
 
@@ -883,6 +963,22 @@ export function ReferencePlan({
               selected={dayOnly ? undefined : date}
             />
           )
+        const periods = (
+          <PeriodRows
+            month={month}
+            calendar={calendar}
+            sharedIssue={skipIssue}
+            jump={jump}
+            rows={entries}
+            selected={dayOnly ? undefined : date}
+          />
+        )
+        if (kind === 'development' && showWork)
+          return (
+            <GrowthStages key={kind} calendar={calendar} date={date} showWork={showWork}>
+              {periods}
+            </GrowthStages>
+          )
         const { label } = groups[kind]
         return (
           <div key={kind} className={'reference-group reference-' + kind}>
@@ -893,14 +989,7 @@ export function ReferencePlan({
               {label}
             </h4>
             {kind === 'planting' && <PlantingChoice rows={entries} />}
-            <PeriodRows
-              month={month}
-              calendar={calendar}
-              sharedIssue={skipIssue}
-              jump={jump}
-              rows={entries}
-              selected={dayOnly ? undefined : date}
-            />
+            {periods}
           </div>
         )
       })}

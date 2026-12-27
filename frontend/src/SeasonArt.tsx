@@ -285,3 +285,163 @@ export function CareArt({ kind }: { kind: 'feeding' | 'care' | 'skip' }) {
     </svg>
   )
 }
+
+// A small botanical plate. Its silhouette follows the catalogue phase, never the displayed month.
+function Blade({ pose, autumn = false }: { pose: string; autumn?: boolean }) {
+  return (
+    <g transform={pose}>
+      <path d="M0 0C-4-22 14-30 34-27Q29-1 0 0" fill={autumn ? '#c4632e' : '#34845a'} />
+      <path d="M0 0C-4-22 14-30 34-27Q14-22 0 0" fill={autumn ? '#fbb130' : '#87bd42'} />
+      <path d="M0 0Q10-17 29-25M10-12l2-9m4 5 9-1" fill="none" stroke="#f0f995" strokeWidth="1.5" />
+    </g>
+  )
+}
+
+function PhasePlant({ phase, crop }: { phase: string; crop: string }) {
+  const allium = crop === 'onion' || crop === 'winter_garlic'
+  const knownFruit =
+    Object.hasOwn(fruit, crop) || ['tomato', 'apple', 'cucumber', 'strawberry'].includes(crop)
+  // Fruit's existing basket fallback is a tomato. Never imply that crop for a new catalogue entry.
+  if (!allium && !knownFruit && crop !== 'potato') phase = 'growth'
+  if (allium && (phase === 'bulb' || phase === 'fruiting'))
+    return (
+      <>
+        <path d="M9 49Q41 36 87 49Q84 65 47 64T9 49" fill="#b57545" />
+        <path d="M15 50h3m8 7 3 1m40-2 2-1m6-4h3" stroke="#ffd085" strokeWidth="2" />
+        <g className="phase-accent">
+          <path
+            d="M46 44Q44 21 21 9Q32 21 41 45M44 40Q36 14 48 4L51 39Q56 11 76 8Q62 19 54 44"
+            fill="#47904e"
+          />
+          <path d="M47 36Q43 18 48 4L50 37M52 39Q56 11 76 8Q62 16 52 39" fill="#9dca4b" />
+        </g>
+        <g transform={phase === 'bulb' ? 'translate(48 46) scale(.93)' : 'translate(48 43) scale(1.33)'}>
+          <Fruit crop={crop} />
+        </g>
+      </>
+    )
+  if (phase === 'fruiting' && knownFruit)
+    return (
+      <>
+        <Blade pose="translate(40 43) scale(-.95 .95)" />
+        <Blade pose="translate(57 33) scale(.85)" />
+        <Blade pose="translate(43 53) rotate(25) scale(1.22 .93)" />
+        <g className="phase-accent">
+          <g transform="translate(45 37) scale(1.5)">
+            <Fruit crop={crop} />
+            {crop === 'strawberry' && (
+              <path d="M-11-3Q-11-6-9-7" stroke="#ffafa5" strokeWidth="2" fill="none" />
+            )}
+            {crop === 'cucumber' && (
+              <path d="M5-10Q8-17 11-15" stroke="#d6e985" strokeWidth="2" fill="none" />
+            )}
+          </g>
+        </g>
+      </>
+    )
+  if (phase === 'winter')
+    return (
+      <>
+        <path d="M14 59Q39 49 69 17M37 46L34 20M50 35L77 36" stroke="#925237" strokeWidth="5" fill="none" />
+        <path d="M14 58Q38 47 68 16" stroke="#edb76b" strokeWidth="2" fill="none" />
+        <Blade pose="translate(35 37) scale(-.83 1)" autumn />
+        <Blade pose="translate(42 46) rotate(50)" autumn />
+        <g className="phase-accent" stroke="#60b6ce" strokeWidth="2.4">
+          {[0, 60, 120, 180, 240, 300].map((angle) => (
+            <path key={angle} d="M54 19V5m-4 3 4 4 4-4" transform={`rotate(${angle} 54 19)`} />
+          ))}
+        </g>
+      </>
+    )
+  if (phase === 'green_cone' || phase === 'budding') {
+    const pink = phase === 'budding'
+    return (
+      <>
+        <path
+          d="M18 61Q47 47 64 22M36 50L31 28M48 40L68 42"
+          stroke={pink ? '#377448' : '#8c5634'}
+          strokeWidth="5"
+          fill="none"
+        />
+        <path d="M17 60Q48 44 61 24" stroke={pink ? '#b5d244' : '#e5a464'} strokeWidth="1.8" fill="none" />
+        <g className="phase-accent">
+          {[
+            'translate(30 34) rotate(-23)',
+            'translate(59 29) rotate(32) scale(1.13)',
+            'translate(64 42) rotate(78) scale(.87)',
+          ].map((pose) => (
+            <g key={pose} transform={pose}>
+              <path fill={pink ? '#d84970' : '#6da035'} d="M0 0C-10-3-9-17-1-23Q13-10 0 0" />
+              <path fill={pink ? '#ffb1b8' : '#cdf069'} d="M-2-2Q-13-14-1-23Q-6-17-2-2" />
+              <path fill={pink ? '#458347' : '#aa6a34'} d="M0 2Q-11 0-10-12L0-4L9-13Q10-4 0 2" />
+            </g>
+          ))}
+        </g>
+      </>
+    )
+  }
+  return (
+    <>
+      <path d="M44 61Q50 42 46 22" stroke="#357048" strokeWidth="4" fill="none" />
+      <Blade pose="translate(46 57) scale(-1 1)" />
+      <Blade pose="translate(47 51) rotate(7)" />
+      <g className="phase-accent">
+        {phase === 'flowering' ? (
+          <g transform="translate(45 25)">
+            {[0, 72, 144, 216, 288].map((angle) => (
+              <g key={angle} transform={`rotate(${angle})`}>
+                <path
+                  d="M0 2C-25-17 0-27 0-19C3-27 21-15 0 2"
+                  fill={crop === 'potato' ? '#c39bea' : '#fffdf5'}
+                  stroke={crop === 'potato' ? '#774b9e' : '#c6909a'}
+                  strokeWidth="1.1"
+                />
+                <path d="M0-3L-2-12L1-7L5-12L2-3" fill="#f3cce4" />
+              </g>
+            ))}
+            <circle r="8" fill="#d67717" />
+            <circle cx="-1" cy="-1" r="6.5" fill="#ffca39" />
+            <path d="M-4-3h1m4-1h1m-4 6h1" stroke="#fff6a9" strokeWidth="2.6" />
+          </g>
+        ) : phase === 'setting' ? (
+          <>
+            <path d="M45 39Q48 9 23 19M46 22Q65 1 71 22" stroke="#478141" strokeWidth="3" fill="none" />
+            {[23, 71].map((x) => (
+              <g key={x} transform={`translate(${x} ${x === 23 ? 23 : 26})`}>
+                <ellipse rx="9" ry="11" fill="#5c942c" />
+                <ellipse cx="-2" cy="-2" rx="6" ry="8" fill="#b2d853" />
+                <path d="M-8-4L0-12L8-5L0-8" fill="#336c39" />
+                <circle cx="-4" cy="-3" r="2" fill="#f1ffa0" />
+              </g>
+            ))}
+          </>
+        ) : (
+          <>
+            <Blade pose="translate(47 30) rotate(-10) scale(.74)" />
+            {phase === 'leaf_growth' && <Blade pose="translate(47 37) scale(-.89 .98)" />}
+            <path d="M25 14Q16 26 25 26T25 14" fill="#76c1cd" />
+            <circle cx="23" cy="21" r="1.5" fill="white" />
+          </>
+        )}
+      </g>
+    </>
+  )
+}
+
+export function PhaseArt({ phase, crop }: { phase: string; crop: string }) {
+  return (
+    <svg
+      className="phase-art"
+      viewBox="0 0 96 72"
+      aria-hidden
+      focusable="false"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <ellipse cx="48" cy="64" rx="32" ry="3" fill="#583304" opacity=".14" />
+      <g className="phase-shoot">
+        <PhasePlant phase={phase} crop={crop} />
+      </g>
+    </svg>
+  )
+}
