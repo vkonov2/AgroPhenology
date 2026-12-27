@@ -357,26 +357,58 @@ const inspectionGuide = {
   none: {
     Icon: Smile,
     title: 'Ухаживайте как обычно',
-    check: 'При поливе осматривайте листья. В этом сезоне условия могут измениться.',
-    flowers: 'Оценка относится только к периоду цветения земляники. В этом сезоне условия могут измениться.',
+    check: (
+      <>
+        <b>При поливе</b> осматривайте листья. В этом сезоне условия могут измениться.
+      </>
+    ),
+    flowers: (
+      <>
+        Оценка относится <b>только к периоду цветения</b> земляники. В этом сезоне условия могут измениться.
+      </>
+    ),
   },
   rare: {
     Icon: Search,
     title: 'Проверьте растения при обычном обходе',
-    check: 'Загляните под листья и проверьте молодые побеги.',
-    flowers: 'Если в эту неделю земляника цветёт, осмотрите цветки.',
+    check: (
+      <>
+        Загляните <b>под листья</b> и проверьте молодые побеги.
+      </>
+    ),
+    flowers: (
+      <>
+        Если в эту неделю <b>земляника цветёт</b>, осмотрите цветки.
+      </>
+    ),
   },
   recurring: {
     Icon: Target,
     title: 'Запланируйте осмотры',
-    check: 'Каждые 3–5 дней проверяйте, не появились ли пятна на листьях.',
-    flowers: 'Если в эту неделю земляника цветёт, осматривайте цветки каждые 3–5 дней.',
+    check: (
+      <>
+        <b>Каждые 3–5 дней</b> проверяйте, не появились ли пятна на листьях.
+      </>
+    ),
+    flowers: (
+      <>
+        Если в эту неделю земляника цветёт, осматривайте цветки <b>каждые 3–5 дней</b>.
+      </>
+    ),
   },
   frequent: {
     Icon: Shield,
     title: 'Начните обход с этой культуры',
-    check: 'Осматривайте листья каждый день. Отмечайте, где появились новые пятна.',
-    flowers: 'Если в эту неделю земляника цветёт, осматривайте цветки каждый день.',
+    check: (
+      <>
+        Осматривайте листья <b>каждый день</b>. Отмечайте, где появились новые пятна.
+      </>
+    ),
+    flowers: (
+      <>
+        Если в эту неделю земляника цветёт, осматривайте цветки <b>каждый день</b>.
+      </>
+    ),
   },
 }
 
@@ -439,6 +471,37 @@ function InspectionPlant({ flowering }: { flowering: boolean }) {
   )
 }
 
+function InspectionSky() {
+  return (
+    <svg className="inspection-sky" viewBox="0 0 145 80" aria-hidden focusable="false" fill="none">
+      <g className="inspection-light">
+        <circle cx="51" cy="31" r="26" fill="#ffdb74" opacity=".14" />
+        <circle cx="51" cy="31" r="20" fill="#ffe680" opacity=".2" />
+        <circle className="inspection-sun" cx="51" cy="31" r="15" fill="#ffda71" />
+        <path className="inspection-moon" d="M56 17A15 15 0 1 0 65 37Q46 38 56 17Z" fill="#fff3bc" />
+        <path
+          className="inspection-moon"
+          d="M66 12v8m-4-4h8M82 21v5m-2.5-2.5h5M30 7v5m-2.5-2.5h5"
+          stroke="#fffde2"
+          strokeWidth="1.8"
+        />
+      </g>
+      <path d="M9 33q6-4 13-3c3-10 15-12 20-2q14-2 17 5Z" fill="#fffbe0" opacity=".7" />
+      <path
+        className="inspection-sun"
+        d="M7 10q5-1 7 3 2-4 7-3M25 18q3-1 5 2 2-3 5-2"
+        stroke="#fef8d5"
+        strokeWidth="1.6"
+      />
+      <path d="M0 65Q38 28 81 44T145 32V80H0Z" fill="#abcf76" />
+      <path d="M0 54Q31 44 73 59Q109 39 145 48V80H0Z" fill="#79ac52" />
+      <path d="M0 59Q69 43 138 80H0Z" fill="#497f45" />
+      <path d="M0 80Q49 50 145 61V80Z" fill="#2c6548" />
+      <path d="M36 80Q66 62 104 61M59 80Q82 65 108 62M81 80Q94 69 114 64" stroke="#8eb155" strokeWidth="3" />
+    </svg>
+  )
+}
+
 function InspectionHint({
   w,
   period,
@@ -474,17 +537,21 @@ function InspectionHint({
   return (
     <>
       <div className="inspection-hint">
-        <span className="inspection-emblem" aria-hidden>
-          <InspectionPlant flowering={flowering} />
-          <guide.Icon size={18} aria-hidden />
-        </span>
-        <strong>
-          {before ? 'Если растения уже на грядке' : after ? 'Если урожай ещё не собран' : guide.title}
-        </strong>
+        <div className="inspection-heading">
+          <strong>
+            {before ? 'Если растения уже на грядке' : after ? 'Если урожай ещё не собран' : guide.title}
+          </strong>
+          <span className="inspection-emblem" aria-hidden>
+            <InspectionSky />
+            <InspectionPlant flowering={flowering} />
+            <guide.Icon size={18} aria-hidden />
+          </span>
+        </div>
         <p>{flowering ? guide.flowers : guide.check}</p>
         {!flowering && positive && layers.development && phases.length > 0 && (
           <p className="inspection-phase">
-            По календарю — {phases.map((row) => row.title.toLowerCase()).join(', ')}.
+            <Leaf size={15} aria-hidden />
+            <span>По календарю — {phases.map((row) => row.title.toLowerCase()).join(', ')}.</span>
           </p>
         )}
       </div>
