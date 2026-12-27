@@ -16,9 +16,13 @@
   }
 }
 .season-plan {
+  container: schedule / inline-size;
   margin-bottom: 18px;
   color: var(--muted);
   font-size: 15px;
+}
+.season-plan > p {
+  text-wrap: balance;
 }
 .season-plan p + p {
   margin-top: 4px;
@@ -197,8 +201,10 @@
   }
 }
 .season-item strong {
-  font-weight: 660;
-  letter-spacing: -0.015em;
+  font-weight: 710;
+  font-size: 1.07em;
+  font-variant-numeric: proportional-nums;
+  letter-spacing: -0.025em;
   text-wrap: balance;
 }
 .season-condition {
@@ -246,14 +252,8 @@
   align-items: stretch;
 }
 .season-steps button {
-  justify-content: center;
-  text-align: center;
-}
-.season-steps button > span {
-  justify-content: center;
-}
-.season-steps button > svg {
-  display: none;
+  text-align: left;
+  gap: 3px;
 }
 .season-steps .route-link {
   width: 25px;
@@ -637,7 +637,7 @@
   }
   .season-heading {
     gap: 5px;
-    font-size: 13px;
+    font-size: clamp(13px, 3.5vw, 15px);
     padding: 0 3px;
   }
   .season-heading .season-sketch {
@@ -651,7 +651,8 @@
   .season-item small {
     font-size: 12.5px;
   }
-  .season-pairs:has(.season-routes) {
+  .season-pairs:has(.season-routes),
+  .season-pairs:has(.planting .alternative):has(.harvest .season-options > :only-child) {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
   }
@@ -660,8 +661,13 @@
     padding-block: 7px;
     gap: 5px;
   }
-  .season-pairs:has(.season-routes) .harvest:has(.season-options > :only-child) {
+  .season-pairs .harvest:has(.season-options > :only-child) {
     display: flex;
+    flex-wrap: wrap;
+    align-content: center;
+  }
+  .season-pairs .harvest:has(.season-options > :only-child) .season-options {
+    flex-basis: 145px;
   }
   .season-pairs:has(.season-routes) .harvest .season-options {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 196px), 1fr));
@@ -678,11 +684,45 @@
   .season-routes .alternative {
     font-size: 12px;
   }
+  @container schedule (width >= max(328px, 33ch)) {
+    .season-pairs:has(.harvest .season-options > :only-child) .season-options:has(.alternative) {
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+      gap: 7px;
+    }
+    .season-pairs:has(.harvest .season-options > :only-child) .season-options:has(.alternative) > div {
+      display: contents;
+    }
+    .season-pairs:has(.harvest .season-options > :only-child) .season-options .alternative {
+      gap: 0;
+      margin-bottom: 0;
+    }
+  }
+  .season-item .season-steps .route-link {
+    width: 20px;
+  }
   .reference {
     padding: 16px;
   }
 }
-
+@media (max-width: 355px) {
+  @container schedule (width >= 29ch) {
+    .season-pairs:not(:has(.season-routes)) .season-item {
+      display: grid;
+      grid-template-columns: minmax(0, 29%) minmax(0, 1fr);
+      align-items: center;
+    }
+    .season-pairs:not(:has(.season-routes)) .season-heading {
+      flex-direction: column;
+      text-align: center;
+      overflow-wrap: anywhere;
+      padding-inline: 0;
+    }
+    .season-item .field-edge svg {
+      height: min(22%, 31px);
+      opacity: .48;
+    }
+  }
+}
 
 .layer-list input:not(:checked) + span i {
   opacity: 0.42;

@@ -1288,6 +1288,7 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await start(page, 'Огурец')
     const planting = page.locator('.season-item.planting')
     await expect(planting.getByRole('group', { name: 'Через рассаду' }).getByRole('button')).toHaveCount(2)
+    await expect(planting.locator('button > svg:visible')).toHaveCount(3)
     await expect(planting.locator('.alternative')).toHaveText('или')
     for (const [label, date] of [
       ['Посев на рассаду', '04-25'],
@@ -1309,6 +1310,15 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await expect(planting.locator('.alternative')).toHaveText('или')
     await expect(page.locator('.season-item.harvest')).toContainText('Летние сорта')
     await expect(page.locator('.season-item.harvest')).toContainText('Осенние сорта')
+    await change(page, 'crop', 'Земляника садовая')
+    const choices = planting.locator('.season-options button')
+    await expect(choices).toHaveCount(2)
+    const stacked = () =>
+      choices.evaluateAll(([a, b]) => a.getBoundingClientRect().bottom <= b.getBoundingClientRect().top)
+    await page.setViewportSize({ width: 390, height: 844 })
+    expect(await stacked()).toBe(false)
+    await page.setViewportSize({ width: 320, height: 568 })
+    expect(await stacked()).toBe(true)
     expect(log.forPath('forecast')).toHaveLength(0)
   })
   test('Заголовок передаёт название и город календарю без сдвига дат', async ({ page }) => {
