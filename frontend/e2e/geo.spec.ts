@@ -656,6 +656,8 @@ if (process.env.PW_ENGINE === 'firefox') {
         [650, 810],
         [320, 658],
         [768, 900],
+        [320, 680],
+        [600, 900],
       ]) {
         const page = await browser.newPage({
           baseURL,
@@ -674,7 +676,12 @@ if (process.env.PW_ENGINE === 'firefox') {
         await expect(tiles).toHaveAttribute('aria-busy', 'false')
         await page.evaluate(() => document.fonts.ready)
         if (partial) await expect(map(page)).toContainText('Карта не загрузилась')
-        if (width === 320) {
+        const pending = width === 600 || height === 680
+        if (pending) {
+          await page.evaluate(() => (document.documentElement.dataset.gpsPending = 'yes'))
+          await button(page, 'Моё местоположение').click()
+          await expect(map(page)).toContainText('Определяем место')
+        } else if (width === 320) {
           await coordinates(page).fill('12.5123, 37.624')
           await coordinates(page).press('Enter')
           await expect(map(page)).toContainText('вне зоны')
@@ -685,6 +692,11 @@ if (process.env.PW_ENGINE === 'firefox') {
         await page.mouse.click(x, y)
         await expectPointerSelection(page, x, y)
         expect(await tiles.boundingBox()).toEqual(box)
+        if (pending) {
+          await page.evaluate(() => window.dispatchEvent(new Event('gps-timeout')))
+          await expect(map(page)).not.toContainText('Не удалось определить место')
+          await expectPinAt(page, x, y)
+        }
         await page.close()
       }
     } finally {

@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { Check, LocateFixed, RotateCw } from 'lucide-react'
+import { Check, LoaderCircle, LocateFixed, RotateCw } from 'lucide-react'
 import { GuideArt } from './GuideArt'
 import { center, parsePoint, siteForPoint, siteTitle, type Point, type Site } from './geo'
 import type { makeMap, MapStatus } from './PointMap'
@@ -190,9 +190,15 @@ export function MapPicker({
           )}
         </div>
         {available && (
-          <button type="button" className="geo-locate" onClick={findMe} disabled={pending}>
-            <LocateFixed size={17} />
-            {pending ? 'Определяем…' : 'Моё местоположение'}
+          <button
+            type="button"
+            className="geo-locate"
+            onClick={findMe}
+            disabled={pending}
+            aria-busy={pending}
+          >
+            {pending ? <LoaderCircle size={17} className="spin" /> : <LocateFixed size={17} />}
+            Моё местоположение
           </button>
         )}
       </div>
