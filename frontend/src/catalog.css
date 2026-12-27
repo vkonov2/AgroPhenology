@@ -1248,7 +1248,8 @@ dialog:has(.month-index) {
 .month-tiles .short-name {
   display: none;
 }
-@container month-tile (width < 7.4ch) {
+/* Account for both the requested type size and a browser's larger minimum. */
+@container month-tile (width < 5em) or (width < 7.4ch) {
   .month-tiles strong:has(+ .short-name) {
     display: none;
   }
