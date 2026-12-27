@@ -25,7 +25,7 @@ import {
 } from 'lucide-react'
 import type { Week, Period } from './api'
 import type { CalendarLayer, LayerKind } from './catalog'
-import { dayMarkerLabel, groups, groupOrder } from './Reference'
+import { dayMarkerLabel, groups, groupOrder, MonthRange } from './Reference'
 import type { Layers } from './session'
 import { DemoBadge, canAnimate, Dialog, openDialogFrom, SeasonLeaves } from './shared'
 import {
@@ -34,8 +34,10 @@ import {
   weekdayOf,
   levelText,
   monthOf,
+  monthSlice,
   months,
   pretty,
+  range,
   rowsFor,
   shift,
   stamp,
@@ -119,8 +121,16 @@ function yearSummary(work: (CalendarLayer | Period)[], weeks?: Week[], coverage?
     const title = [label + ' 2027', ...entries.map((e) => e.title), ...(risk ? ['Есть сигнал'] : [])].join(
       ' · ',
     )
-    return { num, label, kinds, weather, risk, incomplete, title, withWork: entries.length > 0 }
+    return { num, label, entries, kinds, weather, risk, incomplete, title, withWork: entries.length > 0 }
   })
+}
+
+function exactPeriods(entries: (CalendarLayer | Period)[], kind?: LayerKind) {
+  if (!kind) return []
+  const rows = entries.filter((e) => e.kind === kind)
+  // A month, a ten-day period or an open end must not look as precise as
+  // a dated interval. Keep the original marks for a mixed month too.
+  return rows.every((e): e is CalendarLayer => 'precision' in e && e.precision === 'дни') ? rows : []
 }
 
 function MonthPicker({
@@ -210,8 +220,15 @@ function MonthPicker({
           >
             <p className="ym-hide-content">{siteLabel} · 2027</p>
             <div className={'month-tiles ' + (spotlight ?? '')} ref={tiles}>
-              {year.map(({ label, num, kinds, weather, risk, incomplete }) => {
+              {year.map(({ label, num, entries, kinds, weather, risk, incomplete }) => {
                 const description = kinds.map((k) => groups[k].label).join(', ') || 'Нет выбранных меток'
+                const rows = exactPeriods(entries, spotlight)
+                const dates = rows
+                  .map((row) => {
+                    const { start, end } = monthSlice(row, num)
+                    return dayMarkerLabel(row) + ' · ' + range(stamp(num, start), stamp(num, end))
+                  })
+                  .join('. ')
                 return (
                   <button
                     type="button"
@@ -219,7 +236,8 @@ function MonthPicker({
                     aria-pressed={num === month}
                     data-month={num}
                     data-match={(spotlight && kinds.includes(spotlight)) || undefined}
-                    aria-description={description}
+                    aria-description={dates ? description + '. ' + dates : description}
+                    title={dates || undefined}
                     onKeyDown={(e) => arrow(e, num)}
                     onClick={() => {
                       close()
@@ -235,12 +253,22 @@ function MonthPicker({
                         {label.slice(0, 3)}.
                       </strong>
                     )}
-                    <span className="work-marks" aria-hidden>
+                    <span
+                      className="work-marks"
+                      aria-hidden
+                      data-dated={!!dates || undefined}
+                      style={
+                        dates
+                          ? ({ '--draw-after': matches.indexOf(label) * 42 + 'ms' } as CSSProperties)
+                          : undefined
+                      }
+                    >
                       {kinds.length
                         ? kinds.map((k) => (
                             <i key={k} className={k} data-lit={k === spotlight || undefined} />
                           ))
                         : '—'}
+                      {dates && <MonthRange key={spotlight} month={num} rows={rows} />}
                     </span>
                     {weather && (
                       <small data-signal={risk || undefined} data-incomplete={incomplete || undefined}>

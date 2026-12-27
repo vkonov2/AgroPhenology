@@ -359,12 +359,24 @@ function CareDetail({ row, illustrated }: { row: CalendarLayer; illustrated: boo
 
 // Only the portion intersecting the displayed month. The full label above the
 // strip keeps the original precision (month, decade, exact date, etc.).
-function MonthRange({ row, month }: { row: CalendarLayer; month: number }) {
-  const { length, start, end } = monthSlice(row, month)
+export function MonthRange({ rows, month }: { rows: CalendarLayer[]; month: number }) {
+  const slices = rows.map((row) => monthSlice(row, month))
+  if (!slices.length) return null
+  const { length, start, end } = slices[0]
+  // Equal dates share a bar. CSS Grid puts overlapping periods on separate
+  // tracks, keeping real gaps and never implying a continuous span.
+  const bars = new Set(slices.map(({ start, end }) => `${start} / ${end + 1}`))
   return (
-    <span className="month-range" data-days={length} aria-hidden>
+    <span
+      className="month-range"
+      data-days={length}
+      data-span={bars.size === 1 ? (start === end ? start : start + '–' + end) : undefined}
+      aria-hidden
+    >
       <span style={{ gridTemplateColumns: `repeat(${length}, 1fr)` }}>
-        <span style={{ gridColumn: `${start} / ${end + 1}` }} />
+        {[...bars].map((gridColumn) => (
+          <span key={gridColumn} style={{ gridColumn }} />
+        ))}
       </span>
     </span>
   )
@@ -419,7 +431,7 @@ function PeriodRows({
               >
                 <span>
                   {label}
-                  {month && <MonthRange month={month} row={l} />}
+                  {month && <MonthRange month={month} rows={[l]} />}
                 </span>
                 <ArrowUpRight size={17} />
               </button>

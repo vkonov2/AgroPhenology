@@ -760,6 +760,7 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await expect(page.locator('.stamp-cloud').first()).toHaveCSS('animation-name', 'none')
     await expect(page.locator('.month-tiles [data-match] .stamp-art').first()).toHaveCSS('animation-name', 'none')
     await expect(page.locator('.month-tiles [data-match] .work-marks').first()).toHaveCSS('animation-name', 'none')
+    await expect(page.locator('.month-tiles .month-range > span > span').first()).toHaveCSS('animation-name', 'none')
   })
 
   test('Шесть недель и смена ширины не скрывают календарь за панелью', async ({ page }) => {
@@ -2742,11 +2743,21 @@ if (process.env.DACHA_HISTORICAL === '1') {
       await expect(harvest).toHaveAttribute('aria-pressed', 'true')
       await expect(match.locator('.sr')).toHaveText(expected)
       await expect(match.locator('i.harvest[data-lit]')).toHaveCount(expected.length)
+      const spans = await match.locator('.month-range').evaluateAll((scales) =>
+        scales.map((scale) => scale.getAttribute('data-span')),
+      )
+      expect(spans).toEqual(['15–31', '20–31', '1–15'])
+      await expect(match.first()).toHaveAccessibleDescription(/Ранний · 15–31 июля/)
+      await expect(match.last()).toHaveAccessibleDescription(/Основной · 1–15 сентября/)
       await expect(page.locator('.month-guide [role=status]')).toContainText(expected.join(', '))
       await expect(selected).toHaveAttribute('data-month', active!)
       await expect(weather).toHaveText(statuses)
       await harvest.click()
       await expect(match).toHaveCount(0)
+      await expect(page.locator('.month-tiles .month-range')).toHaveCount(0)
+      await page.locator('.month-guide button.development').click()
+      await expect(match.first()).toBeVisible()
+      await expect(match.locator('.month-range')).toHaveCount(0)
       await page.locator('.month-guide button.planting').click()
       await expect(match.first().locator('[data-lit]')).toHaveClass('planting')
       await page.keyboard.press('Escape')
@@ -2761,6 +2772,48 @@ if (process.env.DACHA_HISTORICAL === '1') {
       expect(log.events()).not.toContain('week_open')
     })
   }
+
+  test('Выбор месяца • в мае два окна с перерывом, в июне перекрытие сроков', async ({
+    page,
+    browserName,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await start(page, 'Яблоня')
+    await button(page, /Выбрать месяц/).click()
+    const tiles = page.locator('.month-tiles button')
+    const sizes = () => tiles.evaluateAll((buttons) => buttons.map((b) => b.getBoundingClientRect().height))
+    const before = await sizes()
+    await page.locator('.month-guide button.observation').click()
+    const may = tiles.nth(4)
+    const june = tiles.nth(5)
+    await expect(may).toHaveAccessibleDescription(/Цветоед.*1–10 мая.*Парша.*15–31 мая/)
+    await expect(june).toHaveAccessibleDescription(/Парша.*1–20 июня.*Плодожорка.*10–30 июня/)
+    const bars = (index: number) => tiles.nth(index).locator('.month-range > span > span')
+    await expect(bars(4)).toHaveCount(2)
+    await expect(bars(5)).toHaveCount(2)
+    await expect(bars(4).first()).toHaveCSS('animation-name', 'draw-period')
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await expect(bars(4).first()).toHaveCSS('animation-name', 'none')
+    const positions = (index: number) =>
+      bars(index).evaluateAll((elements) => elements.map((el) => el.getBoundingClientRect().toJSON()))
+    const [first, second] = await positions(4)
+    expect(first.right).toBeLessThan(second.left)
+    const [upper, lower] = await positions(5)
+    expect(upper.right).toBeGreaterThan(lower.left)
+    expect(upper.bottom).toBeLessThan(lower.top)
+    const after = await sizes()
+    expect(after).toHaveLength(before.length)
+    after.forEach((height, index) => expect(height).toBeCloseTo(before[index], 2))
+    if (browserName === 'chromium') {
+      await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' })
+      await expect(bars(4).first()).toBeVisible()
+      await expect(bars(5).last()).toBeVisible()
+      const scale = tiles.nth(3).locator('.month-range')
+      await expect(scale).toBeVisible()
+      expect(await scale.evaluate((el) => getComputedStyle(el, '::before').content)).toContain('25–30')
+    }
+  })
 
   test('Быстрый переход по году сохраняет фокус и положение выбранного месяца', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })

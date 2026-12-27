@@ -1572,7 +1572,7 @@ dialog:has(.month-index) {
   .app:not(.paused) .month-tiles [data-match] .stamp-art {
     animation: mark-month 390ms var(--spring);
   }
-  .app:not(.paused) .month-tiles [data-match] .work-marks {
+  .app:not(.paused) .month-tiles [data-match] .work-marks:not([data-dated]) {
     animation: stamp-arrive 240ms var(--spring);
   }
 }
@@ -1580,8 +1580,22 @@ dialog:has(.month-index) {
   from { translate: 0 3px; scale: .88; }
 }
 @media (forced-colors: active) {
-  .month-tiles [data-match] .work-marks, .month-guide button[aria-pressed='true'] {
+  .month-tiles [data-match] .work-marks:not([data-dated]), .month-guide button[aria-pressed='true'] {
     outline: 2px solid Highlight;
+  }
+  .month-tiles [aria-pressed='true'] strong {
+    text-decoration: underline 2px;
+    text-underline-offset: 2px;
+  }
+  /* The five shapes, including the hollow observation circle, match the
+     legend. Use the visitor's palette even where fills are suppressed. */
+  :is(.month-index, .layer-switch, .date-markers) i {
+    forced-color-adjust: none;
+    background: ButtonText;
+  }
+  :is(.month-index, .layer-switch, .date-markers) i.observation {
+    background: transparent;
+    border-color: ButtonText;
   }
 }
 @media (hover: hover) {
@@ -1766,6 +1780,43 @@ dialog:has(.month-index) {
   transform-origin: left;
   box-shadow: 0 0 0 var(--bar-halo, 0) color-mix(in srgb, var(--shade) 14%, transparent);
 }
+/* The year view uses the same day scale as the plan. Keep the middle row
+   fixed when a month has two overlapping periods or a single dated one. */
+.month-tiles [data-match] .work-marks[data-dated] {
+  width: 90%;
+  gap: 5px;
+  padding: 0 3px;
+  box-shadow: none;
+  background: transparent;
+}
+.work-marks[data-dated] i:not([data-lit]) {
+  display: none;
+}
+.work-marks .month-range {
+  min-width: 0;
+  flex: 1;
+  gap: 3px;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.work-marks .month-range::before,
+.work-marks .month-range::after {
+  content: none;
+}
+@container month-tile (width >= 8.2ch) and (width >= 80px) {
+  .work-marks .month-range[data-span]::before {
+    content: attr(data-span);
+    color: var(--forest);
+    font-weight: 620;
+    white-space: nowrap;
+  }
+}
+.work-marks .month-range > span {
+  row-gap: 1px;
+}
+.work-marks .month-range > span > span {
+  height: 4px;
+}
 .reference .period-list .period-jump:focus-visible {
   --blend: 12%;
   --bar-halo: 3px;
@@ -1782,7 +1833,7 @@ dialog:has(.month-index) {
     animation: unfurl-leaf 540ms var(--spring) backwards;
   }
   .app:not(.paused) .month-range > span > span {
-    animation: draw-period 460ms cubic-bezier(0.23, 0.8, 0.25, 1) backwards;
+    animation: draw-period 460ms cubic-bezier(0.23, 0.8, 0.25, 1) var(--draw-after, 0ms) backwards;
     transition: box-shadow 210ms ease-out;
   }
   .app:not(.paused) .reference .period-list .period-jump > svg {
@@ -1800,8 +1851,19 @@ dialog:has(.month-index) {
 }
 @media print, (forced-colors: active) {
   .plan-art,
-  .month-range {
+  .reference .month-range {
     display: none;
+  }
+}
+@media (forced-colors: active) {
+  .work-marks .month-range > span {
+    forced-color-adjust: none;
+    background: ButtonFace;
+    outline: 1px solid ButtonText;
+    border-radius: 1px;
+  }
+  .work-marks .month-range > span > span {
+    background: ButtonText;
   }
 }
 
