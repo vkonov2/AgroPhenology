@@ -392,7 +392,12 @@ export function Grid({
             <SeasonLandscape month={month} />
           </div>
         )}
-        <div className="year-rail" role="group" aria-label="Быстрый переход по году">
+        <div
+          className="year-rail"
+          role="group"
+          aria-label="Быстрый переход по году"
+          style={{ '--year-index': month - 1 } as CSSProperties}
+        >
           {year.map(({ num, label, title, withWork, risk }, i) => {
             return (
               <button

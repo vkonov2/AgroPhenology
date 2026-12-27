@@ -3064,15 +3064,48 @@ input::placeholder {
 }
 @media (min-width: 1240px), (min-width: 810px) and (max-width: 959px) {
   .year-rail {
+    --rail-work: #358257;
+    --rail-risk: #b66008;
+    position: relative;
+    isolation: isolate;
     display: flex;
     flex: 1;
+    flex-wrap: wrap;
+    container: year / inline-size;
+    min-width: 324px;
+    font-size: 12px;
     max-width: 400px;
     align-items: center;
-    justify-content: space-between;
-    gap: 0;
-    padding: 3px 0;
+    margin-block: 3px;
+    background: linear-gradient(
+      to right,
+      var(--tile),
+      color-mix(in srgb, var(--green) 6%, var(--surface)),
+      var(--tile)
+    );
+    border-radius: 10px;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--line) 75%, transparent);
+  }
+  .evening .year-rail {
+    --rail-work: #91d69d;
+    --rail-risk: #ffc465;
+  }
+  /* Only the wash travels. The selected label and ring are always at the target. */
+  .year-rail::before {
+    content: '';
+    position: absolute;
+    pointer-events: none;
+    inset: 0 auto 0 0;
+    width: calc(100% / 12);
+    transform: translateX(calc(var(--year-index) * 100%));
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--month-tint, #9ce0b5) 48%, var(--surface));
+  }
+  .evening .year-rail::before {
+    background: color-mix(in srgb, var(--month-tint, #9ce0b5) 18%, var(--surface));
   }
   .year-rail button {
+    position: relative;
     height: 42px;
     flex-direction: column;
     gap: 5px;
@@ -3081,47 +3114,78 @@ input::placeholder {
     font-size: 12px;
     letter-spacing: -0.01em;
     font-weight: 540;
-    color: var(--muted);
+    color: color-mix(in srgb, var(--muted) 55%, var(--forest));
     border-radius: 10px;
+    transition: none;
   }
-  .year-rail button:hover {
-    background: var(--tile);
+  .year-rail button:focus-visible {
+    outline-offset: -1px;
+    z-index: 1;
+  }
+  .year-rail button[aria-pressed='true'] {
+    color: var(--forest);
+    font-weight: 720;
+    box-shadow: inset 0 0 0 1.5px var(--green);
+  }
+  @media (hover: hover) {
+    .year-rail button[aria-pressed='false']:hover {
+      color: var(--forest);
+      background: var(--surface);
+      box-shadow: 0 1px 5px #14281e24;
+    }
   }
   .year-rail button i {
     display: flex;
     align-items: center;
     justify-content: center;
     height: 4px;
-    gap: 2px;
+    gap: 4px;
   }
-  .year-rail button.with-work i:before,
-  .year-rail button.with-risk i:after {
+  .year-rail button.with-work i::before {
     content: '';
     height: 4px;
     width: 10px;
     border-radius: 3px;
+    background: var(--rail-work);
   }
-  .year-rail button.with-work i:before {
-    background: #62aa69;
+  .year-rail button.with-risk i::after {
+    content: '';
+    height: 6px;
+    width: 6px;
+    border-radius: 50%;
+    background: var(--rail-risk);
   }
-  .year-rail button.with-risk i:after {
-    background: #e49024;
+  /* At a large minimum font size, give each month twice the width. */
+  @container year (width < 41ch) {
+    .year-rail::before {
+      display: none;
+    }
+    .year-rail button {
+      flex: 1 0 16%;
+      height: 34px;
+      gap: 2px;
+      line-height: 1;
+    }
+    .year-rail button[aria-pressed='true'] {
+      background: var(--surface);
+    }
   }
-  .year-rail button[aria-pressed='true'] {
-    color: var(--surface);
-    background: var(--forest);
+  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+    .app:not(.paused) .year-rail::before {
+      transition:
+        transform 230ms cubic-bezier(0.2, 0.8, 0.24, 1),
+        background-color 280ms;
+    }
   }
-  .year-rail button[aria-pressed='true'] i:before {
-    background: #a0d987;
-  }
-  .year-rail button[aria-pressed='true'] i:after {
-    background: #ffcc67;
-  }
-  .evening .year-rail button[aria-pressed='true'] i:before {
-    background: #24714a;
-  }
-  .evening .year-rail button[aria-pressed='true'] i:after {
-    background: #b5690a;
+  @media (forced-colors: active) {
+    .year-rail::before {
+      display: none;
+    }
+    .year-rail button.with-work i::before,
+    .year-rail button.with-risk i::after {
+      forced-color-adjust: none;
+      background: ButtonText;
+    }
   }
   .pick-month h2 {
     font-size: 25px;
