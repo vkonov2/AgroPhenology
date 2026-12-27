@@ -30,7 +30,7 @@ def first_touch(headers):
     return dict(
         traffic_type=traffic,
         analytics_version=2 if headers.get("x-analytics-version") == "2" else 1,
-        app_version="0.5.11",
+        app_version="0.5.12",
         device=device if device in {"mobile", "tablet", "desktop"} else "unknown",
         **values,
     )
