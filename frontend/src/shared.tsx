@@ -182,7 +182,9 @@ export function Dialog({
             ref.current?.style.removeProperty('transform')
           }}
         >
-          <h2>{title}</h2>
+          <h2>
+            {sheet && actions ? <span className="journal-date" key={title}>{title}</span> : title}
+          </h2>
           <button className="icon" aria-label="Закрыть" onClick={dismiss}>
             <X />
           </button>

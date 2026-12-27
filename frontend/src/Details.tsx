@@ -354,7 +354,10 @@ export function Interest({ context, state }: { context: InterestContext; state: 
 
 // Use the server's level even when only three or four seasons are available.
 // Historical frequency can guide an inspection, never prescribe a treatment.
-const inspectionGuide = {
+const inspectionGuide: Record<
+  Exclude<Week['level'], 'insufficient'>,
+  { Icon: typeof Smile; title?: string; cadence?: string; check: ReactNode }
+> = {
   none: {
     Icon: Smile,
     title: 'Ухаживайте как обычно',
@@ -363,53 +366,25 @@ const inspectionGuide = {
         <b>При поливе</b> осматривайте листья. В этом сезоне условия могут измениться.
       </>
     ),
-    flowers: (
-      <>
-        Оценка относится <b>только к периоду цветения</b> земляники. В этом сезоне условия могут измениться.
-      </>
-    ),
   },
   rare: {
     Icon: Search,
-    title: 'Проверьте растения при обычном обходе',
+    title: 'Осмотр при обычном обходе',
     check: (
       <>
         Загляните <b>под листья</b> и проверьте молодые побеги.
       </>
     ),
-    flowers: (
-      <>
-        Если в эту неделю <b>земляника цветёт</b>, осмотрите цветки.
-      </>
-    ),
   },
   recurring: {
     Icon: Target,
-    title: 'Запланируйте осмотры',
-    check: (
-      <>
-        <b>Каждые 3–5 дней</b> проверяйте, не появились ли пятна на листьях.
-      </>
-    ),
-    flowers: (
-      <>
-        Если в эту неделю земляника цветёт, осматривайте цветки <b>каждые 3–5 дней</b>.
-      </>
-    ),
+    cadence: 'каждые 3–5 дней',
+    check: 'Проверяйте, не появились ли пятна на листьях.',
   },
   frequent: {
     Icon: Shield,
-    title: 'Начните обход с этой культуры',
-    check: (
-      <>
-        Осматривайте листья <b>каждый день</b>. Отмечайте, где появились новые пятна.
-      </>
-    ),
-    flowers: (
-      <>
-        Если в эту неделю земляника цветёт, осматривайте цветки <b>каждый день</b>.
-      </>
-    ),
+    cadence: 'каждый день',
+    check: 'Начните обход с этой культуры. Отмечайте новые пятна на листьях.',
   },
 }
 
@@ -488,20 +463,52 @@ function InspectionHint({
   const harvest = rows.filter((r) => r.kind === 'harvest')
   const before = seasonal && planting.length > 0 && planting.every((r) => period.start < r.start)
   const after = seasonal && harvest.length > 0 && harvest.every((r) => period.end > r.end)
+  // A conditional inspection must never read as an unconditional schedule.
+  const { cadence } = guide
+  let title = guide.title
+  let action = guide.check
+  if (before) title = 'Если растения уже на грядке'
+  if (after) title = 'Если урожай ещё не собран'
+  if (flowering && positive) {
+    title = 'Если в эту неделю земляника цветёт'
+    action = (
+      <>
+        Осмотрите <b>цветки</b>.
+      </>
+    )
+  } else if (flowering) {
+    action = (
+      <>
+        Оценка относится <b>только к периоду цветения</b> земляники. В этом сезоне условия могут измениться.
+      </>
+    )
+  }
+  if (title && cadence) {
+    action = (
+      <>
+        Осматривайте {flowering ? 'цветки' : 'листья'} <b className="cadence">{cadence}</b>.
+        {!flowering && ' Отмечайте новые пятна.'}
+      </>
+    )
+  }
   return (
     <>
       <div className="inspection-hint">
         <div className="inspection-heading">
-          <strong>
-            {before ? 'Если растения уже на грядке' : after ? 'Если урожай ещё не собран' : guide.title}
-          </strong>
+          <h3 key={title ?? cadence}>
+            {title ?? (
+              <>
+                Осмотр <b>{cadence}</b>
+              </>
+            )}
+          </h3>
           <span className="inspection-emblem" aria-hidden>
             <InspectionSky />
             <InspectionPlant crop={forecast.crop_id} />
             <guide.Icon size={18} aria-hidden />
           </span>
         </div>
-        <p>{flowering ? guide.flowers : guide.check}</p>
+        <p key={w.level}>{action}</p>
         {!flowering && positive && layers.development && phases.length > 0 && (
           <p className="inspection-phase">
             <Leaf size={15} aria-hidden />
@@ -541,7 +548,7 @@ function SeasonSprig({ w }: { w: Week }) {
         const state = absent ? 'missing' : hit ? 'hit' : 'clear'
         return (
           <g key={year} transform={`translate(${6 + i * 25} ${[33, 35, 36, 35, 32][i]})`}>
-            <g className="season-leaf" data-state={state} style={{ animationDelay: i * 55 + 'ms' }}>
+            <g key={state} className="season-leaf" data-state={state} style={{ animationDelay: i * 50 + 'ms' }}>
               <path className="blade" d="M3-4C-1-18 10-24 24-27C23-11 17-1 3-4Z" />
               {hit && <path fill="#fff" opacity=".32" stroke="none" d="M3-4C-1-18 10-24 24-27Q10-15 3-4Z" />}
               {absent ? (
@@ -570,21 +577,22 @@ function WeekSummary({ w, overview, children }: { w: Week; overview: ReactNode; 
           </div>
           {overview}
         </div>
-        {missing ? (
-          <p className="missing">Сезонов с данными — {available}. Для оценки нужны хотя бы три.</p>
-        ) : w.hits ? (
-          <h3 className="count">
-            <span>Условия для болезни возникали</span>{' '}
-            <strong>
-              <small>в</small> {w.hits} <small>из</small> {w.valid}
-            </strong>{' '}
-            <span>прошлых сезонов</span>
-            <SeasonSprig w={w} />
-          </h3>
-        ) : (
-          <h3 className="count">Условий для болезни не было ни в одном из {w.valid} прошлых сезонов</h3>
-        )}
-        {(missing || !w.hits) && <SeasonSprig w={w} />}
+        <h3 className={missing ? 'missing' : 'count'}>
+          {missing ? (
+            <span>Сезонов с данными — {available}. Для оценки нужны хотя бы три.</span>
+          ) : w.hits ? (
+            <>
+              <span>Условия для болезни возникали</span>{' '}
+              <strong key={w.hits + '/' + w.valid}>
+                <small>в</small> {w.hits} <small>из</small> {w.valid}
+              </strong>{' '}
+              <span>прошлых сезонов</span>
+            </>
+          ) : (
+            <span>Условий для болезни не было ни в одном из {w.valid} прошлых сезонов</span>
+          )}
+          <SeasonSprig w={w} />
+        </h3>
         {!missing && w.valid < seasons.length && (
           <p className="missing">В расчёт вошли {available} сезонов.</p>
         )}
@@ -829,7 +837,8 @@ export function Details({
   const part = w && withinSeason(w, support)
   const outside = support && !covers(support, date)
   const partial = w && part && (w.start !== part.start || w.end !== part.end)
-  // Only the keyed summary moves. The heading and focused week controls stay put.
+  // Keep the sprig and illustration mounted between weeks. Only the date,
+  // changed values and individual leaves with a new state turn over.
   const summary = useRef<HTMLDivElement>(null)
   const lastWeek = useRef<{ id: string; start: string } | null>(null)
   const forecastId = f?.forecast_id
@@ -898,7 +907,15 @@ export function Details({
                 tabIndex={-1}
                 aria-description={controls ? 'Escape — вернуться к дате' : undefined}
               >
-                {part && !outside ? periodLabel(part) : pretty(date)}
+                {journal && part ? (
+                  <span className="journal-date" key={part.start}>
+                    {periodLabel(part)}
+                  </span>
+                ) : part && !outside ? (
+                  periodLabel(part)
+                ) : (
+                  pretty(date)
+                )}
               </h2>
               <h3 className="disease-name">{crop.disease_title}</h3>
               {place && (
@@ -922,7 +939,7 @@ export function Details({
               {f.mode === 'demo' ? (
                 <DemoSeasonHistory key={w.start} w={w} />
               ) : (
-                <div ref={summary} key={w.start} className="week-summary">
+                <div ref={summary} className="week-summary">
                   <WeekSummary w={w} overview={overview}>
                     {part && (
                       <InspectionHint w={w} period={part} calendar={calendar} forecast={f} layers={layers} />

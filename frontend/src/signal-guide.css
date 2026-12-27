@@ -11,7 +11,8 @@
   border-radius: 18px;
   padding: 0 14px 12px;
   color: var(--tone);
-  background: linear-gradient(118deg, var(--shade), color-mix(in srgb, var(--shade) 28%, var(--surface)));
+  background-color: var(--shade);
+  background-image: linear-gradient(118deg, transparent, color-mix(in srgb, var(--surface) 72%, transparent));
   box-shadow: inset 0 0 0 1px var(--rule);
 }
 .week-evidence:has(.count strong) {
@@ -69,7 +70,6 @@
   font-weight: 500;
   margin: 0;
 }
-.week-evidence .season-sprig + .missing,
 .week-evidence .count + .missing {
   grid-column: 1 / -1;
   padding-top: 7px;
@@ -110,10 +110,18 @@
   gap: 2px 6px;
   align-items: center;
 }
-.week-evidence .count span:first-child {
+.week-evidence h3:not(:has(strong)) {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 1fr) min(29%, 128px);
+  gap: 2%;
+  align-items: center;
+  font: 530 clamp(14px, 4.65cqi, 17px)/1.4 'Onest Variable', sans-serif;
+}
+.week-evidence .count:has(strong) span:first-child {
   grid-column: 1 / -1;
 }
-.week-evidence .count .season-sprig {
+.week-evidence .count:has(strong) .season-sprig {
   grid-column: 2;
   grid-row: 2 / span 2;
   justify-self: end;
@@ -161,7 +169,7 @@
     .week-evidence .count strong {
       font-size: clamp(23px, 8cqi, 30px);
     }
-    .week-evidence .count .season-sprig {
+    .week-evidence .count:has(strong) .season-sprig {
       grid-area: 2 / 3;
       max-width: 100px;
     }
@@ -187,17 +195,24 @@
 .season-leaf[data-state='missing'] .blade {
   stroke-dasharray: 3 4;
 }
+.journal-date {
+  display: block;
+}
 @media (prefers-reduced-motion: no-preference) {
-  .app:not(.paused) .week-summary[data-direction] {
-    animation: week-turn 265ms cubic-bezier(0.2, 0.78, 0.2, 1);
+  .app:not(.paused) .week-evidence {
+    transition: background-color 320ms ease-out, color 280ms ease-out;
   }
-  .week-summary[data-direction='previous'] {
-    --week-offset: -10px;
+  .app:not(.paused) :is(.details, .sheet):has(.week-summary[data-direction]) .journal-date {
+    animation: week-turn 300ms cubic-bezier(0.2, 0.78, 0.2, 1);
+  }
+  :is(.details, .sheet):has(.week-summary[data-direction='previous']) .journal-date {
+    --page-angle: -32deg;
+    --page-offset: -0.28em;
   }
   @keyframes week-turn {
     from {
-      opacity: 0.52;
-      transform: translateX(var(--week-offset, 10px));
+      opacity: 0.45;
+      transform: perspective(240px) translateY(var(--page-offset, 0.28em)) rotateX(var(--page-angle, 32deg));
     }
   }
   .app:not(.paused) .week-summary .count strong {
@@ -255,7 +270,9 @@
     radial-gradient(ellipse 32% 122% at 77% 85%, #ffe67a66, transparent 78%),
     linear-gradient(108deg, var(--canopy) 40%, var(--sky));
 }
-.inspection-heading strong {
+.inspection-heading h3 {
+  color: inherit;
+  margin: 0;
   padding: 10px 0 11px 14px;
   font: 610 clamp(17px, 5.2cqi, 20px)/1.27 var(--serif);
   letter-spacing: -0.02em;
@@ -402,7 +419,7 @@
   .app:not(.paused) .inspection-light {
     animation: inspection-rise 650ms cubic-bezier(0.15, 0.62, 0.32, 1) backwards;
   }
-  .app:not(.paused) .inspection-hint b {
+  .app:not(.paused) .inspection-hint p b {
     animation: inspection-mark 450ms 140ms ease-out backwards;
     background-repeat: no-repeat;
   }
@@ -764,7 +781,8 @@
     background: color-mix(in srgb, var(--green) 21%, transparent);
     pointer-events: none;
   }
-  .app .week-controls .icon {
+  .app .week-controls .icon,
+  .app .sheet .modal-head .week-controls .icon {
     height: 44px;
     width: 44px;
     border-radius: 16px;
@@ -792,5 +810,43 @@
   }
   .app:not(.paused) .week-controls .icon:first-child:not([aria-disabled='true']):hover svg {
     translate: -2px 0;
+  }
+}
+
+/* Timing stays in the title only when the inspection is unconditional. */
+.inspection-hint p .cadence {
+  display: inline-block;
+  max-width: 100%;
+  text-wrap: balance;
+}
+.inspection-heading h3 b {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  font-weight: inherit;
+  color: #ffe7a5;
+  position: relative;
+  background: none;
+  padding-bottom: 2px;
+}
+.inspection-heading h3 b::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 -5px;
+  height: 5px;
+  border-radius: 50%;
+  border-top: 2px solid #ffcd62;
+  transform-origin: left;
+  rotate: -0.8deg;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app:not(.paused) .inspection-heading h3 b::after {
+    animation: inspection-stroke 460ms 80ms ease-out backwards;
+  }
+  @keyframes inspection-stroke {
+    from {
+      scale: 0 1;
+    }
   }
 }

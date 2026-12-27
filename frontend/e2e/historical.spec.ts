@@ -721,7 +721,7 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await expect(summary.locator('.inspection-cloud')).toHaveCSS('animation-name', 'none')
     await expect(summary.locator('.inspection-shoot')).toHaveCSS('animation-name', 'none')
     await expect(summary.locator('.inspection-light')).toHaveCSS('animation-name', 'none')
-    await expect(summary.locator('.inspection-hint strong')).toBeVisible()
+    await expect(summary.locator('.inspection-heading h3')).toBeVisible()
     await page.emulateMedia({ reducedMotion: 'no-preference' })
     await expect(summary.locator('.inspection-shoot')).toHaveCSS('animation-name', 'inspect-grow')
     await expect(summary.locator('.inspection-light')).toHaveCSS('animation-name', 'inspection-rise')
@@ -814,7 +814,13 @@ if (process.env.DACHA_HISTORICAL === '1') {
       await expect(details(page)).toContainText(disease)
       await simpleCopy(page)
       if (crop === 'strawberry') {
-        await expect(details(page)).toContainText('Если в эту неделю земляника цветёт')
+        await page.setViewportSize({ width: 320, height: 568 })
+        const hint = details(page).locator('.inspection-hint')
+        await expect(hint.getByRole('heading')).toHaveText('Если в эту неделю земляника цветёт')
+        const timing = hint.locator('.cadence')
+        await expect(timing).toBeVisible()
+        expect(await timing.evaluate((el) => el.clientHeight / parseFloat(getComputedStyle(el).lineHeight)))
+          .toBeLessThan(1.1)
         await expect(details(page).locator('.inspection-hint')).not.toContainText(/листья|побеги/i)
         await expect(details(page)).not.toContainText('На эту неделю можно наметить осмотр')
       }
@@ -1648,13 +1654,14 @@ if (process.env.DACHA_HISTORICAL === '1') {
         await next.press('Enter')
         await expect(card).toContainText('2–8 августа')
         await expect(summary).toHaveAttribute('data-direction', 'next')
-        await expect(summary).toHaveCSS('animation-name', 'week-turn')
+        await expect(card.locator('.journal-date')).toHaveCSS('animation-name', 'week-turn')
         await expect(next).toBeFocused()
         await expect(page.locator('[data-date="2027-08-05"]')).toHaveAttribute('aria-pressed', 'true')
         await page.emulateMedia({ reducedMotion: 'reduce' })
         await previous.click()
         await expect(card).toContainText('26 июля – 1 августа')
         await expect(summary).toHaveAttribute('data-direction', 'previous')
+        await expect(card.locator('.journal-date')).toHaveCSS('animation-name', 'none')
         await expect(summary).toHaveCSS('animation-name', 'none')
         if (width < 960) {
           await page.keyboard.press('Escape')
@@ -1683,6 +1690,48 @@ if (process.env.DACHA_HISTORICAL === '1') {
       },
     )
   }
+
+  test('Ветка сезонов • при смене недели раскрываются только изменившиеся листья', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await start(page)
+    await result(page)
+    await goMonth(page, 7)
+    await date(page, '07-05').click()
+    const card = details(page)
+    const next = button(page, 'Следующая неделя')
+    for (const period of ['12–18 июля', '19–25 июля', '26 июля – 1 августа']) {
+      const previous = await card.evaluateHandle((section) => ({
+        stem: section.querySelector('.season-sprig'),
+        leaves: Array.from(section.querySelectorAll('.season-leaf'), (leaf) => ({
+          node: leaf,
+          state: leaf.getAttribute('data-state'),
+        })),
+        scene: section.querySelector('.inspection-sky'),
+      }))
+      await next.press('Enter')
+      await expect(page.locator('dialog.sheet .journal-date')).toHaveText(period)
+      const stable = await card.evaluate((section, old) => {
+        const leaves = Array.from(section.querySelectorAll('.season-leaf'))
+        const scene = section.querySelector('.inspection-sky')
+        return (
+          old.stem === section.querySelector('.season-sprig') &&
+          (!scene || !old.scene || old.scene === scene) &&
+          leaves.length === 5 &&
+          leaves.every((leaf, i) => {
+            const changed = old.leaves[i].state !== leaf.getAttribute('data-state')
+            return changed === (old.leaves[i].node !== leaf)
+          })
+        )
+      }, previous)
+      await previous.dispose()
+      expect(stable).toBe(true)
+    }
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await button(page, 'Предыдущая неделя').click()
+    await expect(card.locator('.season-leaf').first()).toHaveCSS('animation-name', 'none')
+    await expect(page.locator('dialog.sheet .journal-date')).toHaveCSS('animation-name', 'none')
+  })
 
   test('Недельная карточка • пролистывание после расчёта не сдвигает стрелку', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
@@ -1846,6 +1895,7 @@ if (process.env.DACHA_HISTORICAL === '1') {
       await expect(key).toBeVisible()
       await day('07-05').click()
       const hint = panel.locator('.inspection-hint')
+      await expect(hint.getByRole('heading', { level: 3 })).toHaveText('Осмотр каждый день')
       await expect(hint).toContainText('Начните обход с этой культуры')
       await expect(hint.locator('b')).toHaveText('каждый день')
       await expect(hint.locator('.lucide-shield')).toHaveAttribute('aria-hidden', 'true')
@@ -1856,8 +1906,8 @@ if (process.env.DACHA_HISTORICAL === '1') {
       await expect(help).toHaveCount(1)
       await expect(panel.locator('.reference-observation')).toContainText('Фитофтороз')
       await expect(details(page)).not.toContainText('вне обычных сроков наблюдения')
-      await expect(hint).toContainText('Запланируйте осмотр')
-      await expect(hint.locator('b')).toHaveText('Каждые 3–5 дней')
+      await expect(hint.getByRole('heading', { level: 3 })).toHaveText('Осмотр каждые 3–5 дней')
+      await expect(hint.locator('b')).toHaveText('каждые 3–5 дней')
       await expect(hint.locator('.lucide-target')).toBeVisible()
       await help.press('Enter')
       await expect(panel.locator('.material-copy')).toHaveCount(1)
