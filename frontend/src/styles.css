@@ -4560,12 +4560,72 @@ input::placeholder {
   --hatch: #b7c8d2;
   --signal: #ffbe51;
 }
+.season-panel {
+  background: linear-gradient(110deg, #d6efeb, #fff4ce 65%, #faedbc);
+  border-radius: 17px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--green) 8%, transparent);
+}
+.season-orchard {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 17px 17px 0 0;
+  pointer-events: none;
+}
+.orchard-cloud {
+  opacity: 0.9;
+}
+.app:not(.evening) .orchard-night,
+.evening .orchard-day,
+.evening .orchard-birds {
+  display: none;
+}
+.evening .season-panel {
+  background: linear-gradient(110deg, #1d4167, #335582 45%, #805b74);
+}
+.evening .season-orchard {
+  filter: saturate(0.75) brightness(0.85);
+}
+.evening .orchard-cloud {
+  opacity: 0.16;
+}
+.evening .orchard-night {
+  filter: drop-shadow(0 0 6px #ffda7c);
+}
+.season-orchard .windmill {
+  transform-origin: 0 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app:not(.paused) .season-panel[data-arrived] .windmill {
+    animation: mill-breeze 5.2s cubic-bezier(0.21, 0.52, 0.48, 1);
+  }
+  .app:not(.paused) .season-panel[data-arrived] .orchard-birds {
+    animation: orchard-soar 5s ease-in-out;
+  }
+  .app:not(.paused) .season-panel[data-arrived] .orchard-cloud {
+    animation: orchard-drift 6s ease-out;
+  }
+}
+@keyframes mill-breeze {
+  to { transform: rotate(540deg); }
+}
+@keyframes orchard-soar {
+  from { transform: translate(-39px, 13px); }
+  52% { transform: translate(-19px, -3px); }
+}
+@keyframes orchard-drift {
+  from { transform: translate(-25px, 2px); }
+}
+@media (max-height: 480px), (forced-colors: active), print {
+  .season-orchard { display: none; }
+}
 .season-chart {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  background: linear-gradient(180deg, var(--tile), color-mix(in srgb, var(--tile) 74%, var(--line)));
-  padding: 4px;
-  border-radius: 15px;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--surface) 44%, var(--tile)), var(--tile));
+  box-shadow: inset 0 -1px 0 var(--line);
+  padding: 5px 4px;
+  border-radius: 0 0 17px 17px;
   gap: 2px;
 }
 .season-chart button {
@@ -4608,8 +4668,6 @@ input::placeholder {
   min-width: 0;
   border-radius: 5px;
   background: var(--blank);
-  transform-origin: bottom;
-  animation: unfurl 0.4s var(--spring) backwards;
 }
 .season-marks i[data-mark='frequent'],
 .season-key [data-mark='frequent'] {
@@ -4636,12 +4694,6 @@ input::placeholder {
 .season-marks i[data-selected] {
   outline: 2px solid var(--ink);
   outline-offset: 1px;
-}
-@keyframes unfurl {
-  from {
-    transform: scaleY(0.15);
-    opacity: 0.55;
-  }
 }
 .season-key {
   display: grid;

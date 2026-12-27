@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ArrowRight } from 'lucide-react'
 import type { Forecast, Week } from './api'
 import {
@@ -19,6 +19,114 @@ export const seasonWithoutSignals = (f: Forecast) =>
     ? 'Для сводки не хватает наблюдений'
     : 'В доступные недели сигналов не было'
 
+// The illustration sits above the data. A continuous sky connects the spring
+// blossom on the left with the autumn orchard at the other end of the season.
+function Orchard() {
+  return (
+    <svg className="season-orchard" viewBox="0 0 560 76" aria-hidden focusable="false">
+      <g className="orchard-day">
+        <circle cx="197" cy="36" r="30" fill="#fff5a8" opacity=".36" />
+        <circle cx="197" cy="36" r="17" fill="#ffbf47" />
+        <circle cx="197" cy="33" r="14" fill="#ffda66" />
+      </g>
+      <g className="orchard-night" fill="#fff2b0">
+        <path d="M206 14A16 16 0 1 0 214 41A19 19 0 0 1 206 14" />
+        <path
+          d="M135 15v7m-3.5-3.5h7M248 22v6m-3-3h6M389 12v7m-3.5-3.5h7"
+          stroke="#fff9c9"
+          strokeWidth="1.6"
+        />
+        <path
+          d="M227 9h.1M344 18h.1M475 22h.1M153 34h.1M271 29h.1M115 27h.1M419 29h.1M51 12h.1"
+          stroke="#fff8d7"
+          strokeWidth="2.6"
+          strokeLinecap="round"
+        />
+      </g>
+      <g className="orchard-cloud" fill="#fffdf3">
+        <path d="M54 33q7-6 28-5 5-10 15-7 11-18 25-2 9-4 18 7 21 1 23 6Z" />
+        <path d="M328 25q12-4 24-4 9-10 18-3 15-1 24 6ZM148 40q30-6 65-1Z" opacity=".83" />
+      </g>
+      <path d="M0 49Q57 27 131 47T271 41Q337 22 397 40T560 44V80H0Z" fill="#a5c4a0" />
+      <path d="M0 59Q57 29 148 52Q192 64 284 47T484 54L560 46V80H0Z" fill="#679b7a" />
+      <path d="M0 54Q72 32 156 56T290 48Q366 39 466 52T560 51V80H0Z" fill="#cedb74" />
+      <path d="M290 48Q349 43 437 63Q379 42 290 48M301 51Q344 53 372 65Q337 56 301 51" fill="#eff3a0" />
+      <path d="M0 61Q101 49 169 56T323 66Q458 41 560 54V80H0Z" fill="#80b466" />
+      <path d="M0 62Q97 48 198 65Q288 75 372 58Q472 41 560 60V80H0Z" fill="#568e5b" />
+      <path d="M241 52c14 2 6 6 33 8s13 6 1 16h67q-5-9-45-15c-32-5-34-4-46-9" fill="#ffe1a0" />
+      <g fill="#356d55">
+        {[67, 81, 91, 352, 365, 380, 391, 477, 489].map((x, i) => (
+          <path
+            key={x}
+            transform={`translate(${x} 59) scale(${[1, 0.76, 1.15, 0.84, 1.3, 1, 0.71, 1.02, 0.68][i]})`}
+            d="M0-29Q-3-18-6-15L-3-16L-9-8L-5-9L-11 0H11L5-9L9-8L3-16L6-15Z"
+          />
+        ))}
+      </g>
+      <g transform="translate(431 32)">
+        <path d="M-10 3L-15 25H16L11 3Z" fill="#ffedbe" />
+        <path d="M5 4L9 25H16L11 4Z" fill="#cb8351" />
+        <path d="M-15 5Q-13-8 0-11Q13-8 15 5Z" fill="#bd5830" />
+        <path d="M-4 25V17Q0 11 4 17V25" fill="#644939" />
+        <path d="M-16 7H16" stroke="#80523c" strokeWidth="2" />
+        <g className="windmill">
+          {[0, 90, 180, 270].map((angle) => (
+            <g key={angle} transform={`rotate(${angle + 32})`} stroke="#80523c" strokeWidth="1.5">
+              <path d="M0-7H6V-30H0Z" fill="#fff6da" />
+              <path d="M0 0V-30M0-13h6m-6-6h6m-6-6h6" fill="none" />
+            </g>
+          ))}
+          <circle r="4" fill="#90522c" stroke="#ffe0a6" strokeWidth="2" />
+        </g>
+      </g>
+      <g stroke="#fff8db" fill="none" strokeLinecap="round">
+        <path d="M87 61L159 64M87 66L159 69M366 64L475 61M366 69L475 66" strokeWidth="2.6" />
+        {[89, 102, 115, 128, 141, 154, 368, 381, 394, 407, 420, 433, 446, 459, 472].map((x) => (
+          <path key={x} d={`M${x} 59v12`} strokeWidth="4" />
+        ))}
+      </g>
+      {[32, 527].map((x, i) => (
+        <g key={x} transform={`translate(${x} 63)`}>
+          <path
+            d="M-20-19Q-38-31-23-44Q-22-58-6-56Q7-65 18-50Q36-48 30-30Q37-14 17-11Q1-4-20-19"
+            fill={i ? '#d4722a' : '#d9786e'}
+          />
+          <path
+            d="M-25-25Q-36-40-21-46Q-18-61-4-55Q11-64 18-49Q35-47 27-32Q13-36 11-26Q-1-36-9-22Z"
+            fill={i ? '#f7b537' : '#ffbfc0'}
+          />
+          <path d="M-4 0L-2-26L-19-40L-1-31L1-48L4-26L19-38L4-20L6 0Z" fill="#795138" />
+          <path
+            d="M-14-49h.1M-22-37h.1M-16-29h.1M8-50h.1M11-38h.1M21-28h.1M-4-44h.1M21-43h.1"
+            stroke={i ? '#ffde79' : '#fff4db'}
+            strokeWidth="5.6"
+            strokeLinecap="round"
+          />
+        </g>
+      ))}
+      <path
+        d="M0 44Q14 39 23 55Q36 45 42 59Q54 44 64 56Q81 51 84 60Q107 60 113 76H0ZM437 76Q448 62 464 66Q471 54 484 60Q490 39 509 53Q520 45 530 55Q542 40 560 43V76Z"
+        fill="#296b4a"
+      />
+      <path
+        d="M0 64Q14 49 30 65Q45 57 53 69Q66 57 76 72L101 76H0ZM459 76Q471 63 491 69Q503 51 517 64Q526 57 537 63Q547 54 560 57V76Z"
+        fill="#73a83e"
+      />
+      <path
+        d="M10 59h.1M23 67h.1M36 58h.1M51 64h.1M64 60h.1M72 69h.1M489 65h.1M508 58h.1M522 66h.1M541 57h.1M552 65h.1"
+        stroke="#ffe482"
+        strokeWidth="4.3"
+        strokeLinecap="round"
+      />
+      <path
+        className="orchard-birds"
+        d="M269 13q6-1 10 5 1-6 10-7-7 3-10 11-4-7-10-9m22 13q5-1 8 3 2-5 8-5-5 2-8 8-3-4-8-6"
+        fill="#366958"
+      />
+    </svg>
+  )
+}
+
 // Unlike the calendar grid, a season summary counts the week spanning two
 // months only once. Its Monday determines the group and the jump target.
 function SeasonChart({
@@ -32,6 +140,18 @@ function SeasonChart({
   date: string
   jump: (date: string) => void
 }) {
+  const chart = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const node = chart.current
+    if (!node || !window.IntersectionObserver) return
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return
+      node.dataset.arrived = 'true'
+      observer.disconnect()
+    })
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [])
   if (!weeks.length) return null
   const byMonth = new Map<number, Week[]>()
   for (const week of weeks) {
@@ -47,43 +167,47 @@ function SeasonChart({
   const inPeriod = !coverage || covers(coverage, date)
   return (
     <div className="season-overview" role="group" aria-label="Обзор по понедельникам">
-      <div className="season-chart">
-        {[...byMonth].map(([month, group]) => {
-          const visible = group.filter((w) => withinSeason(w, coverage))
-          const target = firstSignal(visible) ?? visible.find((w) => w.level === 'insufficient') ?? visible[0]
-          const go = (target && withinSeason(target, coverage)?.start) ?? group[0].start
-          const current = inPeriod && group.some((w) => covers(w, date))
-          const summary =
-            '. Недель с сигналом — ' +
-            visible.filter(signal).length +
-            ', без оценки — ' +
-            visible.filter((w) => w.level === 'insufficient').length +
-            (visible.length < group.length ? ', вне расчёта — ' + (group.length - visible.length) : '') +
-            '. Перейти к ' +
-            pretty(go)
-          return (
-            <button
-              type="button"
-              key={month}
-              aria-label={abbreviations[month - 1] + summary}
-              aria-description={months[month - 1] + ' 2027'}
-              title={months[month - 1] + summary}
-              aria-current={current ? 'true' : undefined}
-              onClick={() => jump(go)}
-            >
-              <span className="season-marks" aria-hidden>
-                {group.map((w) => (
-                  <i
-                    key={w.start}
-                    data-mark={withinSeason(w, coverage) ? w.level : 'outside'}
-                    data-selected={(inPeriod && covers(w, date)) || undefined}
-                  />
-                ))}
-              </span>
-              {abbreviations[month - 1]}
-            </button>
-          )
-        })}
+      <div ref={chart} className="season-panel">
+        <Orchard />
+        <div className="season-chart">
+          {[...byMonth].map(([month, group]) => {
+            const visible = group.filter((w) => withinSeason(w, coverage))
+            const target =
+              firstSignal(visible) ?? visible.find((w) => w.level === 'insufficient') ?? visible[0]
+            const go = (target && withinSeason(target, coverage)?.start) ?? group[0].start
+            const current = inPeriod && group.some((w) => covers(w, date))
+            const summary =
+              '. Недель с сигналом — ' +
+              visible.filter(signal).length +
+              ', без оценки — ' +
+              visible.filter((w) => w.level === 'insufficient').length +
+              (visible.length < group.length ? ', вне расчёта — ' + (group.length - visible.length) : '') +
+              '. Перейти к ' +
+              pretty(go)
+            return (
+              <button
+                type="button"
+                key={month}
+                aria-label={abbreviations[month - 1] + summary}
+                aria-description={months[month - 1] + ' 2027'}
+                title={months[month - 1] + summary}
+                aria-current={current ? 'true' : undefined}
+                onClick={() => jump(go)}
+              >
+                <span className="season-marks" aria-hidden>
+                  {group.map((w) => (
+                    <i
+                      key={w.start}
+                      data-mark={withinSeason(w, coverage) ? w.level : 'outside'}
+                      data-selected={(inPeriod && covers(w, date)) || undefined}
+                    />
+                  ))}
+                </span>
+                {abbreviations[month - 1]}
+              </button>
+            )
+          })}
+        </div>
       </div>
       <div className="season-key">
         <span>
