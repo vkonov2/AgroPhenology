@@ -4,6 +4,46 @@
   grid-template-columns: minmax(0, 1fr) min(29%, 128px);
   gap: 2%;
   align-items: center;
+  border-radius: 16px;
+  padding: 10px 12px;
+  background: var(--tile);
+}
+.week-evidence:has(.count strong) {
+  position: relative;
+  isolation: isolate;
+  background: linear-gradient(110deg, color-mix(in srgb, #f8b745 16%, var(--surface)), var(--tile));
+}
+.week-evidence:has(.count strong)::before {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background: repeating-radial-gradient(
+    ellipse 42% 72% at 92% 133%,
+    transparent 0 10px,
+    #c08e4552 10px 11px,
+    transparent 12px
+  );
+  mask-image: radial-gradient(ellipse 48% 94% at 94% 108%, black, transparent);
+}
+.week-evidence .count:has(strong) {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 43%;
+  gap: 2px 6px;
+  align-items: center;
+}
+.week-evidence .count span:first-child {
+  grid-column: 1 / -1;
+}
+.week-evidence .count .season-sprig {
+  grid-column: 2;
+  grid-row: 2 / span 2;
+  justify-self: end;
+  max-width: 154px;
+  filter: drop-shadow(0 3px 4px #a95f1020);
 }
 .week-summary .week-evidence .count {
   color: var(--ink);
@@ -22,7 +62,7 @@
     730 clamp(32px, 11cqi, 40px)/1.1 'Onest Variable',
     sans-serif;
   letter-spacing: -0.04em;
-  margin: 1px 0 3px;
+  margin: 0;
   color: #8c510d;
 }
 .week-summary .count strong small {
@@ -32,13 +72,6 @@
 }
 .evening .week-summary .count strong {
   color: #ffd385;
-}
-.week-evidence:has(.count strong) .season-sprig {
-  width: 120%;
-  justify-self: end;
-  align-self: end;
-  margin-bottom: 16px;
-  filter: drop-shadow(0 3px 4px #a95f1020);
 }
 .season-sprig {
   --leaf-edge: #a45b0e;
@@ -61,6 +94,15 @@
   stroke-dasharray: 3 4;
 }
 @media (prefers-reduced-motion: no-preference) {
+  .app:not(.paused) .week-summary .count strong {
+    transform-origin: left center;
+    animation: number-arrival 350ms var(--spring) both;
+  }
+  @keyframes number-arrival {
+    from {
+      transform: translateY(3px) scale(0.93);
+    }
+  }
   .app:not(.paused) .season-leaf {
     animation: leaf-unfurl 340ms cubic-bezier(0.2, 0.8, 0.25, 1) backwards;
   }

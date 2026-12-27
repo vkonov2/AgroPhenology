@@ -534,6 +534,27 @@ if (process.env.DACHA_HISTORICAL === '1') {
     }
   })
 
+  test('Рисунки ухода, справочника и осмотра не мешают чтению при сокращённом движении', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await start(page)
+    const plan = page.locator('.reference')
+    await plan.locator('.care-info .disclosure').press('Enter')
+    await expect(plan.locator('.care-can')).toHaveCSS('animation-name', 'water-seedling')
+    await plan.locator('.substance-guide .disclosure').press('Enter')
+    await expect(plan.locator('.guide-page')).toHaveCSS('animation-name', 'guide-page-turn')
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await expect(plan.locator('.care-can')).toHaveCSS('animation-name', 'none')
+    await expect(plan.locator('.guide-page')).toHaveCSS('animation-name', 'none')
+    await expect(plan.locator('.substance-results')).toBeVisible()
+    await result(page, true)
+    const summary = details(page).locator('.week-summary')
+    await expect(summary.locator('.season-sprig')).toBeVisible()
+    await expect(summary.locator('.inspection-shoot')).toHaveCSS('animation-name', 'none')
+    await expect(summary.locator('.inspection-hint strong')).toBeVisible()
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await expect(summary.locator('.inspection-shoot')).toHaveCSS('animation-name', 'inspect-grow')
+  })
+
   test('Пауза останавливает и декоративные эффекты кнопок и результата', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' })
     await page.goto('/')

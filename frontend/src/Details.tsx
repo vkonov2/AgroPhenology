@@ -550,22 +550,19 @@ function WeekSummary({ w, overview, children }: { w: Week; overview: ReactNode; 
       <div className="week-evidence">
         {missing ? (
           <p className="missing">Сезонов с данными — {w.valid} из 5. Для оценки нужны хотя бы три.</p>
-        ) : (
+        ) : w.hits ? (
           <h3 className="count">
-            {w.hits ? (
-              <>
-                <span>В эту неделю условия для болезни возникали в</span>{' '}
-                <strong>
-                  {w.hits} <small>из</small> {w.valid}
-                </strong>{' '}
-                прошлых сезонов
-              </>
-            ) : (
-              `Таких условий не было ни в одном из ${w.valid} прошлых сезонов`
-            )}
+            <span>Условия для болезни в эту неделю</span>{' '}
+            <strong>
+              {w.hits} <small>из</small> {w.valid}
+            </strong>{' '}
+            <span>прошлых сезонов</span>
+            <SeasonSprig w={w} />
           </h3>
+        ) : (
+          <h3 className="count">Таких условий не было ни в одном из {w.valid} прошлых сезонов</h3>
         )}
-        <SeasonSprig w={w} />
+        {(missing || !w.hits) && <SeasonSprig w={w} />}
       </div>
       {children}
       {!missing && w.valid < 5 && (
