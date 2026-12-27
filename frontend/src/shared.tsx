@@ -29,14 +29,28 @@ export function useExpandedPanel(open: boolean, selection = '') {
     const panel = section.current
     if (!open || !panel) return
     const container = panel.closest('dialog, aside')
-    const bottom = Math.min(innerHeight, container?.getBoundingClientRect().bottom ?? innerHeight)
-    if (panel.getBoundingClientRect().bottom <= bottom) return
+    const bounds = container?.getBoundingClientRect()
+    const bottom = Math.min(innerHeight, bounds?.bottom ?? innerHeight)
     // The pinned sheet title can wrap. Keep the toggle below it on short screens.
     const header = container?.querySelector<HTMLElement>('.modal-head')
-    panel.style.scrollMarginTop =
-      header && getComputedStyle(header).position === 'sticky' ? header.offsetHeight + 'px' : ''
-    panel.scrollIntoView({
-      block: 'nearest',
+    const inset = header && getComputedStyle(header).position === 'sticky' ? header.offsetHeight : 0
+    const top = Math.max(0, bounds?.top ?? 0) + inset
+    // Keep the observation name above its note if the disclosure and at
+    // least two lines of text can still fit. Retrying an error stays local.
+    const parent = panel.parentElement
+    const entry = parent?.hasAttribute('data-panel-entry') ? parent : null
+    const button = entry && panel.querySelector<HTMLElement>(':scope > button.disclosure[aria-expanded=true]')
+    const together =
+      entry &&
+      button &&
+      button.getBoundingClientRect().bottom - entry.getBoundingClientRect().top +
+        2 * parseFloat(getComputedStyle(panel).lineHeight) + 12 <= bottom - top
+    const target = together ? entry : panel
+    const rect = target.getBoundingClientRect()
+    if (rect.bottom <= bottom && (!button || rect.top >= top)) return
+    target.style.scrollMarginTop = inset ? inset + 'px' : ''
+    target.scrollIntoView({
+      block: button && rect.height > bottom - top ? 'start' : 'nearest',
       inline: 'nearest',
       behavior: canAnimate() ? 'smooth' : 'instant',
     })

@@ -359,7 +359,11 @@ function PeriodRows({
           <PeriodLabel row={l} />
         )
         return (
-          <li key={i} data-selected={(selected && covers(l, selected)) || undefined}>
+          <li
+            key={i}
+            data-selected={(selected && covers(l, selected)) || undefined}
+            data-panel-entry={calendar && l.kind === 'observation' ? '' : undefined}
+          >
             {jump ? (
               <button
                 className="period-jump"
