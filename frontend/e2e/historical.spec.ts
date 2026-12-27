@@ -1567,6 +1567,7 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await expect(panel).toContainText('и в другие недели')
     await expect(panel.getByRole('button', { name: /О проблеме/ })).toHaveCount(0)
     const scale = panel.locator('.observation-months')
+    await expect(panel.locator('.watch-calendar')).toHaveCount(0)
     await expect(scale).toHaveAttribute('aria-hidden', 'true')
     await expect(scale.locator('[data-observe]')).toHaveText(['Июл', 'Авг'])
     // The selected week starts on July 12. The reference dates start on July 20.
@@ -1931,6 +1932,50 @@ if (process.env.DACHA_HISTORICAL === '1') {
     await expect(wing).toHaveCSS('animation-name', 'none')
     await page.keyboard.press('Escape')
     await expect(date(page, '06-12')).toBeFocused()
+  })
+
+  test('Срок наблюдения • точные даты переходят через месяц, приближённые остаются на шкале', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    const log = observe(page)
+    await start(page, 'Томат')
+    await goMonth(page, 7)
+    await date(page, '07-22').press('Enter')
+    const notes = page.locator('dialog .reference-observation .period-list > li')
+    const rot = notes.first()
+    const blight = notes.last()
+    await rot.locator('.disclosure').press('Enter')
+    await expect(rot.locator('.observation-months')).toBeVisible()
+    await expect(rot.locator('.watch-calendar')).toHaveCount(0)
+    await rot.locator('.disclosure').press('Enter')
+    const trigger = blight.locator('.disclosure')
+    await trigger.press('Enter')
+    const calendar = blight.locator('.watch-calendar')
+    await expect(calendar).toBeVisible()
+    await expect(calendar).toHaveAttribute('aria-hidden', 'true')
+    await expect(blight.locator('.observation-months')).toBeHidden()
+    const pages = calendar.locator('.watch-page')
+    await expect(calendar.locator('.watch-month')).toHaveText(['Июль', 'Август'])
+    await expect(pages.first().locator('[data-in-range]')).toHaveText(
+      Array.from({ length: 12 }, (_, i) => String(i + 20)),
+    )
+    await expect(pages.last().locator('[data-in-range]')).toHaveText(
+      Array.from({ length: 15 }, (_, i) => String(i + 1)),
+    )
+    // 1 августа 2027 — воскресенье. Пустые ячейки перед ним не входят в период.
+    await expect(pages.last().locator('.watch-week').nth(1).locator('span')).toHaveText([
+      '', '', '', '', '', '', '1',
+    ])
+    await expect(pages.first()).toHaveCSS('animation-name', 'none')
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await expect(pages.first()).toHaveCSS('animation-name', 'unfold-calendar')
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.setViewportSize({ width: 320, height: 568 })
+    await expect(calendar).toBeHidden()
+    await expect(blight.locator('.observation-months')).toBeVisible()
+    await expect(trigger).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(date(page, '07-22')).toBeFocused()
+    expect(log.forPath('forecast')).toHaveLength(0)
   })
 
   test('За чем следить • два вида проблем со своей справкой в одном дне', async ({ page }) => {
@@ -2365,6 +2410,43 @@ if (process.env.DACHA_HISTORICAL === '1') {
   })
 
   if (process.env.PW_ENGINE === 'firefox') {
+    test('Срок наблюдения • при увеличении шрифта числа и дни недели не делятся пополам', async ({ baseURL }) => {
+      for (const [size, width] of [[16, 390], [26, 768]]) {
+        const browser = await firefox.launch({
+          firefoxUserPrefs: { 'font.minimum-size.x-western': size, 'font.minimum-size.x-cyrillic': size },
+        })
+        try {
+          const page = await browser.newPage({
+            baseURL, locale: 'ru-RU', reducedMotion: 'reduce', viewport: { width, height: 980 },
+          })
+          await start(page)
+          await goMonth(page, 7)
+          await date(page, '07-22').press('Enter')
+          const card = page.locator('dialog .reference-observation')
+          await card.locator('.disclosure').press('Enter')
+          const calendar = card.locator('.watch-calendar')
+          await expect(calendar).toBeAttached()
+          if (width === 390) {
+            await expect(calendar).toBeHidden()
+            await expect(card.locator('.observation-months')).toBeVisible()
+          } else {
+            await expect(calendar).toBeVisible()
+            // Wrapped digits do not cause horizontal overflow. Check line boxes too.
+            const broken = await calendar.locator('.watch-week span').evaluateAll((cells) =>
+              cells.filter((cell) => {
+                const range = document.createRange()
+                range.selectNodeContents(cell)
+                return range.getClientRects().length > 1 || cell.scrollWidth > cell.clientWidth + 1
+              }).map((cell) => cell.textContent),
+            )
+            expect(broken).toEqual([])
+          }
+        } finally {
+          await browser.close()
+        }
+      }
+    })
+
     test('Карточка ухода • состав полностью виден при минимальном шрифте 20 px', async ({ baseURL }) => {
       const browser = await firefox.launch({
         firefoxUserPrefs: { 'font.minimum-size.x-western': 20, 'font.minimum-size.x-cyrillic': 20 },

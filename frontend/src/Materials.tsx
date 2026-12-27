@@ -2,8 +2,8 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { ArrowUpRight, BookOpen, ChevronDown, ShieldCheck } from 'lucide-react'
 import { api, calendarFields, errorCode, type Calendar, type Forecast } from './api'
 import { impression, track, type Material } from './analytics'
-import type { Availability, Issue, IssueDetails, Product, ReviewedAdvice } from './catalog'
-import { abbreviations, monthOf, monthSlice, type Interval } from './dates'
+import type { Availability, CalendarLayer, Issue, IssueDetails, Product, ReviewedAdvice } from './catalog'
+import { abbreviations, covers, dayOf, monthOf, months, monthSlice, rowsFor, type Interval } from './dates'
 import { useExposure } from './visibility'
 import { Busy, Failure, useExpandedPanel } from './shared'
 
@@ -168,6 +168,40 @@ function AdviceContent({ item, scope }: { item: ReviewedAdvice; scope: Material 
   )
 }
 
+// Only illustrate the actual dates of a reference interval. No inferred days
+// for approximate periods, no controls or extra dates in the accessible text.
+function ObservationCalendar({ period }: { period: CalendarLayer }) {
+  const first = monthOf(period.start)
+  const count = monthOf(period.end) - first + 1
+  if (period.precision !== 'дни' || count < 1 || count > 2) return null
+  return (
+    <div className="watch-calendar" aria-hidden>
+      {Array.from({ length: count }, (_, n) => {
+        const month = first + n
+        return (
+          <div className="watch-page" key={month}>
+            <span className="watch-month">{months[month - 1]}</span>
+            <div className="watch-week watch-weekdays">
+              {['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map((d) => (
+                <span key={d}>{d}</span>
+              ))}
+            </div>
+            {rowsFor(month).map((week, index) => (
+              <div className="watch-week" key={index}>
+                {week.map((date, column) => (
+                  <span key={column} data-in-range={covers(period, date) || undefined}>
+                    {date && dayOf(date)}
+                  </span>
+                ))}
+              </div>
+            ))}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
 // This illustration follows the same regional dates as the month plan.
 // It never uses the forecast week or adds precision to the visible text.
 function ObservationMonths({ period }: { period: Interval }) {
@@ -314,7 +348,12 @@ export function Materials({ calendar, issue, availability, forecast, mark }: Pro
         <div className="material-copy" data-timing={!!period || undefined}>
           {(forecast || !period || issue.title !== info.title) && <h4>{info.title}</h4>}
           {info.summary && <p>{info.summary}</p>}
-          {period && <ObservationMonths period={period} />}
+          {period && (
+            <div className="observation-visual" aria-hidden>
+              {!forecast && <ObservationCalendar period={period} />}
+              <ObservationMonths period={period} />
+            </div>
+          )}
           {forecast && !availability.has_description && (
             <p>
               Здесь указаны обычные сроки для средней полосы. В вашем районе подходящие условия могут
